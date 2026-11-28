@@ -3055,7 +3055,7 @@ function xhBindCta() {
 
 // v1.12 okno dwóch paneli profilu niezmitygowanego (US500)
 // v1.14 zoom wspólnej osi ceny w oknie dwóch paneli profilu niezmitygowanego
-// v1.16 trzeci panel: profil ost. 1 h zmitygowany ost. świecą M5 (ta sama logika co dzień vs 1 h)
+// v1.18 trzeci panel: profil ost. 1 h zmitygowany każdą późniejszą świecą M5 w ost. 1 h (nie tylko ost. M5)
 // P2Z / P2DATA zainicjowane na górze pliku, żeby przetrwać pierwsze render() i odświeżenie 5 min
 
 function p2IsZoomed() { return P2Z.zLo != null && P2Z.zHi != null && P2Z.zHi > P2Z.zLo; }
@@ -3232,6 +3232,26 @@ function drawP2Win(lastIdx){
   let sumU = 0, sumM = 0, sumUmit = 0, sumUunm = 0, nMit3 = 0, nUnm3 = 0;
   let mxLfull = 1, mxRfull = 1, mx3full = 1;
   const overlaps = (k, a, b) => a != null && b != null && k <= b && k + st > a;
+  // v1.18: wolumen z danej M5 w ost. 1 h (bez ost. świecy) jest zmitygowany, gdy [k, k+krok)
+  // nachodzi na high/low którejkolwiek późniejszej M5 w ost. 1 h (w tym ost. M5).
+  // Dzięki temu poziom raz zmitygowany nie wraca, gdy ost. M5 odejdzie od tego zakresu.
+  const UmitMap = {}, UunmMap = {}, UhitT = {};
+  (cur.cells || []).forEach(c => {
+    const i = c[0], p = c[1], v = (c[2] || 0) + (c[3] || 0);
+    if (i >= lastI || !(v > 0) || !B[i] || !inWin(i)) return;
+    const k = binp(p, st);
+    let hitT = null;
+    for (let j = i + 1; j <= lastI; j++) {
+      if (!B[j] || !inWin(j)) continue;
+      if (overlaps(k, B[j][3], B[j][2])) { hitT = B[j][0]; break; }
+    }
+    if (hitT) {
+      UmitMap[k] = (UmitMap[k] || 0) + v;
+      if (!UhitT[k]) UhitT[k] = hitT;
+    } else {
+      UunmMap[k] = (UunmMap[k] || 0) + v;
+    }
+  });
   keys.forEach(k => {
     const gv = G[k] || 0, tv = T[k] || 0, ev = E[k] || 0, hv = H[k] || 0, uv = U[k] || 0, mv = M[k] || 0;
     sumG += gv; sumT += tv; sumH += hv; sumE += ev; sumU += uv; sumM += mv;
@@ -3239,7 +3259,12 @@ function drawP2Win(lastIdx){
     mxRfull = Math.max(mxRfull, ev, hv);
     mx3full = Math.max(mx3full, uv, mv);
     if (ev > 0) { if (overlaps(k, lhLo, lhHi)) { sumEmit += ev; nMit++; } else { sumEunm += ev; nUnm++; } }
-    if (uv > 0) { if (overlaps(k, m5Lo, m5Hi)) { sumUmit += uv; nMit3++; } else { sumUunm += uv; nUnm3++; } }
+    if (uv > 0) {
+      const um = UmitMap[k] || 0, uu = UunmMap[k] || 0;
+      sumUmit += um; sumUunm += uu;
+      if (um > 0) nMit3++;
+      if (uu > 0) nUnm3++;
+    }
   });
 
   const vaFrom = (map) => {
@@ -3265,7 +3290,7 @@ function drawP2Win(lastIdx){
   const dayLab = day.slice(8, 10) + '.' + day.slice(5, 7) + '.' + day.slice(0, 4);
   const src = cur.src || pack[day].src || '';
   const caveat = 'Środkowy panel: baza to profil z godzin wcześniejszych niż ost. 1 h; bin jest zmitygowany, gdy [k, k+krok) nachodzi na zakres ost. 1 h (high/low świec M5), a nie przez dodanie wolumenu ost. godziny. Cienki pomarańcz to wolumen ost. 1 h (kontekst). '
-    + 'Trzeci panel: ta sama logika jeden poziom niżej. Baza to profil ost. 1 h bez ost. świecy M5; bin jest zmitygowany, gdy [k, k+krok) nachodzi na zakres ost. świecy M5 (high/low), a nie przez dodanie jej wolumenu. Cienki pomarańcz to wolumen ost. świecy M5 (kontekst). '
+    + 'Trzeci panel: baza to profil ost. 1 h bez ost. świecy M5. Wolumen z danej świecy M5 jest zmitygowany, gdy [k, k+krok) nachodzi na zakres high/low którejkolwiek późniejszej świecy M5 w ost. 1 h (w tym ost. M5), a nie przez dodanie jej wolumenu. Poziom raz zmitygowany nie wraca jako niezmitygowany, gdy ost. M5 odejdzie od tego zakresu. Cienki pomarańcz to wolumen ost. świecy M5 (kontekst). '
     + 'Źródło: komórki footprintu M5 DA Flow (bid+ask).'
     + (src ? ' ' + src + '.' : '')
     + (m5Approx ? ` Ost. świeca M5 ${tM5} ma znacznik przybliżenia (pole approx).` : '')
@@ -3274,7 +3299,7 @@ function drawP2Win(lastIdx){
   const key = (typeof INST !== 'undefined' ? INST : 'US500') + '|' + day;
   if (P2Z.key !== key) { P2Z.key = key; P2Z.day = day; P2Z.inst = INST; P2Z.zLo = P2Z.zHi = null; }
 
-  P2DATA = { G, T, E, H, U, M, st, fullLo, fullHi, keys, overlaps, lhLo, lhHi, m5Lo, m5Hi, tM5, m5Approx, nHour, nApproxH, sumG, sumT, sumH, sumE, sumEmit, sumEunm, nMit, nUnm, sumU, sumM, sumUmit, sumUunm, nMit3, nUnm3, mxLfull, mxRfull, mx3full, poc, vah, val, todayLo, todayHi, price, t0, t1, tf, fmtN, fmtP, dayLab, d0, d1, hist, day, caveat, niceStep };
+  P2DATA = { G, T, E, H, U, M, UmitMap, UunmMap, UhitT, st, fullLo, fullHi, keys, overlaps, lhLo, lhHi, m5Lo, m5Hi, tM5, m5Approx, nHour, nApproxH, sumG, sumT, sumH, sumE, sumEmit, sumEunm, nMit, nUnm, sumU, sumM, sumUmit, sumUunm, nMit3, nUnm3, mxLfull, mxRfull, mx3full, poc, vah, val, todayLo, todayHi, price, t0, t1, tf, fmtN, fmtP, dayLab, d0, d1, hist, day, caveat, niceStep };
   $('p2WinPx').innerHTML = `US500 · ${dayLab} · ost. 1 h ${t0}–${t1}${nHour ? ' · ' + nHour + '×M5' : ''} · ost. M5 ${tM5}${price != null ? ' · cena ' + fmtP(price) : ''} · ${hist.length} sesji ${d0}–${d1}`;
   paintP2Win();
   p2Bind();
@@ -3331,7 +3356,7 @@ function paintP2Win(){
   }
   g += `<text x="${xL0}" y="${pt - 14}" font-size="12.5" font-weight="700" fill="${ink}" font-family="IBM Plex Sans,sans-serif">Poprzednie dni vs dziś</text>`;
   g += `<text x="${xR0}" y="${pt - 14}" font-size="12.5" font-weight="700" fill="${ink}" font-family="IBM Plex Sans,sans-serif">Dziś wcześniej · mitygacja ost. 1 h</text>`;
-  g += `<text x="${xH0}" y="${pt - 14}" font-size="12.5" font-weight="700" fill="${ink}" font-family="IBM Plex Sans,sans-serif">Ost. 1 h · mitygacja ost. M5</text>`;
+  g += `<text x="${xH0}" y="${pt - 14}" font-size="12.5" font-weight="700" fill="${ink}" font-family="IBM Plex Sans,sans-serif">Ost. 1 h · mitygacja późn. M5</text>`;
 
   const ks = [...keys].sort((a, b) => a - b);
   let maxK = null, maxV = -1, bars = '', bars3 = '', cands = [];
@@ -3354,10 +3379,12 @@ function paintP2Win(){
       const ow = Math.max(1.5, xLenR(hv) * 0.55);
       bars += `<rect x="${xR0}" y="${yy}" width="${ow.toFixed(2)}" height="${Math.max(1, bh * 0.7)}" fill="${COL.hour}" fill-opacity="0.92"/>`;
     }
-    const mit3 = overlaps(k, m5Lo, m5Hi);
-    if (uv > 0) {
-      if (mit3) { bars3 += `<rect x="${xH0}" y="${yy}" width="${xLen3(uv).toFixed(2)}" height="${bh}" fill="#D5DAE0"/><rect x="${xH0}" y="${yy}" width="${xLen3(uv).toFixed(2)}" height="${bh}" fill="url(#dafP2hatch)"/>`; }
-      else { bars3 += `<rect x="${xH0}" y="${yy}" width="${xLen3(uv).toFixed(2)}" height="${bh}" fill="${COL.today}"/>`; }
+    const um = (D.UmitMap && D.UmitMap[k]) || 0, uu = (D.UunmMap && D.UunmMap[k]) || 0;
+    const mit3 = um > 0;
+    if (uu > 0) { bars3 += `<rect x="${xH0}" y="${yy}" width="${xLen3(uu).toFixed(2)}" height="${bh}" fill="${COL.today}"/>`; }
+    if (um > 0) {
+      const xmit = xH0 + xLen3(uu);
+      bars3 += `<rect x="${xmit.toFixed(2)}" y="${yy}" width="${xLen3(um).toFixed(2)}" height="${bh}" fill="#D5DAE0"/><rect x="${xmit.toFixed(2)}" y="${yy}" width="${xLen3(um).toFixed(2)}" height="${bh}" fill="url(#dafP2hatch)"/>`;
     }
     if (mv > 0) {
       const ow = Math.max(1.5, xLen3(mv) * 0.55);
@@ -3365,7 +3392,7 @@ function paintP2Win(){
     }
     const tot = gv + tv;
     if (tot > maxV) { maxV = tot; maxK = k; }
-    if (showLabs && (tot > 0 || ev > 0 || hv > 0 || uv > 0 || mv > 0)) cands.push({k, yy, tot, ev, hv, uv, mv, mit, mit3, gv, tv});
+    if (showLabs && (tot > 0 || ev > 0 || hv > 0 || uv > 0 || mv > 0)) cands.push({k, yy, tot, ev, hv, uv, uu, um, mv, mit, mit3, gv, tv});
   });
   cands.sort((a, b) => (b.tot + b.ev + b.uv) - (a.tot + a.ev + a.uv));
   const labGap = Math.max(11, bh + 1);
@@ -3390,7 +3417,7 @@ function paintP2Win(){
       bars += `<text x="${txR}" y="${ty}" text-anchor="${insideR ? 'end' : 'start'}" font-size="9.5" font-weight="600" fill="${insideR ? '#fff' : ink}" font-family="IBM Plex Mono,monospace">${labR}</text>`;
     }
     if (c.uv > 0 || c.mv > 0) {
-      const lab3 = `${fmtP(c.k)} · ${fmtN(c.uv || c.mv, 0)}${c.mit3 && c.uv ? ' zm' : ''}`;
+      const lab3 = `${fmtP(c.k)} · ${fmtN((c.uu != null ? c.uu : c.uv) || c.mv, 0)}${c.mit3 && c.um ? ' zm' : ''}`;
       const end3 = xH0 + xLen3(Math.max(c.uv, c.mv));
       const inside3 = end3 - xH0 > 86;
       const tx3 = inside3 ? end3 - 4 : Math.min(end3 + 4, xH0 + paneW - 4);
@@ -3453,13 +3480,13 @@ function paintP2Win(){
   g += line(xR0, fy + 16, '#D5DAE0', `zmitygowane w ost. 1 h  suma ${fmtN(D.sumEmit, 0)}  (${D.nMit} bin, ${fmtN(pct, 1)}%)`, true);
   g += line(xR0, fy + 32, COL.hour, `ost. 1 h (cienki pasek)  suma ${fmtN(D.sumH, 0)}`);
   g += line(xH0, fy, COL.today, `ost. 1 h bez ost. M5 – niezmitygowane  suma ${fmtN(D.sumUunm, 0)}  (${D.nUnm3} bin)`);
-  g += line(xH0, fy + 16, '#D5DAE0', `zmitygowane ost. M5 ${D.tM5}  suma ${fmtN(D.sumUmit, 0)}  (${D.nMit3} bin, ${fmtN(pct3, 1)}%)`, true);
+  g += line(xH0, fy + 16, '#D5DAE0', `zmitygowane późn. M5 w ost. 1 h  suma ${fmtN(D.sumUmit, 0)}  (${D.nMit3} bin, ${fmtN(pct3, 1)}%)`, true);
   g += line(xH0, fy + 32, COL.hour, `ost. M5 (cienki pasek)  ${D.tM5}  suma ${fmtN(D.sumM, 0)}`);
-  g += `<text x="${xL0}" y="${fy + 70}" font-size="10.5" fill="${mut}" font-family="IBM Plex Sans,sans-serif">Zakres ost. 1 h (M5 high/low): ${lhLo != null ? fmtP(lhLo) : '–'} – ${lhHi != null ? fmtP(lhHi) : '–'} · zakres ost. M5 ${D.tM5}: ${m5Lo != null ? fmtP(m5Lo) : '–'} – ${m5Hi != null ? fmtP(m5Hi) : '–'} · krok bin ${fmtN(st, st < 1 ? 2 : 0)} · POC ${D.poc != null ? fmtP(D.poc) : '–'}  VAH ${D.vah != null ? fmtP(D.vah) : '–'}  VAL ${D.val != null ? fmtP(D.val) : '–'}</text>`;
+  g += `<text x="${xL0}" y="${fy + 70}" font-size="10.5" fill="${mut}" font-family="IBM Plex Sans,sans-serif">Zakres ost. 1 h (M5 high/low): ${lhLo != null ? fmtP(lhLo) : '–'} – ${lhHi != null ? fmtP(lhHi) : '–'} · zakres ost. M5 ${D.tM5}: ${m5Lo != null ? fmtP(m5Lo) : '–'} – ${m5Hi != null ? fmtP(m5Hi) : '–'} · mitygacja: każda późniejsza M5 w ost. 1 h · krok bin ${fmtN(st, st < 1 ? 2 : 0)} · POC ${D.poc != null ? fmtP(D.poc) : '–'}  VAH ${D.vah != null ? fmtP(D.vah) : '–'}  VAL ${D.val != null ? fmtP(D.val) : '–'}</text>`;
 
-  $('p2WinB').innerHTML = `<svg id="p2svg" viewBox="0 0 ${W} ${Hgt}" width="100%" style="display:block;max-height:min(680px,70vh);cursor:crosshair" role="img" aria-label="Trzy panele profilu niezmitygowanego, ost. 1 h zmitygowana ost. świecą M5">${g}<g id="p2sel" pointer-events="none"></g><g id="p2xh" pointer-events="none"></g></svg><p class="note">${D.caveat}</p>`;
+  $('p2WinB').innerHTML = `<svg id="p2svg" viewBox="0 0 ${W} ${Hgt}" width="100%" style="display:block;max-height:min(680px,70vh);cursor:crosshair" role="img" aria-label="Trzy panele profilu niezmitygowanego, ost. 1 h zmitygowana późniejszymi M5">${g}<g id="p2sel" pointer-events="none"></g><g id="p2xh" pointer-events="none"></g></svg><p class="note">${D.caveat}</p>`;
   window._P2_DAF = { t0: D.t0, t1: D.t1, tM5: D.tM5, lhLo, lhHi, m5Lo, m5Hi, st, sumE: D.sumE, sumEmit: D.sumEmit, sumEunm: D.sumEunm, sumH: D.sumH, sumG: D.sumG, sumT: D.sumT, sumU: D.sumU, sumM: D.sumM, sumUmit: D.sumUmit, sumUunm: D.sumUunm, nMit: D.nMit, nUnm: D.nUnm, nMit3: D.nMit3, nUnm3: D.nUnm3, nHour: D.nHour, price: D.price, poc: D.poc, day: D.day, lo, hi, fullLo: D.fullLo, fullHi: D.fullHi };
-  window.P2XH = { W, Hgt, xL0, xR0, xH0, paneW, pane3W: paneW, y0, ph, lo, hi, st, G, T, E, Hmap: H, U, M, fmtP, fmtN, pr, axisW, lhLo, lhHi, m5Lo, m5Hi, tM5: D.tM5 };
+  window.P2XH = { W, Hgt, xL0, xR0, xH0, paneW, pane3W: paneW, y0, ph, lo, hi, st, G, T, E, Hmap: H, U, M, UmitMap: D.UmitMap, UunmMap: D.UunmMap, UhitT: D.UhitT, fmtP, fmtN, pr, axisW, lhLo, lhHi, m5Lo, m5Hi, tM5: D.tM5 };
 
   if ($('p2Zr')) $('p2Zr').disabled = !p2IsZoomed();
   if ($('p2Zs')) $('p2Zs').checked = P2Z.scaleView !== false;
@@ -3491,12 +3518,16 @@ function p2Bind() {
     const p = hi - (P.y - y0) / ph * (hi - lo), Y = Math.max(y0, Math.min(y0 + ph, P.y));
     const k = Math.floor(p / st + 1e-9) * st, gv = X.G[k] || 0, tv = X.T[k] || 0, ev = X.E[k] || 0, hv = X.Hmap[k] || 0, uv = (X.U && X.U[k]) || 0, mv = (X.M && X.M[k]) || 0;
     const mit = X.lhLo != null && X.lhHi != null && k <= X.lhHi && k + st > X.lhLo;
-    const mit3 = X.m5Lo != null && X.m5Hi != null && k <= X.m5Hi && k + st > X.m5Lo;
+    const um = (X.UmitMap && X.UmitMap[k]) || 0, uu = (X.UunmMap && X.UunmMap[k]) || 0;
+    const hitT = X.UhitT && X.UhitT[k];
+    const mit3 = um > 0;
     const lab = X.fmtP(p), ink = 'var(--ewr)', pan = '#fff';
     let vol = `lewy poprz. ${X.fmtN(gv, 0)} + dziś ${X.fmtN(tv, 0)}`;
     if (hv) vol += ` · 1 h ${X.fmtN(hv, 0)}`;
     vol += ` · śr. ${X.fmtN(ev, 0)}${mit ? ' (zmityg.)' : ' (niezmityg.)'}`;
-    vol += ` · 1h ${X.fmtN(uv, 0)}${mit3 ? ' (zmityg. M5)' : ' (niezmityg.)'}`;
+    vol += ` · 1h ${X.fmtN(uv, 0)}`;
+    if (uv) vol += (uu && um) ? ` (${X.fmtN(uu, 0)} niezmityg. / ${X.fmtN(um, 0)} zmityg. późn. M5)` : (um ? ' (zmityg. późn. M5)' : ' (niezmityg.)');
+    if (hitT) vol += ` · 1. mityg. ${hitT}`;
     if (mv) vol += ` · ost. M5 ${X.fmtN(mv, 0)}`;
     const wl = Math.max(axisW - 4, lab.length * 6.6 + 10), bx = W - pr - axisW + (axisW - wl) / 2;
     const vw = Math.min(560, vol.length * 6.2 + 12);
