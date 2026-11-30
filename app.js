@@ -1,4 +1,6 @@
 // DA Flow v1 (08.11.2026) – logika strony; budowa: python3 build.py → footprint_us500.html
+// v1.19 (28.11.2026, wdrożone 30.11.2026): okno RSI multi-TF
+// v1.20 (28.11.2026, wdrożone 30.11.2026): okno CVD multi-TF
 let DATA = JSON.parse(document.getElementById('data').textContent);
 // instrumenty DA Flow: krok bazowy (dokładnie reprezentowalny w liczbach binarnych) i miejsca po przecinku
 const INSTS = {US500: [1, 1], US100: [2.5, 1], US30: [2.5, 0], RTY: [0.5, 1], SPY: [0.25, 2], GOLD: [0.5, 1], DE40: [2.5, 1], FR40: [1, 1], EU50: [1, 0], UK100: [2.5, 1], J225: [10, 0], HK50: [5, 0], CN50: [10, 0], VIX: [0.25, 2], EURUSD: [0.0001, 5], DXY: [0.01, 3], GBPUSD: [0.0001, 5], USDJPY: [0.01, 3], USDCHF: [0.0001, 5], USDCAD: [0.0001, 5], AUDUSD: [0.0001, 5], NZDUSD: [0.0001, 5], EURGBP: [0.0001, 5], EURCHF: [0.0001, 5], GBPJPY: [0.01, 3], AUDJPY: [0.01, 3], AUDCAD: [0.0001, 5], GBPCAD: [0.0001, 5], NZDJPY: [0.01, 3], EURPLN: [0.0005, 4], USDPLN: [0.0005, 4], USDHKD: [0.0001, 4], OIL_CRUDE: [0.05, 3], SILVER: [0.05, 3], NATURALGAS: [0.001, 4], COPPER: [0.001, 4], BTCUSD: [25, 2], ETHUSD: [1.25, 2], QQQ: [0.25, 2]};
@@ -50,6 +52,8 @@ try { const raw = localStorage.getItem('fp-us500'); if (raw) FIRST_VISIT = false
 if (/(?:^|[?&])hvn=1(?:&|$)/.test(location.search)) S.hvw = true;
 if (/(?:^|[?&])cta=1(?:&|$)/.test(location.search)) S.ctw = true;
 if (/(?:^|[?&])p2=1(?:&|$)/.test(location.search)) S.p2w = true;
+if (/(?:^|[?&])rsi=1(?:&|$)/.test(location.search)) S.rsw = true;
+if (/(?:^|[?&])cvd=1(?:&|$)/.test(location.search)) S.cvw = true;
 if (/(?:^|[?&])dp=1(?:&|$)/.test(location.search)) S.dp = true;
 if (/(?:^|[?&])opcje=1(?:&|$)/.test(location.search)) { S.gxm = true; S.sig = true; }
 if (/(?:^|[?&])compact=1(?:&|$)/.test(location.search)) S.ctrlOpen = false;
@@ -103,6 +107,10 @@ $('showHVW').onchange = e => { S.hvw = e.target.checked; save(); render(true); }
 $('hvWinX').onclick = () => { S.hvw = false; save(); render(true); };
 $('showCTW').onchange = e => { S.ctw = e.target.checked; save(); render(true); };
 $('ctWinX').onclick = () => { S.ctw = false; save(); render(true); };
+$('showRSW').onchange = e => { S.rsw = e.target.checked; save(); render(true); };
+$('rsWinX').onclick = () => { S.rsw = false; save(); render(true); };
+$('showCVW').onchange = e => { S.cvw = e.target.checked; save(); render(true); };
+$('cvWinX').onclick = () => { S.cvw = false; save(); render(true); };
 $('showLNW').onchange = e => { S.lnw = e.target.checked; save(); render(true); };
 $('lnWinX').onclick = () => { S.lnw = false; save(); render(true); };
 $('showMKW').onchange = e => { S.mkw = e.target.checked; save(); render(true); };
@@ -130,7 +138,7 @@ const dragWin = (wid, hid, xid, key) => { // przeciąganie pływających okien (
   h.addEventListener('pointermove', e => { if (!d) return; S[key] = {x: e.clientX - d.dx, y: e.clientY - d.dy}; place(); });
   h.addEventListener('pointerup', () => { if (d) { d = null; save(); } });
 };
-dragWin.z = 30; dragWin('vaWin', 'vaWinH', 'vaWinX', 'vawPos'); dragWin('dlWin', 'dlWinH', 'dlWinX', 'dlwPos'); dragWin('psWin', 'psWinH', 'psWinX', 'pswPos'); dragWin('cdWin', 'cdWinH', 'cdWinX', 'cdwPos'); dragWin('inWin', 'inWinH', 'inWinX', 'inwPos'); dragWin('evWin', 'evWinH', 'evWinX', 'evwPos'); dragWin('mkWin', 'mkWinH', 'mkWinX', 'mkwPos'); dragWin('opWin', 'opWinH', 'opWinX', 'opwPos'); dragWin('omWin', 'omWinH', 'omWinX', 'omwPos'); dragWin('zgWin', 'zgWinH', 'zgWinX', 'zgwPos'); dragWin('mtWin', 'mtWinH', 'mtWinX', 'mtwPos'); dragWin('djWin', 'djWinH', 'djWinX', 'djwPos'); dragWin('lnWin', 'lnWinH', 'lnWinX', 'lnwPos'); dragWin('krWin', 'krWinH', 'krWinX', 'krwPos'); dragWin('hvWin', 'hvWinH', 'hvWinX', 'hvwPos'); dragWin('p2Win', 'p2WinH', 'p2WinX', 'p2wPos'); dragWin('ctWin', 'ctWinH', 'ctWinX', 'ctwPos');
+dragWin.z = 30; dragWin('vaWin', 'vaWinH', 'vaWinX', 'vawPos'); dragWin('dlWin', 'dlWinH', 'dlWinX', 'dlwPos'); dragWin('psWin', 'psWinH', 'psWinX', 'pswPos'); dragWin('cdWin', 'cdWinH', 'cdWinX', 'cdwPos'); dragWin('inWin', 'inWinH', 'inWinX', 'inwPos'); dragWin('evWin', 'evWinH', 'evWinX', 'evwPos'); dragWin('mkWin', 'mkWinH', 'mkWinX', 'mkwPos'); dragWin('opWin', 'opWinH', 'opWinX', 'opwPos'); dragWin('omWin', 'omWinH', 'omWinX', 'omwPos'); dragWin('zgWin', 'zgWinH', 'zgWinX', 'zgwPos'); dragWin('mtWin', 'mtWinH', 'mtWinX', 'mtwPos'); dragWin('djWin', 'djWinH', 'djWinX', 'djwPos'); dragWin('lnWin', 'lnWinH', 'lnWinX', 'lnwPos'); dragWin('krWin', 'krWinH', 'krWinX', 'krwPos'); dragWin('hvWin', 'hvWinH', 'hvWinX', 'hvwPos'); dragWin('p2Win', 'p2WinH', 'p2WinX', 'p2wPos'); dragWin('ctWin', 'ctWinH', 'ctWinX', 'ctwPos'); dragWin('rsWin', 'rsWinH', 'rsWinX', 'rswPos'); dragWin('cvWin', 'cvWinH', 'cvWinX', 'cvwPos');
 $('pfTreeV').onchange = e => { S.treeV = e.target.checked; save(); render(true); };
 // odtwarzanie (replay)
 let RPN_MAX = 0, RP_T = null;
@@ -675,9 +683,11 @@ function gexHeatSVG(y, lo, hi, W) {
 function render(keep) {
   applyMode();
   document.querySelectorAll('.seg:not(#theme)').forEach(s => s.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.v == S[{tf: 'tf', rng: 'rng', bin: 'bin', vwm: 'vw'}[s.id]]))));
-  $('showREF').checked = S.ref !== false; $('showNK').checked = S.naked !== false; $('showOPT').checked = S.opt !== false; $('showATR').checked = S.atr !== false; if ($('showGXM')) $('showGXM').checked = S.gxm !== false; if ($('showSIG')) $('showSIG').checked = S.sig !== false; $('showST').checked = !!S.st; $('showSUM').checked = S.sumOn !== false; $('sum').hidden = S.sumOn === false; $('showLEG').checked = S.legOn !== false; $('legBox').hidden = S.legOn === false; $('showEA').checked = S.ea !== false; $('showUT').checked = S.trap !== false; $('showZF').checked = !!S.zf; $('showOB').checked = S.ob !== false; $('showVP').checked = S.vp !== false; $('showHR').checked = S.hr !== false; $('showFVG').checked = !!S.fvg; $('showEW').checked = S.ew !== false; $('pfTree').checked = !!S.tree; $('showVAW').checked = !!S.vaw; $('showDLW').checked = !!S.dlw; $('showLNW').checked = !!S.lnw; $('showKRW').checked = !!S.krw; $('showHVW').checked = !!S.hvw; $('showCTW').checked = !!S.ctw; $('showPSW').checked = !!S.psw; if ($('showP2W')) $('showP2W').checked = !!S.p2w; $('showINW').checked = !!S.inw; $('showMTW').checked = !!S.mtw; $('showDJW').checked = !!S.djw; $('showEVW').checked = !!S.evw; $('showMKW').checked = !!S.mkw; $('showOPW').checked = !!S.opw; $('showOMW').checked = !!S.omw; $('showZGW').checked = !!S.zgw; $('pfTreeV').checked = !!S.treeV; $('pfTreeV').disabled = !S.tree; $('pfTreeV').parentNode.style.opacity = S.tree ? 1 : .45;
+  $('showREF').checked = S.ref !== false; $('showNK').checked = S.naked !== false; $('showOPT').checked = S.opt !== false; $('showATR').checked = S.atr !== false; if ($('showGXM')) $('showGXM').checked = S.gxm !== false; if ($('showSIG')) $('showSIG').checked = S.sig !== false; $('showST').checked = !!S.st; $('showSUM').checked = S.sumOn !== false; $('sum').hidden = S.sumOn === false; $('showLEG').checked = S.legOn !== false; $('legBox').hidden = S.legOn === false; $('showEA').checked = S.ea !== false; $('showUT').checked = S.trap !== false; $('showZF').checked = !!S.zf; $('showOB').checked = S.ob !== false; $('showVP').checked = S.vp !== false; $('showHR').checked = S.hr !== false; $('showFVG').checked = !!S.fvg; $('showEW').checked = S.ew !== false; $('pfTree').checked = !!S.tree; $('showVAW').checked = !!S.vaw; $('showDLW').checked = !!S.dlw; $('showLNW').checked = !!S.lnw; $('showKRW').checked = !!S.krw; $('showHVW').checked = !!S.hvw; $('showCTW').checked = !!S.ctw; if ($('showRSW')) $('showRSW').checked = !!S.rsw; if ($('showCVW')) $('showCVW').checked = !!S.cvw; $('showPSW').checked = !!S.psw; if ($('showP2W')) $('showP2W').checked = !!S.p2w; $('showINW').checked = !!S.inw; $('showMTW').checked = !!S.mtw; $('showDJW').checked = !!S.djw; $('showEVW').checked = !!S.evw; $('showMKW').checked = !!S.mkw; $('showOPW').checked = !!S.opw; $('showOMW').checked = !!S.omw; $('showZGW').checked = !!S.zgw; $('pfTreeV').checked = !!S.treeV; $('pfTreeV').disabled = !S.tree; $('pfTreeV').parentNode.style.opacity = S.tree ? 1 : .45;
   drawHvnWin();
   drawCtaWin();
+  drawRsWin();
+  drawCvWin();
   try { drawP2Win(Infinity); } catch (e) { console.warn('p2', e); }
   markPreset();
   $('rpBar').hidden = !S.rp; $('rpOn').setAttribute('aria-pressed', String(!!S.rp)); $('rpOn').textContent = S.rp ? '■ zakończ odtwarzanie' : '▶ Odtwarzanie';
@@ -3640,3 +3650,663 @@ function p2BindToolbar() {
   if ($('p2Zs')) $('p2Zs').onchange = e => { P2Z.scaleView = e.target.checked; paintP2Win(); };
 }
 p2BindToolbar();
+
+/* v1.19 okno RSI multi-TF — liczone ze świec 5 min (boxes) bieżącego instrumentu.
+   Wyższe interwały tylko z zamkniętych świec (bez look-ahead). Opis, nie sygnał. */
+function rsLastSundayUTC(y, month0) {
+  const d = new Date(Date.UTC(y, month0 + 1, 0));
+  d.setUTCDate(d.getUTCDate() - d.getUTCDay());
+  return d;
+}
+function rsWarsawToUtcMs(y, mo, d, h, mi) {
+  const start = rsLastSundayUTC(y, 2); start.setUTCHours(1, 0, 0, 0);
+  const end = rsLastSundayUTC(y, 9); end.setUTCHours(1, 0, 0, 0);
+  const cet = Date.UTC(y, mo - 1, d, h - 1, mi, 0);
+  const cest = cet >= start.getTime() && cet < end.getTime();
+  return Date.UTC(y, mo - 1, d, h - (cest ? 2 : 1), mi, 0);
+}
+function rsBoxMs(session, hhmm) {
+  const [H, M] = String(hhmm).split(':').map(Number);
+  const [Y, Mo, D] = session.split('-').map(Number);
+  const dt = new Date(Date.UTC(Y, Mo - 1, D));
+  if (H >= 23) dt.setUTCDate(dt.getUTCDate() - 1);
+  return rsWarsawToUtcMs(dt.getUTCFullYear(), dt.getUTCMonth() + 1, dt.getUTCDate(), H, M);
+}
+function rsFloor(ms, minutes) { const s = minutes * 6e4; return Math.floor(ms / s) * s; }
+function rsWilder(closes, n, minBars) {
+  n = n || 14; minBars = minBars || 20;
+  const N = closes.length, out = new Array(N).fill(NaN);
+  if (N <= n) return out;
+  let ag = 0, al = 0;
+  for (let i = 1; i <= n; i++) { const d = closes[i] - closes[i - 1]; if (d > 0) ag += d; else al -= d; }
+  ag /= n; al /= n;
+  const rs = () => al === 0 ? 100 : 100 - 100 / (1 + ag / al);
+  out[n] = rs();
+  for (let k = n + 1; k < N; k++) {
+    const d = closes[k] - closes[k - 1];
+    ag = (ag * (n - 1) + (d > 0 ? d : 0)) / n;
+    al = (al * (n - 1) + (d < 0 ? -d : 0)) / n;
+    out[k] = rs();
+  }
+  for (let i = 0; i < minBars && i < N; i++) out[i] = NaN;
+  return out;
+}
+function rsResample(bars, minutes) {
+  const map = new Map();
+  for (const b of bars) {
+    const k = rsFloor(b.ms, minutes);
+    let g = map.get(k);
+    if (!g) { g = { ms: k, O: b.O, H: b.H, L: b.L, C: b.C }; map.set(k, g); }
+    else { if (b.H > g.H) g.H = b.H; if (b.L < g.L) g.L = b.L; g.C = b.C; }
+  }
+  return [...map.values()].sort((a, b) => a.ms - b.ms).map(g => { g.end = g.ms + minutes * 6e4; return g; });
+}
+function rsAsof(tf, vals, tEnd) {
+  let lo = 0, hi = tf.length - 1, i = -1;
+  while (lo <= hi) { const m = (lo + hi) >> 1; if (tf[m].end <= tEnd) { i = m; lo = m + 1; } else hi = m - 1; }
+  return i >= 0 ? vals[i] : NaN;
+}
+function rsCollectBars(data) {
+  const days = Object.keys(data).filter(k => data[k] && Array.isArray(data[k].boxes)).sort();
+  const bars = [];
+  for (const day of days) {
+    for (const b of data[day].boxes) {
+      if (!b || b[0] == null || b[1] == null) continue;
+      const ms = rsFloor(rsBoxMs(day, b[0]), 5);
+      bars.push({ day, t: b[0], ms, O: +b[1], H: +b[2], L: +b[3], C: +b[4] });
+    }
+  }
+  bars.sort((a, b) => a.ms - b.ms);
+  const out = [];
+  for (const b of bars) { if (!out.length || out[out.length - 1].ms !== b.ms) out.push(b); else out[out.length - 1] = b; }
+  return out;
+}
+function rsEdge(cond) {
+  const e = new Array(cond.length).fill(false);
+  for (let i = 0; i < cond.length; i++) e[i] = !!cond[i] && !(i && cond[i - 1]);
+  return e;
+}
+function rsFeatures(bars) {
+  const r5 = rsWilder(bars.map(b => b.C), 14, 20);
+  const tf15 = rsResample(bars, 15), r15v = rsWilder(tf15.map(b => b.C), 14, 20);
+  const tf60 = rsResample(bars, 60), r60v = rsWilder(tf60.map(b => b.C), 14, 20);
+  const tf240 = rsResample(bars, 240), r240v = rsWilder(tf240.map(b => b.C), 14, 20);
+  const r15 = [], r60 = [], r240 = [], score = [], taL = [], taS = [], f4L = [], f4S = [];
+  const allHi = [], allLo = [], allOs = [], allOb = [];
+  for (let i = 0; i < bars.length; i++) {
+    const end = bars[i].ms + 5 * 6e4;
+    const a = rsAsof(tf15, r15v, end), b = rsAsof(tf60, r60v, end), c = rsAsof(tf240, r240v, end), d = r5[i];
+    r15[i] = a; r60[i] = b; r240[i] = c;
+    const R = [d, a, b, c];
+    const ok = R.every(v => Number.isFinite(v));
+    let nHi = 0, nLo = 0, nOs = 0, nOb = 0;
+    if (ok) for (const v of R) { if (v > 55) nHi++; if (v < 45) nLo++; if (v < 30) nOs++; if (v > 70) nOb++; }
+    score[i] = ok ? nHi - nLo : NaN;
+    allHi[i] = ok && nHi === 4; allLo[i] = ok && nLo === 4;
+    allOs[i] = ok && nOs === 4; allOb[i] = ok && nOb === 4;
+  }
+  return { r5, r15, r60, r240, score, taL: rsEdge(allHi), taS: rsEdge(allLo), f4L: rsEdge(allOs), f4S: rsEdge(allOb) };
+}
+function rsFmt(v, d) {
+  if (!Number.isFinite(v)) return '—';
+  const n = d == null ? DEC : d;
+  return v.toFixed(n).replace('.', ',');
+}
+function rsHHMM(ms) {
+  return new Date(ms + 0).toLocaleTimeString('pl-PL', { timeZone: 'Europe/Warsaw', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
+}
+function rsDayLab(day) { return day.slice(8, 10) + '.' + day.slice(5, 7); }
+
+function drawRsWin() {
+  const box = $('rsWin'); if (!box) return;
+  box.hidden = !S.rsw;
+  if ($('showRSW')) $('showRSW').checked = !!S.rsw;
+  if (!S.rsw) return;
+  const nSess = S.rsN === 1 || S.rsN === 2 ? S.rsN : 3;
+  const daysAll = Object.keys(DATA).filter(k => DATA[k] && Array.isArray(DATA[k].boxes) && DATA[k].boxes.length).sort();
+  const i0 = daysAll.indexOf(S.day);
+  const viewDays = i0 < 0 ? daysAll.slice(-nSess) : daysAll.slice(Math.max(0, i0 - nSess + 1), i0 + 1);
+  const all = rsCollectBars(DATA);
+  if (all.length < 30) {
+    $('rsWinPx').textContent = INST + ' · za mało świec 5 min';
+    $('rsWinB').innerHTML = '<p class="note">Brak wystarczających świec 5 min (pole boxes) w danych tego instrumentu, żeby policzyć RSI(14).</p>';
+    return;
+  }
+  const F = rsFeatures(all);
+  const viewSet = new Set(viewDays);
+  const idx = [];
+  for (let i = 0; i < all.length; i++) if (viewSet.has(all[i].day)) idx.push(i);
+  if (!idx.length) {
+    $('rsWinPx').textContent = INST + ' · brak świec w wybranym zakresie';
+    $('rsWinB').innerHTML = '<p class="note">W wybranym zakresie sesji nie ma świec 5 min.</p>';
+    return;
+  }
+  const last = all[idx[idx.length - 1]], li = idx[idx.length - 1];
+  const lastR = [F.r5[li], F.r15[li], F.r60[li], F.r240[li]];
+  const lastSc = F.score[li];
+  const nTaL = idx.filter(i => F.taL[i]).length, nTaS = idx.filter(i => F.taS[i]).length;
+  const nF4L = idx.filter(i => F.f4L[i]).length, nF4S = idx.filter(i => F.f4S[i]).length;
+  $('rsWinPx').innerHTML = `${INST} · ${viewDays.map(rsDayLab).join('–')} · ost. ${rsFmt(last.C)}`;
+
+  const W = 1140, L = 58, R = 78, T = 8;
+  const Hpx = 268, Hrsi = 196, Hz = 46, G = 10, Bx = 28;
+  const H = T + Hpx + G + Hrsi + G + Hz + Bx;
+  const yPx0 = T, yPx1 = T + Hpx;
+  const yR0 = yPx1 + G, yR1 = yR0 + Hrsi;
+  const yZ0 = yR1 + G, yZ1 = yZ0 + Hz;
+  const x0 = L, x1 = W - R;
+  const n = idx.length, cw = (x1 - x0) / n;
+  const X = i => x0 + (i + 0.5) * cw;
+  let pLo = Infinity, pHi = -Infinity;
+  for (const i of idx) { if (all[i].L < pLo) pLo = all[i].L; if (all[i].H > pHi) pHi = all[i].H; }
+  const pPad = (pHi - pLo) * 0.06 || 1;
+  pLo -= pPad; pHi += pPad;
+  const Yp = v => yPx1 - (v - pLo) / (pHi - pLo || 1) * (yPx1 - yPx0);
+  const rLo = 18, rHi = 82;
+  const Yr = v => yR1 - (v - rLo) / (rHi - rLo) * (yR1 - yR0);
+
+  // M15 candles in view
+  const m15map = new Map();
+  for (let k = 0; k < n; k++) {
+    const i = idx[k], b = all[i], key = rsFloor(b.ms, 15);
+    let g = m15map.get(key);
+    if (!g) { g = { a: k, z: k, O: b.O, H: b.H, L: b.L, C: b.C }; m15map.set(key, g); }
+    else { g.z = k; if (b.H > g.H) g.H = b.H; if (b.L < g.L) g.L = b.L; g.C = b.C; }
+  }
+  let g = '';
+  // session backgrounds + labels
+  let prev = null, s0 = 0;
+  const sessCuts = [];
+  for (let k = 0; k < n; k++) {
+    if (all[idx[k]].day !== prev) { if (prev) sessCuts.push([s0, k, prev]); s0 = k; prev = all[idx[k]].day; }
+  }
+  if (prev) sessCuts.push([s0, n, prev]);
+  sessCuts.forEach((s, j) => {
+    const xa = x0 + s[0] * cw, xb = x0 + s[1] * cw;
+    if (j) g += `<line x1="${xa}" x2="${xa}" y1="${yPx0}" y2="${yZ1}" stroke="var(--line)" stroke-width="1"/>`;
+    g += `<text x="${(xa + xb) / 2}" y="${yPx0 + 11}" text-anchor="middle" font-size="10.5" fill="var(--mut)">Sesja ${rsDayLab(s[2])}</text>`;
+  });
+  // M15 candles
+  for (const c of m15map.values()) {
+    const xa = x0 + c.a * cw, xb = x0 + (c.z + 1) * cw, xc = (xa + xb) / 2, w = Math.max(1.6, (xb - xa) * 0.78);
+    const up = c.C >= c.O, col = up ? 'var(--buy)' : 'var(--sell)';
+    g += `<line x1="${xc}" x2="${xc}" y1="${Yp(c.H)}" y2="${Yp(c.L)}" stroke="${col}" stroke-width="1.15"/>`;
+    const top = Yp(Math.max(c.O, c.C)), bot = Yp(Math.min(c.O, c.C));
+    g += `<rect x="${xc - w / 2}" y="${top}" width="${w}" height="${Math.max(1, bot - top)}" fill="${col}" opacity=".92"/>`;
+  }
+  // M5 close
+  let dM = '';
+  for (let k = 0; k < n; k++) dM += `${k ? 'L' : 'M'}${X(k).toFixed(1)},${Yp(all[idx[k]].C).toFixed(1)}`;
+  g += `<path d="${dM}" fill="none" stroke="var(--mut)" stroke-width=".7" opacity=".7"/>`;
+  // markers
+  const mark = (flag, up, fill, stroke, shape) => {
+    for (let k = 0; k < n; k++) if (flag[idx[k]]) {
+      const x = X(k), y = up ? Yp(all[idx[k]].L) + 9 : Yp(all[idx[k]].H) - 9;
+      if (shape === 'tri') {
+        const s = 6, p = up
+          ? `${x},${y - s} ${x - 5.2},${y + 4} ${x + 5.2},${y + 4}`
+          : `${x},${y + s} ${x - 5.2},${y - 4} ${x + 5.2},${y - 4}`;
+        g += `<polygon points="${p}" fill="${fill}" stroke="${stroke}" stroke-width="1"/>`;
+      } else {
+        g += `<rect x="${x - 4}" y="${y - 4}" width="8" height="8" transform="rotate(45 ${x} ${y})" fill="none" stroke="${fill}" stroke-width="1.4"/>`;
+      }
+    }
+  };
+  mark(F.taL, true, 'var(--buy)', 'var(--ink)', 'tri');
+  mark(F.taS, false, 'var(--sell)', 'var(--panel)', 'tri');
+  mark(F.f4L, true, 'var(--r60)', 'var(--r60)', 'dia');
+  mark(F.f4S, false, 'var(--r90)', 'var(--r90)', 'dia');
+  // price axis
+  const pTicks = 5;
+  for (let t = 0; t <= pTicks; t++) {
+    const v = pLo + (pHi - pLo) * t / pTicks, y = Yp(v);
+    g += `<line x1="${x0}" x2="${x1}" y1="${y}" y2="${y}" stroke="var(--line)" stroke-width=".5"/>`;
+    g += `<text x="${x0 - 5}" y="${y + 3.5}" text-anchor="end" font-size="9.5" fill="var(--mut)" font-family="var(--f-num, monospace)">${rsFmt(v)}</text>`;
+  }
+  g += `<text x="${x1 + 6}" y="${Yp(last.C) + 3.5}" font-size="10.5" font-weight="700" fill="var(--ink)" font-family="var(--f-num, monospace)">${rsFmt(last.C)}</text>`;
+
+  // RSI panel
+  const levels = [[70, 'var(--sell)', 0.9, ''], [30, 'var(--buy)', 0.9, ''], [50, 'var(--mut)', 0.9, ''], [55, 'var(--mut)', 0.55, '4 3'], [45, 'var(--mut)', 0.55, '4 3']];
+  g += `<rect x="${x0}" y="${yR0}" width="${x1 - x0}" height="${yR1 - yR0}" fill="transparent"/>`;
+  g += `<rect x="${x0}" y="${Yr(82)}" width="${x1 - x0}" height="${Math.max(0, Yr(70) - Yr(82))}" fill="var(--sell)" opacity=".06"/>`;
+  g += `<rect x="${x0}" y="${Yr(30)}" width="${x1 - x0}" height="${Math.max(0, Yr(18) - Yr(30))}" fill="var(--buy)" opacity=".06"/>`;
+  for (const [lv, col, op, dash] of levels) {
+    g += `<line x1="${x0}" x2="${x1}" y1="${Yr(lv)}" y2="${Yr(lv)}" stroke="${col}" stroke-width=".8" opacity="${op}"${dash ? ` stroke-dasharray="${dash}"` : ''}/>`;
+    g += `<text x="${x0 + 3}" y="${Yr(lv) - 2}" font-size="9" fill="${col}" opacity=".85">${lv}</text>`;
+  }
+  const series = [
+    { k: 'r5', name: 'M5', col: 'var(--ink)', w: 0.95 },
+    { k: 'r15', name: 'M15', col: 'var(--va)', w: 1.25 },
+    { k: 'r60', name: 'H1', col: 'var(--r60)', w: 1.7 },
+    { k: 'r240', name: 'H4', col: 'var(--hvn)', w: 2.2 }
+  ];
+  for (const s of series) {
+    let d = '', prev = false;
+    for (let k = 0; k < n; k++) {
+      const v = F[s.k][idx[k]], xL = x0 + k * cw, xR = x0 + (k + 1) * cw;
+      if (!Number.isFinite(v)) { prev = false; continue; }
+      const y = Yr(Math.max(rLo, Math.min(rHi, v)));
+      d += prev ? `H${xR.toFixed(1)} V${y.toFixed(1)}` : `M${xL.toFixed(1)},${y.toFixed(1)}H${xR.toFixed(1)}`;
+      prev = true;
+    }
+    if (d) g += `<path d="${d}" fill="none" stroke="${s.col}" stroke-width="${s.w}" stroke-linejoin="round"/>`;
+  }
+  // last RSI tags, stacked if close
+  const tags = series.map(s => ({ v: F[s.k][li], name: s.name, col: s.col })).filter(t => Number.isFinite(t.v)).sort((a, b) => a.v - b.v);
+  const placed = [];
+  for (const t of tags) {
+    let yy = Yr(Math.max(rLo, Math.min(rHi, t.v)));
+    for (const p of placed) if (Math.abs(yy - p) < 11) yy = p - 11;
+    placed.push(yy);
+    g += `<text x="${x1 + 6}" y="${yy + 3.5}" font-size="10.5" font-weight="700" fill="${t.col}" font-family="var(--f-num, monospace)">${t.name} ${t.v.toFixed(0)}</text>`;
+  }
+
+  // agreement heatmap
+  const scCol = sc => {
+    if (!Number.isFinite(sc)) return 'var(--line)';
+    const t = (sc + 4) / 8;
+    if (t < 0.5) {
+      const u = t * 2;
+      return u < 0.5 ? 'color-mix(in srgb, var(--sell) 78%, var(--panel))' : 'color-mix(in srgb, var(--sell) 42%, var(--panel))';
+    }
+    const u = (t - 0.5) * 2;
+    return u < 0.5 ? 'color-mix(in srgb, var(--buy) 42%, var(--panel))' : 'color-mix(in srgb, var(--buy) 78%, var(--panel))';
+  };
+  for (let k = 0; k < n; k++) {
+    const sc = F.score[idx[k]];
+    g += `<rect x="${(x0 + k * cw).toFixed(2)}" y="${yZ0}" width="${Math.max(0.4, cw + 0.15).toFixed(2)}" height="${Hz}" fill="${scCol(sc)}"/>`;
+  }
+  g += `<text x="${x0 - 5}" y="${(yZ0 + yZ1) / 2 + 3}" text-anchor="end" font-size="9" fill="var(--mut)">zgodn.</text>`;
+  g += `<text x="${x1 + 6}" y="${(yZ0 + yZ1) / 2 + 3.5}" font-size="11" font-weight="700" fill="var(--ink)">${Number.isFinite(lastSc) ? (lastSc > 0 ? '+' : lastSc < 0 ? '−' : '') + Math.abs(lastSc) : '—'}</text>`;
+
+  // time ticks ~ every 2h
+  const xl = idx.map(i => {
+    const b = all[i];
+    return rsDayLab(b.day) + ' ' + rsHHMM(b.ms);
+  });
+  const tickCands = [];
+  for (let k = 0; k < n; k++) {
+    const ms = all[idx[k]].ms;
+    const lab = rsHHMM(ms);
+    const wawH = new Date(ms).toLocaleString('en-GB', { timeZone: 'Europe/Warsaw', hour: '2-digit', hourCycle: 'h23' });
+    const wawM = new Date(ms).toLocaleString('en-GB', { timeZone: 'Europe/Warsaw', minute: '2-digit' });
+    const hh = parseInt(wawH, 10), mm = parseInt(wawM, 10);
+    const day = all[idx[k]].day;
+    const isBound = k === 0 || day !== all[idx[k - 1]].day;
+    const evenHour = mm === 0 && hh % 2 === 0;
+    if (!isBound && !evenHour) continue;
+    const cal = new Date(ms).toLocaleDateString('en-GB', { timeZone: 'Europe/Warsaw', day: '2-digit', month: '2-digit' }).replace(/^(\d{2})\/(\d{2}).*/, '$1.$2');
+    tickCands.push({ k, x: X(k), isBound, txt: isBound ? cal + '  ' + lab : lab });
+  }
+  const ticks = [];
+  for (const c of tickCands) {
+    if (ticks.length && c.x - ticks[ticks.length - 1].x < 48) {
+      if (c.isBound) ticks[ticks.length - 1] = c;
+      continue;
+    }
+    ticks.push(c);
+  }
+  for (const c of ticks) {
+    g += `<text x="${c.x}" y="${yZ1 + 14}" text-anchor="middle" font-size="9" fill="var(--mut)">${c.txt}</text>`;
+  }
+
+  const svg = `<svg id="rsSvg" viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="RSI multi-TF ${INST}"${xhA({ x0, x1, y0: yPx0, y1: yZ1, v0: pLo, v1: pHi, f: 'p', ys: 'l', xm: 'c', xg: 'rsi', xl: xl.join('|') })}>${g}</svg>`;
+  const vals = `M5 <b>${Number.isFinite(lastR[0]) ? lastR[0].toFixed(0) : '—'}</b> · M15 <b>${Number.isFinite(lastR[1]) ? lastR[1].toFixed(0) : '—'}</b> · H1 <b>${Number.isFinite(lastR[2]) ? lastR[2].toFixed(0) : '—'}</b> · H4 <b>${Number.isFinite(lastR[3]) ? lastR[3].toFixed(0) : '—'}</b> · zgodność <b>${Number.isFinite(lastSc) ? (lastSc > 0 ? '+' : '') + lastSc : '—'}</b>`;
+  const f4txt = (nF4L + nF4S) ? `F4_30 long ${nF4L}, short ${nF4S}` : 'F4_30: brak w tym oknie';
+  $('rsWinB').innerHTML = `<div class="rsctl"><span class="seg" id="rsRng">`
+    + [1, 2, 3].map(v => `<button data-v="${v}" aria-pressed="${v === nSess}">${v === 1 ? 'sesja' : v + ' sesje'}</button>`).join('')
+    + `</span><span class="rsvals">${vals}</span></div>`
+    + svg
+    + `<div class="rsleg"><span><i style="background:var(--mut)"></i>zamknięcie M5</span>`
+    + `<span><i style="background:var(--ink)"></i>RSI M5</span><span><i style="background:var(--va)"></i>RSI M15</span>`
+    + `<span><i style="background:var(--r60)"></i>RSI H1</span><span><i style="background:var(--hvn)"></i>RSI H4</span>`
+    + `<span>▲ TA55 long (${nTaL})</span><span>▼ TA55 short (${nTaS})</span><span>◇ ${f4txt}</span></div>`
+    + `<p class="note"><span class="st stb">bez przewagi</span>W teście na 37 instrumentach (IS do 30.10, OOS od 2.11) żaden wariant RSI multi-TF nie spełnił kryterium: dodatnie E w R z dolną granicą CI powyżej 0. Najbliższy (TA55) miał E netto ok. −0,03 R — koszt zjadał cały dodatni E brutto. Znaczniki pokazują definicję (TA55: wszystkie 4 TF po raz pierwszy &gt; 55 / &lt; 45; F4_30: wszystkie 4 TF &lt; 30 / &gt; 70). Pasek zgodności = (ile TF &gt; 55) minus (ile TF &lt; 45). Wyższe interwały tylko z już zamkniętych świec, kotwice H4 jak w teście (siatka UTC). Opis stanu, nie sygnał.</p>`;
+  const rg = $('rsRng');
+  if (rg) rg.querySelectorAll('button').forEach(b => { b.onclick = () => { S.rsN = +b.dataset.v; save(); drawRsWin(); }; });
+}
+
+
+/* v1.20 okno CVD multi-TF — delta M5 = Σ(ask−bid) z cells, wyrównanie slotu 0/+1 (nigdy wstecz).
+   Wyższe interwały tylko z zamkniętych świec (bez look-ahead). Opis, nie sygnał.
+   Wymaga helperów RSI: rsBoxMs, rsFloor, rsHHMM, rsDayLab, rsFmt, xhA. */
+/* stałe wewnątrz funkcji (nie const na poziomie skryptu): pierwsze render() jest wcześniej, const byłby w TDZ i urywał resztę skryptu) */
+function cvTfList() { return [{k:'z5', min:5, N:12},{k:'z15', min:15, N:8},{k:'z60', min:60, N:6},{k:'z240', min:240, N:3}]; }
+function cvTh() { return 1; }
+
+function cvIsEstSrc(src) { return /szacowany/i.test(String(src || '')); }
+
+function cvAlignSlot(ms) {
+  /* k=0 gdy etykieta już na siatce 5 min; k=+1 gdy etykieta jest :x1..:x4 — opóźnienie, nigdy wyciek wstecz. */
+  const fl = rsFloor(ms, 5);
+  return ms === fl ? fl : fl + 5 * 6e4;
+}
+
+function cvDeltaOfBox(rec, i, n) {
+  const b = rec.boxes[i];
+  if (b && !Array.isArray(b) && b.dlt != null && Number.isFinite(+b.dlt)) return +b.dlt;
+  if (Array.isArray(b) && b.dlt != null && Number.isFinite(+b.dlt)) return +b.dlt;
+  if (!Array.isArray(rec.cells)) return NaN;
+  let s = 0, has = false;
+  for (const c of rec.cells) {
+    if (c[0] !== i) continue;
+    const bid = +c[2], ask = +c[3];
+    if (!Number.isFinite(bid) || !Number.isFinite(ask)) continue;
+    s += ask - bid; has = true;
+  }
+  return has ? s : NaN;
+}
+
+function cvCollect(data) {
+  const days = Object.keys(data).filter(k => data[k] && Array.isArray(data[k].boxes)).sort();
+  const byMs = new Map();
+  const pending = [];
+  const dayMeta = {};
+  for (const day of days) {
+    const rec = data[day], est = cvIsEstSrc(rec.src);
+    const boxes = rec.boxes;
+    let kPlus = 0, nD = 0;
+    for (let i = 0; i < boxes.length; i++) {
+      const b = boxes[i];
+      if (!b || b[0] == null || b[1] == null) continue;
+      const raw = rsBoxMs(day, b[0]);
+      const pms = rsFloor(raw, 5);
+      let g = byMs.get(pms);
+      if (!g) { g = { day, t: b[0], ms: pms, O:+b[1], H:+b[2], L:+b[3], C:+b[4], d: NaN, est: false, src: rec.src || '' }; byMs.set(pms, g); }
+      else { if (b[2] > g.H) g.H = +b[2]; if (b[3] < g.L) g.L = +b[3]; g.C = +b[4]; g.day = day; g.t = b[0]; }
+      if (est) { g.est = true; continue; }
+      const dlt = cvDeltaOfBox(rec, i, boxes.length);
+      if (!Number.isFinite(dlt)) continue;
+      const dms = cvAlignSlot(raw);
+      if (dms !== pms) kPlus++;
+      pending.push({ dms, dlt });
+      nD++;
+    }
+    dayMeta[day] = { est, src: rec.src || '', kPlus, nBoxes: boxes.length, nD };
+  }
+  for (const { dms, dlt } of pending) {
+    const t = byMs.get(dms);
+    if (!t) continue; /* brak świecy ceny w slocie docelowym — nie dokładamy pustego bara (bez wycieku i bez dziury w cenie) */
+    t.d = Number.isFinite(t.d) ? t.d + dlt : dlt;
+  }
+  const bars = [...byMs.values()].sort((a, b) => a.ms - b.ms);
+  return { bars, dayMeta };
+}
+
+function cvTfZ(bars, minutes, N) {
+  const map = new Map();
+  for (const b of bars) {
+    const k = minutes === 5 ? b.ms : rsFloor(b.ms, minutes);
+    let g = map.get(k);
+    if (!g) { g = { ms: k, sum: 0, nFin: 0, n: 0 }; map.set(k, g); }
+    g.n++;
+    if (Number.isFinite(b.d)) { g.sum += b.d; g.nFin++; }
+  }
+  const tf = [...map.values()].sort((a, b) => a.ms - b.ms);
+  const minSlots = Math.max(1, Math.ceil(0.6 * minutes / 5));
+  const D = tf.map(g => (g.nFin >= 0.6 * g.n && g.n >= minSlots && g.nFin > 0) ? g.sum : NaN);
+  const z = new Array(tf.length).fill(NaN);
+  for (let i = N - 1; i < tf.length; i++) {
+    const span = (tf[i].ms - tf[i - N + 1].ms) / 6e4;
+    if (span < (N - 1) * minutes || span > (N - 1) * minutes + 60) continue;
+    let s = 0, q = 0, ok = true;
+    for (let j = i - N + 1; j <= i; j++) {
+      if (!Number.isFinite(D[j])) { ok = false; break; }
+      s += D[j]; q += D[j] * D[j];
+    }
+    if (ok && q > 0) z[i] = s / Math.sqrt(q);
+  }
+  return tf.map((g, i) => ({ ms: g.ms, end: g.ms + minutes * 6e4, z: z[i] }));
+}
+
+function cvAsof(tf, tEnd, minutes) {
+  let lo = 0, hi = tf.length - 1, i = -1;
+  while (lo <= hi) { const m = (lo + hi) >> 1; if (tf[m].end <= tEnd) { i = m; lo = m + 1; } else hi = m - 1; }
+  if (i < 0) return NaN;
+  if ((tEnd - tf[i].end) / 6e4 >= minutes) return NaN;
+  return tf[i].z;
+}
+
+function cvFeatures(bars) {
+  const tfs = {};
+  for (const t of cvTfList()) tfs[t.k] = cvTfZ(bars, t.min, t.N);
+  const F = { z5: [], z15: [], z60: [], z240: [], score: [] };
+  for (let i = 0; i < bars.length; i++) {
+    const end = bars[i].ms + 5 * 6e4;
+    const z5 = cvAsof(tfs.z5, end, 5);
+    const z15 = cvAsof(tfs.z15, end, 15);
+    const z60 = cvAsof(tfs.z60, end, 60);
+    const z240 = cvAsof(tfs.z240, end, 240);
+    F.z5[i] = z5; F.z15[i] = z15; F.z60[i] = z60; F.z240[i] = z240;
+    const R = [z5, z15, z60, z240];
+    const ok = R.every(v => Number.isFinite(v));
+    let nHi = 0, nLo = 0;
+    if (ok) for (const v of R) { if (v > cvTh()) nHi++; if (v < -cvTh()) nLo++; }
+    F.score[i] = ok ? nHi - nLo : NaN;
+  }
+  return F;
+}
+
+function drawCvWin() {
+  const box = $('cvWin'); if (!box) return;
+  box.hidden = !S.cvw;
+  if ($('showCVW')) $('showCVW').checked = !!S.cvw;
+  if (!S.cvw) return;
+
+  if (INST === 'VIX') {
+    $('cvWinPx').textContent = 'VIX · CVD nie jest pokazywany';
+    $('cvWinB').innerHTML = '<p class="note"><span class="st stb">bez przewagi</span>Dla VIX wskaźnik CVD nie jest liczony: w teście 28.11 korelacja prawdziwej delty z ruchem ceny wynosiła ok. 0,03 (bezużyteczna). Opis, nie sygnał.</p>';
+    window._CVD_DAF = { inst: 'VIX', skipped: true };
+    return;
+  }
+
+  const nSess = S.cvN === 1 || S.cvN === 2 ? S.cvN : 3;
+  const daysAll = Object.keys(DATA).filter(k => DATA[k] && Array.isArray(DATA[k].boxes) && DATA[k].boxes.length).sort();
+  const i0 = daysAll.indexOf(S.day);
+  const viewDays = i0 < 0 ? daysAll.slice(-nSess) : daysAll.slice(Math.max(0, i0 - nSess + 1), i0 + 1);
+  const { bars: all, dayMeta } = cvCollect(DATA);
+  const nDelta = all.filter(b => Number.isFinite(b.d)).length;
+  if (all.length < 30 || nDelta < 20) {
+    $('cvWinPx').textContent = INST + ' · za mało prawdziwej delty';
+    $('cvWinB').innerHTML = '<p class="note">Brak wystarczających komórek footprintu (cells) z prawdziwą deltą bid/ask, żeby policzyć CVD multi-TF. Dni z footprintem szacowanym są pomijane.</p>';
+    window._CVD_DAF = { inst: INST, nBars: all.length, nDelta, dayMeta };
+    return;
+  }
+  const F = cvFeatures(all);
+  const viewSet = new Set(viewDays);
+  const idx = [];
+  for (let i = 0; i < all.length; i++) if (viewSet.has(all[i].day)) idx.push(i);
+  if (!idx.length) {
+    $('cvWinPx').textContent = INST + ' · brak świec w wybranym zakresie';
+    $('cvWinB').innerHTML = '<p class="note">W wybranym zakresie sesji nie ma świec 5 min.</p>';
+    return;
+  }
+  const last = all[idx[idx.length - 1]], li = idx[idx.length - 1];
+  let ui = li;
+  if (!Number.isFinite(F.z5[li]) && !Number.isFinite(F.z15[li]) && !Number.isFinite(F.z60[li]) && !Number.isFinite(F.z240[li])) {
+    for (let j = idx.length - 1; j >= 0; j--) {
+      const i = idx[j];
+      if (Number.isFinite(F.z5[i]) || Number.isFinite(F.z15[i]) || Number.isFinite(F.z60[i]) || Number.isFinite(F.z240[i])) { ui = i; break; }
+    }
+  }
+  const lastZ = [F.z5[ui], F.z15[ui], F.z60[ui], F.z240[ui]];
+  const lastSc = F.score[ui];
+  const cvdStale = ui !== li;
+  const estDays = viewDays.filter(d => dayMeta[d] && dayMeta[d].est);
+  const shiftDays = viewDays.filter(d => dayMeta[d] && dayMeta[d].kPlus);
+  $('cvWinPx').innerHTML = `${INST} · ${viewDays.map(rsDayLab).join('–')} · ost. ${rsFmt(last.C)}`
+    + (cvdStale ? ` · CVD do ${rsHHMM(all[ui].ms)}` : '');
+
+  const W = 1140, L = 58, R = 78, T = 8;
+  const Hpx = 268, Hzsc = 196, Hz = 46, G = 10, Bx = 28;
+  const H = T + Hpx + G + Hzsc + G + Hz + Bx;
+  const yPx0 = T, yPx1 = T + Hpx;
+  const yR0 = yPx1 + G, yR1 = yR0 + Hzsc;
+  const yZ0 = yR1 + G, yZ1 = yZ0 + Hz;
+  const x0 = L, x1 = W - R;
+  const n = idx.length, cw = (x1 - x0) / n;
+  const X = i => x0 + (i + 0.5) * cw;
+  let pLo = Infinity, pHi = -Infinity;
+  for (const i of idx) { if (all[i].L < pLo) pLo = all[i].L; if (all[i].H > pHi) pHi = all[i].H; }
+  const pPad = (pHi - pLo) * 0.06 || 1;
+  pLo -= pPad; pHi += pPad;
+  const Yp = v => yPx1 - (v - pLo) / (pHi - pLo || 1) * (yPx1 - yPx0);
+  const zLo = -3.2, zHi = 3.2;
+  const Yz = v => yR1 - (v - zLo) / (zHi - zLo) * (yR1 - yR0);
+
+  const m15map = new Map();
+  for (let k = 0; k < n; k++) {
+    const i = idx[k], b = all[i], key = rsFloor(b.ms, 15);
+    let g = m15map.get(key);
+    if (!g) { g = { a: k, z: k, O: b.O, H: b.H, L: b.L, C: b.C }; m15map.set(key, g); }
+    else { g.z = k; if (b.H > g.H) g.H = b.H; if (b.L < g.L) g.L = b.L; g.C = b.C; }
+  }
+  let g = '';
+  let prev = null, s0 = 0;
+  const sessCuts = [];
+  for (let k = 0; k < n; k++) {
+    if (all[idx[k]].day !== prev) { if (prev) sessCuts.push([s0, k, prev]); s0 = k; prev = all[idx[k]].day; }
+  }
+  if (prev) sessCuts.push([s0, n, prev]);
+  sessCuts.forEach((s, j) => {
+    const xa = x0 + s[0] * cw, xb = x0 + s[1] * cw;
+    const meta = dayMeta[s[2]] || {};
+    if (meta.est) g += `<rect x="${xa}" y="${yPx0}" width="${xb - xa}" height="${yZ1 - yPx0}" fill="var(--mut)" opacity=".07"/>`;
+    if (j) g += `<line x1="${xa}" x2="${xa}" y1="${yPx0}" y2="${yZ1}" stroke="var(--line)" stroke-width="1"/>`;
+    const extra = meta.est ? ' · delta szacowana' : '';
+    g += `<text x="${(xa + xb) / 2}" y="${yPx0 + 11}" text-anchor="middle" font-size="10.5" fill="var(--mut)">Sesja ${rsDayLab(s[2])}${extra}</text>`;
+  });
+  for (const c of m15map.values()) {
+    const xa = x0 + c.a * cw, xb = x0 + (c.z + 1) * cw, xc = (xa + xb) / 2, w = Math.max(1.6, (xb - xa) * 0.78);
+    const up = c.C >= c.O, col = up ? 'var(--buy)' : 'var(--sell)';
+    g += `<line x1="${xc}" x2="${xc}" y1="${Yp(c.H)}" y2="${Yp(c.L)}" stroke="${col}" stroke-width="1.15"/>`;
+    const top = Yp(Math.max(c.O, c.C)), bot = Yp(Math.min(c.O, c.C));
+    g += `<rect x="${xc - w / 2}" y="${top}" width="${w}" height="${Math.max(1, bot - top)}" fill="${col}" opacity=".92"/>`;
+  }
+  let dM = '';
+  for (let k = 0; k < n; k++) dM += `${k ? 'L' : 'M'}${X(k).toFixed(1)},${Yp(all[idx[k]].C).toFixed(1)}`;
+  g += `<path d="${dM}" fill="none" stroke="var(--mut)" stroke-width=".7" opacity=".7"/>`;
+
+  const pTicks = 5;
+  for (let t = 0; t <= pTicks; t++) {
+    const v = pLo + (pHi - pLo) * t / pTicks, y = Yp(v);
+    g += `<line x1="${x0}" x2="${x1}" y1="${y}" y2="${y}" stroke="var(--line)" stroke-width=".5"/>`;
+    g += `<text x="${x0 - 5}" y="${y + 3.5}" text-anchor="end" font-size="9.5" fill="var(--mut)" font-family="var(--f-num, monospace)">${rsFmt(v)}</text>`;
+  }
+  g += `<text x="${x1 + 6}" y="${Yp(last.C) + 3.5}" font-size="10.5" font-weight="700" fill="var(--ink)" font-family="var(--f-num, monospace)">${rsFmt(last.C)}</text>`;
+
+  g += `<rect x="${x0}" y="${Yz(zHi)}" width="${x1 - x0}" height="${Math.max(0, Yz(1) - Yz(zHi))}" fill="var(--buy)" opacity=".06"/>`;
+  g += `<rect x="${x0}" y="${Yz(-1)}" width="${x1 - x0}" height="${Math.max(0, Yz(zLo) - Yz(-1))}" fill="var(--sell)" opacity=".06"/>`;
+  const zLevels = [[1, 'var(--buy)', 0.9, ''], [-1, 'var(--sell)', 0.9, ''], [0, 'var(--mut)', 0.9, ''], [2, 'var(--mut)', 0.4, '4 3'], [-2, 'var(--mut)', 0.4, '4 3']];
+  for (const [lv, col, op, dash] of zLevels) {
+    g += `<line x1="${x0}" x2="${x1}" y1="${Yz(lv)}" y2="${Yz(lv)}" stroke="${col}" stroke-width=".8" opacity="${op}"${dash ? ` stroke-dasharray="${dash}"` : ''}/>`;
+    g += `<text x="${x0 + 3}" y="${Yz(lv) - 2}" font-size="9" fill="${col}" opacity=".85">${lv > 0 ? '+' : ''}${lv}</text>`;
+  }
+  const series = [
+    { k: 'z5', name: 'M5', col: 'var(--ink)', w: 0.95 },
+    { k: 'z15', name: 'M15', col: 'var(--va)', w: 1.25 },
+    { k: 'z60', name: 'H1', col: 'var(--r60)', w: 1.7 },
+    { k: 'z240', name: 'H4', col: 'var(--hvn)', w: 2.2 }
+  ];
+  for (const s of series) {
+    let d = '', prevV = false;
+    for (let k = 0; k < n; k++) {
+      const v = F[s.k][idx[k]], xL = x0 + k * cw, xR = x0 + (k + 1) * cw;
+      if (!Number.isFinite(v)) { prevV = false; continue; }
+      const y = Yz(Math.max(zLo, Math.min(zHi, v)));
+      d += prevV ? `H${xR.toFixed(1)} V${y.toFixed(1)}` : `M${xL.toFixed(1)},${y.toFixed(1)}H${xR.toFixed(1)}`;
+      prevV = true;
+    }
+    if (d) g += `<path d="${d}" fill="none" stroke="${s.col}" stroke-width="${s.w}" stroke-linejoin="round"/>`;
+  }
+  const tags = series.map(s => ({ v: F[s.k][ui], name: s.name, col: s.col })).filter(t => Number.isFinite(t.v)).sort((a, b) => a.v - b.v);
+  const placed = [];
+  const fmtZ = v => (v >= 0 ? '+' : '−') + Math.abs(v).toFixed(1).replace('.', ',');
+  for (const t of tags) {
+    let yy = Yz(Math.max(zLo, Math.min(zHi, t.v)));
+    for (const p of placed) if (Math.abs(yy - p) < 11) yy = p - 11;
+    placed.push(yy);
+    g += `<text x="${x1 + 6}" y="${yy + 3.5}" font-size="10.5" font-weight="700" fill="${t.col}" font-family="var(--f-num, monospace)">${t.name} ${fmtZ(t.v)}</text>`;
+  }
+
+  const scCol = sc => {
+    if (!Number.isFinite(sc)) return 'var(--line)';
+    const t = (sc + 4) / 8;
+    if (t < 0.5) {
+      const u = t * 2;
+      return u < 0.5 ? 'color-mix(in srgb, var(--sell) 78%, var(--panel))' : 'color-mix(in srgb, var(--sell) 42%, var(--panel))';
+    }
+    const u = (t - 0.5) * 2;
+    return u < 0.5 ? 'color-mix(in srgb, var(--buy) 42%, var(--panel))' : 'color-mix(in srgb, var(--buy) 78%, var(--panel))';
+  };
+  for (let k = 0; k < n; k++) {
+    const i = idx[k], sc = F.score[i];
+    if (all[i].est) {
+      g += `<rect x="${(x0 + k * cw).toFixed(2)}" y="${yZ0}" width="${Math.max(0.4, cw + 0.15).toFixed(2)}" height="${Hz}" fill="var(--mut)" opacity=".35"/>`;
+    } else {
+      g += `<rect x="${(x0 + k * cw).toFixed(2)}" y="${yZ0}" width="${Math.max(0.4, cw + 0.15).toFixed(2)}" height="${Hz}" fill="${scCol(sc)}"/>`;
+    }
+  }
+  g += `<text x="${x0 - 5}" y="${(yZ0 + yZ1) / 2 + 3}" text-anchor="end" font-size="9" fill="var(--mut)">zgodn.</text>`;
+  const scLab = Number.isFinite(lastSc) ? (lastSc > 0 ? '+' : lastSc < 0 ? '−' : '') + Math.abs(lastSc) : '—';
+  g += `<text x="${x1 + 6}" y="${(yZ0 + yZ1) / 2 + 3.5}" font-size="11" font-weight="700" fill="var(--ink)">${scLab}</text>`;
+
+  const xl = idx.map(i => rsDayLab(all[i].day) + ' ' + rsHHMM(all[i].ms));
+  const tickCands = [];
+  for (let k = 0; k < n; k++) {
+    const ms = all[idx[k]].ms;
+    const lab = rsHHMM(ms);
+    const wawH = new Date(ms).toLocaleString('en-GB', { timeZone: 'Europe/Warsaw', hour: '2-digit', hourCycle: 'h23' });
+    const wawM = new Date(ms).toLocaleString('en-GB', { timeZone: 'Europe/Warsaw', minute: '2-digit' });
+    const hh = parseInt(wawH, 10), mm = parseInt(wawM, 10);
+    const day = all[idx[k]].day;
+    const isBound = k === 0 || day !== all[idx[k - 1]].day;
+    const evenHour = mm === 0 && hh % 2 === 0;
+    if (!isBound && !evenHour) continue;
+    const cal = new Date(ms).toLocaleDateString('en-GB', { timeZone: 'Europe/Warsaw', day: '2-digit', month: '2-digit' }).replace(/^(\d{2})\/(\d{2}).*/, '$1.$2');
+    tickCands.push({ k, x: X(k), isBound, txt: isBound ? cal + '  ' + lab : lab });
+  }
+  const ticks = [];
+  for (const c of tickCands) {
+    if (ticks.length && c.x - ticks[ticks.length - 1].x < 48) {
+      if (c.isBound) ticks[ticks.length - 1] = c;
+      continue;
+    }
+    ticks.push(c);
+  }
+  for (const c of ticks) {
+    g += `<text x="${c.x}" y="${yZ1 + 14}" text-anchor="middle" font-size="9" fill="var(--mut)">${c.txt}</text>`;
+  }
+
+  const svg = `<svg id="cvSvg" viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="CVD multi-TF ${INST}"${xhA({ x0, x1, y0: yPx0, y1: yZ1, v0: pLo, v1: pHi, f: 'p', ys: 'l', xm: 'c', xg: 'cvd', xl: xl.join('|') })}>${g}</svg>`;
+  const fmtH = v => Number.isFinite(v) ? fmtZ(v) : '—';
+  const vals = `M5 <b>${fmtH(lastZ[0])}</b> · M15 <b>${fmtH(lastZ[1])}</b> · H1 <b>${fmtH(lastZ[2])}</b> · H4 <b>${fmtH(lastZ[3])}</b> · zgodność <b>${Number.isFinite(lastSc) ? (lastSc > 0 ? '+' : '') + lastSc : '—'}</b>`;
+  let flags = '';
+  if (estDays.length) flags += `<span class="cvflag">delta szacowana (pominięta): ${estDays.map(rsDayLab).join(', ')}</span>`;
+  if (shiftDays.length) flags += `<span class="cvflag">wyrównanie slotu +1 (etykiety poza siatką 5 min): ${shiftDays.map(rsDayLab).join(', ')}</span>`;
+  if (cvdStale) flags += `<span class="cvflag">CVD do ${rsHHMM(all[ui].ms)} (luka w świecach / wczesne zamknięcie — ostatnie bary bez pełnego okna)</span>`;
+  $('cvWinB').innerHTML = `<div class="rsctl"><span class="seg" id="cvRng">`
+    + [1, 2, 3].map(v => `<button data-v="${v}" aria-pressed="${v === nSess}">${v === 1 ? 'sesja' : v + ' sesje'}</button>`).join('')
+    + `</span><span class="rsvals">${vals}</span>${flags}</div>`
+    + svg
+    + `<div class="rsleg"><span><i style="background:var(--mut)"></i>zamknięcie M5</span>`
+    + `<span><i style="background:var(--ink)"></i>CVD M5 (12 św.)</span><span><i style="background:var(--va)"></i>CVD M15 (8 św.)</span>`
+    + `<span><i style="background:var(--r60)"></i>CVD H1 (6 św.)</span><span><i style="background:var(--hvn)"></i>CVD H4 (3 św.)</span>`
+    + `<span>próg z ±1 · zgodność −4…+4 · bez znaczników wejść</span></div>`
+    + `<p class="note"><span class="st stb">bez przewagi</span>W teście na 37 instrumentach (IS do 30.10, OOS od 2.11) żaden wariant CVD multi-TF nie spełnił kryterium: dodatnie E w R z dolną granicą CI powyżej 0. Najbliższy (A4, zgodność 4/4 TF, prawdziwa delta) miał E netto ok. +0,11 R (DA) / +0,04 R (FLEX), ale przedział ufności obejmował 0. Wariant absorpcji wychodził ujemnie. Pasek zgodności = (ile TF ma z &gt; +1) minus (ile TF ma z &lt; −1). CVD każdego TF = kroczna suma delty N zamkniętych świec, z-score = suma / pierwiastek z sumy kwadratów. Wyższe interwały tylko z już zamkniętych świec, kotwice H4 jak w teście (siatka UTC). Dni z footprintem szacowanym (delta z ceny) są pomijane. Wyrównanie slotu 0 albo +1 (nigdy wstecz), żeby delta nie wyprzedzała ceny. Opis stanu, nie sygnał.</p>`;
+  const rg = $('cvRng');
+  if (rg) rg.querySelectorAll('button').forEach(b => { b.onclick = () => { S.cvN = +b.dataset.v; save(); drawCvWin(); }; });
+
+  const dump = [];
+  for (const i of idx) {
+    dump.push({
+      day: all[i].day, t: all[i].t, ms: all[i].ms,
+      C: all[i].C, d: all[i].d, est: !!all[i].est,
+      z5: F.z5[i], z15: F.z15[i], z60: F.z60[i], z240: F.z240[i], score: F.score[i]
+    });
+  }
+  window._CVD_DAF = {
+    inst: INST, day: S.day, nSess, viewDays, lastC: last.C, lastZ, lastSc, lastCvMs: all[ui].ms, lastCvT: all[ui].t, cvdStale,
+    nBars: all.length, nView: n, nDelta, dayMeta, estDays, shiftDays, series: dump
+  };
+}
