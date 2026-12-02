@@ -3,7 +3,7 @@
 // v1.20 (28.11.2026, wdrożone 30.11.2026): okno CVD multi-TF
 let DATA = JSON.parse(document.getElementById('data').textContent);
 // instrumenty DA Flow: krok bazowy (dokładnie reprezentowalny w liczbach binarnych) i miejsca po przecinku
-const INSTS = {US500: [1, 1], US100: [2.5, 1], US30: [2.5, 0], RTY: [0.5, 1], SPY: [0.25, 2], GOLD: [0.5, 1], DE40: [2.5, 1], FR40: [1, 1], EU50: [1, 0], UK100: [2.5, 1], J225: [10, 0], HK50: [5, 0], CN50: [10, 0], VIX: [0.25, 2], EURUSD: [0.0001, 5], DXY: [0.01, 3], GBPUSD: [0.0001, 5], USDJPY: [0.01, 3], USDCHF: [0.0001, 5], USDCAD: [0.0001, 5], AUDUSD: [0.0001, 5], NZDUSD: [0.0001, 5], EURGBP: [0.0001, 5], EURCHF: [0.0001, 5], GBPJPY: [0.01, 3], AUDJPY: [0.01, 3], AUDCAD: [0.0001, 5], GBPCAD: [0.0001, 5], NZDJPY: [0.01, 3], EURPLN: [0.0005, 4], USDPLN: [0.0005, 4], USDHKD: [0.0001, 4], OIL_CRUDE: [0.05, 3], SILVER: [0.05, 3], NATURALGAS: [0.001, 4], COPPER: [0.001, 4], BTCUSD: [25, 2], ETHUSD: [1.25, 2], QQQ: [0.25, 2]};
+const INSTS = {US500: [1, 1], US100: [2.5, 1], US30: [2.5, 0], RTY: [0.5, 1], SPY: [0.25, 2], GOLD: [0.5, 1], DE40: [2.5, 1], FR40: [1, 1], EU50: [1, 0], UK100: [2.5, 1], J225: [10, 0], HK50: [5, 0], CN50: [10, 0], VIX: [0.25, 2], EURUSD: [0.0001, 5], DXY: [0.01, 3], GBPUSD: [0.0001, 5], USDJPY: [0.01, 3], USDCHF: [0.0001, 5], USDCAD: [0.0001, 5], AUDUSD: [0.0001, 5], NZDUSD: [0.0001, 5], EURGBP: [0.0001, 5], EURCHF: [0.0001, 5], GBPJPY: [0.01, 3], AUDJPY: [0.01, 3], AUDCAD: [0.0001, 5], GBPCAD: [0.0001, 5], NZDJPY: [0.01, 3], EURPLN: [0.0005, 4], USDPLN: [0.0005, 4], USDHKD: [0.0001, 4], OIL_CRUDE: [0.05, 3], SILVER: [0.05, 3], NATURALGAS: [0.001, 4], COPPER: [0.001, 4], BTCUSD: [25, 2], ETHUSD: [1.25, 2], QQQ: [0.25, 2], ES: [0.5, 2], ESNT: [1, 2], ESNTC: [1, 2]};
 /* FX (paczka 13.11) */ const Q = v => Math.round(v * 1e9) / 1e9, PXF = v => (+v).toFixed(Math.max(1, DEC)), XHP = v => PXF(v).replace('.', ',');
 let INST = 'US500', TK = 1, DEC = 1;
 const CACHE = {US500: DATA};
@@ -45,20 +45,19 @@ const mmS = t => { const [h, m] = t.split(':').map(Number); return (h * 60 + m -
   apply(th);
   document.querySelectorAll('#theme button').forEach(b => b.onclick = () => { try { localStorage.setItem('fp-us500-theme', b.dataset.v); } catch (e) {} apply(b.dataset.v); });
 })();
-const $ = id => document.getElementById(id);
+const POPD = new Set();   // v2.8 dokumenty okien wyniesionych poza stronę (inne monitory)
+const $ = id => { let e = document.getElementById(id); if (e) return e; for (const d of POPD) { e = d.getElementById(id); if (e) return e; } return null; };
 const S = {day: null, tf: 'M5', rng: 'rth', bin: 1, va: true, z: true, nodes: true, div: true, cz: true, dp: false, ua: true, tv: false, vw: 'rth', vwA: null, ref: true, naked: true, opt: true, atr: true, st: false, ea: true, rp: false, rpN: 12, sel: null, cell: {ba: true, v: true, d: true}, pf: {pre: false, rth: false, day: true}};
 let FIRST_VISIT = true;
 try { const raw = localStorage.getItem('fp-us500'); if (raw) FIRST_VISIT = false; const s = JSON.parse(raw || '{}'); Object.assign(S, s); } catch (e) {}
 if (/(?:^|[?&])hvn=1(?:&|$)/.test(location.search)) S.hvw = true;
-if (/(?:^|[?&])cta=1(?:&|$)/.test(location.search)) S.ctw = true;
+if (/(?:^|[?&])cta=1(?:&|$)/.test(location.search)) S.cta = true;
 if (/(?:^|[?&])p2=1(?:&|$)/.test(location.search)) S.p2w = true;
-if (/(?:^|[?&])rsi=1(?:&|$)/.test(location.search)) S.rsw = true;
-if (/(?:^|[?&])cvd=1(?:&|$)/.test(location.search)) S.cvw = true;
 if (/(?:^|[?&])dp=1(?:&|$)/.test(location.search)) S.dp = true;
-if (/(?:^|[?&])opcje=1(?:&|$)/.test(location.search)) { S.gxm = true; S.sig = true; }
+if (/(?:^|[?&])opcje=1(?:&|$)/.test(location.search)) { S.gxh = true; S.sig = true; }
 if (/(?:^|[?&])compact=1(?:&|$)/.test(location.search)) S.ctrlOpen = false;
 { const md = location.search.match(/(?:^|[?&])day=(\d{4}-\d{2}-\d{2})/); if (md) S.day = md[1]; }
-if (S.gxm === undefined) S.gxm = true;
+if (S.gxh === undefined) S.gxh = true;
 if (S.sig === undefined) S.sig = true;
 optLoad();
 var HVN = null, HVN_ST = 0;
@@ -73,8 +72,11 @@ seg('vwm', 'vw');
 $('showREF').onchange = e => { S.ref = e.target.checked; save(); render(true); };
 $('showNK').onchange = e => { S.naked = e.target.checked; save(); render(true); };
 $('showOPT').onchange = e => { S.opt = e.target.checked; save(); render(true); };
+$('showPLAN').onchange = e => { S.plan = e.target.checked; save(); render(true); };
+$('showPLW').onchange = e => { S.plw = e.target.checked; save(); render(true); };
+$('plWinX').onclick = () => { S.plw = false; save(); render(true); };
 $('showATR').onchange = e => { S.atr = e.target.checked; save(); render(true); };
-if ($('showGXM')) $('showGXM').onchange = e => { S.gxm = e.target.checked; save(); render(true); };
+if ($('showGXH')) $('showGXH').onchange = e => { S.gxh = e.target.checked; save(); render(true); };
 if ($('showSIG')) $('showSIG').onchange = e => { S.sig = e.target.checked; save(); render(true); };
 $('showST').onchange = e => { S.st = e.target.checked; save(); render(true); };
 $('showSUM').onchange = e => { S.sumOn = e.target.checked; save(); $('sum').hidden = !S.sumOn; };
@@ -102,15 +104,84 @@ $('showP2W').onchange = e => { S.p2w = e.target.checked; save(); render(true); }
 $('p2WinX').onclick = () => { S.p2w = false; save(); render(true); };
 $('dlWinX').onclick = () => { S.dlw = false; save(); render(true); };
 $('showKRW').onchange = e => { S.krw = e.target.checked; save(); render(true); };
+$('showLDW').onchange = e => { S.ldw = e.target.checked; save(); render(true); };
+$('showSCW').onchange = e => { S.scw = e.target.checked; save(); render(true); };
+$('scWinX').onclick = () => { S.scw = false; save(); render(true); };
+$('showHMW').onchange = e => { S.hmw = e.target.checked; save(); render(true); };
+$('showOFW').onchange = e => { S.ofw = e.target.checked; save(); render(true); };
+$('showFLW').onchange = e => { S.flw = e.target.checked; save(); render(true); };
+$('flWinX').onclick = () => { S.flw = false; save(); render(true); };
+$('hmWinX').onclick = () => { S.hmw = false; save(); render(true); };
+$('ofWinX').onclick = () => { S.ofw = false; save(); render(true); };
+$('ldWinX').onclick = () => { S.ldw = false; save(); render(true); };
 $('krWinX').onclick = () => { S.krw = false; save(); render(true); };
+// v2.5 siatka R, pasek trendu M1/M5/M15, statusy setupów, powrót nad VAL dnia (20.11)
+$('showRGW').onchange = e => { S.rgw = e.target.checked; save(); render(true); };
+$('rgWinX').onclick = () => { S.rgw = false; save(); render(true); };
+$('showTRB').onchange = e => { S.trb = e.target.checked; save(); render(true); };
+$('showSTW').onchange = e => { S.stw = e.target.checked; save(); render(true); };
+$('stWinX').onclick = () => { S.stw = false; save(); render(true); };
+$('showVLR').onchange = e => { S.vlr = e.target.checked; save(); render(true); };
+$('showTLN').onchange = e => { S.tln = e.target.checked; save(); render(true); };
+$('showEMG').onchange = e => { S.emg = e.target.checked; save(); render(true); };
+$('emgWinX').onclick = () => { S.emg = false; save(); render(true); };
+$('showGXM').onchange = e => { S.gxm = e.target.checked; save(); render(true); };
+$('gxmWinX').onclick = () => { S.gxm = false; save(); render(true); };
+$('showPCR').onchange = e => { S.pcr = e.target.checked; save(); render(true); };
+$('pcrWinX').onclick = () => { S.pcr = false; save(); render(true); };
+$('showGXI').onchange = e => { S.gxi = e.target.checked; save(); render(true); };
+$('gxiWinX').onclick = () => { S.gxi = false; save(); render(true); };
+$('showPCI').onchange = e => { S.pci = e.target.checked; save(); render(true); };
+$('pciWinX').onclick = () => { S.pci = false; save(); render(true); };
+$('showGDI').onchange = e => { S.gdi = e.target.checked; save(); render(true); };
+$('gdiWinX').onclick = () => { S.gdi = false; save(); render(true); };
+$('showVXO').onchange = e => { S.vxo = e.target.checked; save(); render(true); };
+$('vxoWinX').onclick = () => { S.vxo = false; save(); render(true); };
+$('showSZW').onchange = e => { S.szw = e.target.checked; save(); render(true); };
+$('szwWinX').onclick = () => { S.szw = false; save(); render(true); };
+$('showBGW').onchange = e => { S.bgw = e.target.checked; save(); render(true); };
+$('bgwWinX').onclick = () => { S.bgw = false; save(); render(true); };
+$('showFGW').onchange = e => { S.fgw = e.target.checked; save(); render(true); };
+$('fgwWinX').onclick = () => { S.fgw = false; save(); render(true); };
+$('showO3W').onchange = e => { S.o3w = e.target.checked; save(); render(true); };
+$('umWinX').onclick = () => { S.umw = false; save(); render(true); };
+$('ctWinX').onclick = () => { S.ctw = false; save(); render(true); };
+$('showRRW').onchange = e => { S.rrw = e.target.checked; save(); render(true); };
+$('rrWinX').onclick = () => { S.rrw = false; save(); render(true); };
+$('rrWin').addEventListener('click', e => { const b = e.target.closest && e.target.closest('[data-rrtf]'); if (b) { S.rrTF = b.dataset.rrtf; save(); render(true); } });
+$('rrWin').addEventListener('change', e => { if (e.target && e.target.hasAttribute && e.target.hasAttribute('data-rrsb')) { S.rrShowB = e.target.checked; save(); render(true); } if (e.target && e.target.dataset && e.target.dataset.rrva) { S.rrVA = {...(S.rrVA || {}), [e.target.dataset.rrva]: e.target.checked}; save(); render(true); } });
+$('showICH').onchange = e => { S.ich = e.target.checked; save(); render(true); };
+$('ichWinX').onclick = () => { S.ich = false; save(); render(true); };
+$('showRSW').onchange = e => { S.rsw = e.target.checked; save(); render(true); };
+$('rsiWinX').onclick = () => { S.rsw = false; save(); render(true); };
+$('showMAW').onchange = e => { S.maw = e.target.checked; save(); render(true); };
+$('maWinX').onclick = () => { S.maw = false; save(); render(true); };
+$('showCVW').onchange = e => { S.cvw = e.target.checked; save(); render(true); };
+$('cvdWinX').onclick = () => { S.cvw = false; save(); render(true); };
+$('showFXW').onchange = e => { S.fxw = e.target.checked; save(); render(true); };
+$('fxWinX').onclick = () => { S.fxw = false; save(); render(true); };
+$('showATW').onchange = e => { S.atw = e.target.checked; save(); render(true); };
+$('atWinX').onclick = () => { S.atw = false; save(); render(true); };
+$('o3wWinX').onclick = () => { S.o3w = false; save(); render(true); };
+$('showGDM').onchange = e => { S.gdm = e.target.checked; save(); render(true); };
+$('gdmWinX').onclick = () => { S.gdm = false; save(); render(true); };
+const rgS = () => S.rg || (S.rg = {dir: 1, e: null, sl: null, c: null});
+let RGPICK = null;
+const rgNum = v => { const x = parseFloat(String(v).replace(',', '.')); return Number.isFinite(x) ? x : null; };
+$('rgE').onchange = e => { rgS().e = rgNum(e.target.value); save(); render(true); };
+$('rgS').onchange = e => { rgS().sl = rgNum(e.target.value); save(); render(true); };
+$('rgC').onchange = e => { rgS().c = rgNum(e.target.value); save(); render(true); };
+$('rgDir').querySelectorAll('button').forEach(b => b.onclick = () => { rgS().dir = Number(b.dataset.v); save(); render(true); });
+$('rgPE').onclick = () => { RGPICK = RGPICK === 'e' ? null : 'e'; render(true); };
+$('rgPS').onclick = () => { RGPICK = RGPICK === 'sl' ? null : 'sl'; render(true); };
+$('rgL').onclick = () => { const c = LAST.cols[LAST.cols.length - 1]; if (c) { rgS().e = c.C; save(); render(true); } };
+$('rgClr').onclick = () => { S.rg = {dir: rgS().dir, e: null, sl: null, c: S.rg.c}; RGPICK = null; save(); render(true); };
+$('fp').addEventListener('click', e => { if (!RGPICK || !S.rgw) return; e.stopImmediatePropagation(); e.preventDefault(); const [, yy] = xy(e), p = Math.round(pAt(yy) / TK) * TK;
+  rgS()[RGPICK] = +p.toFixed(DEC); if (RGPICK === 'sl' && S.rg.e != null) S.rg.dir = S.rg.sl < S.rg.e ? 1 : -1; RGPICK = null; save(); render(true); }, true);
 $('showHVW').onchange = e => { S.hvw = e.target.checked; save(); render(true); };
 $('hvWinX').onclick = () => { S.hvw = false; save(); render(true); };
-$('showCTW').onchange = e => { S.ctw = e.target.checked; save(); render(true); };
-$('ctWinX').onclick = () => { S.ctw = false; save(); render(true); };
-$('showRSW').onchange = e => { S.rsw = e.target.checked; save(); render(true); };
-$('rsWinX').onclick = () => { S.rsw = false; save(); render(true); };
-$('showCVW').onchange = e => { S.cvw = e.target.checked; save(); render(true); };
-$('cvWinX').onclick = () => { S.cvw = false; save(); render(true); };
+$('showCTA').onchange = e => { S.cta = e.target.checked; save(); render(true); };
+$('ctaWinX').onclick = () => { S.cta = false; save(); render(true); };
 $('showLNW').onchange = e => { S.lnw = e.target.checked; save(); render(true); };
 $('lnWinX').onclick = () => { S.lnw = false; save(); render(true); };
 $('showMKW').onchange = e => { S.mkw = e.target.checked; save(); render(true); };
@@ -119,6 +190,10 @@ $('showZGW').onchange = e => { S.zgw = e.target.checked; save(); render(true); }
 $('zgWinX').onclick = () => { S.zgw = false; save(); render(true); };
 $('showOPW').onchange = e => { S.opw = e.target.checked; save(); render(true); };
 $('opWinX').onclick = () => { S.opw = false; save(); render(true); };
+{ const fs = on => { $('opWin').classList.toggle('full', on); $('opWinF').textContent = on ? '🗗' : '⛶'; $('opWinF').title = on ? 'Zmniejsz do okna (Esc)' : 'Na całą stronę (Esc – powrót)'; };
+  $('opWinF').onclick = e => { e.stopPropagation(); S.opfull = !S.opfull; save(); fs(S.opfull); };
+  document.addEventListener('keydown', e => { if (e.key === 'Escape' && S.opfull) { S.opfull = false; save(); fs(false); } });
+  if (S.opfull) fs(true); }
 $('showOMW').onchange = e => { S.omw = e.target.checked; save(); render(true); };
 $('omWinX').onclick = () => { S.omw = false; save(); render(true); };
 $('showEVW').onchange = e => { S.evw = e.target.checked; save(); render(true); };
@@ -134,11 +209,99 @@ const dragWin = (wid, hid, xid, key) => { // przeciąganie pływających okien (
   const place = () => { if (S[key]) { const x = Math.min(Math.max(0, S[key].x), innerWidth - 120), y_ = Math.min(Math.max(0, S[key].y), innerHeight - 40); w.style.left = x + 'px'; w.style.top = y_ + 'px'; w.style.right = 'auto'; } };
   place(); addEventListener('resize', place);
   w.addEventListener('pointerdown', () => { w.style.zIndex = ++dragWin.z; }, true);   // kliknięte okno na wierzch
-  h.addEventListener('pointerdown', e => { if (e.target.id === xid) return; const r = w.getBoundingClientRect(); d = {dx: e.clientX - r.left, dy: e.clientY - r.top}; h.setPointerCapture(e.pointerId); });
+  h.addEventListener('pointerdown', e => { if (e.target.id === xid || e.target.closest('button')) return; const r = w.getBoundingClientRect(); d = {dx: e.clientX - r.left, dy: e.clientY - r.top}; h.setPointerCapture(e.pointerId); });
   h.addEventListener('pointermove', e => { if (!d) return; S[key] = {x: e.clientX - d.dx, y: e.clientY - d.dy}; place(); });
   h.addEventListener('pointerup', () => { if (d) { d = null; save(); } });
 };
-dragWin.z = 30; dragWin('vaWin', 'vaWinH', 'vaWinX', 'vawPos'); dragWin('dlWin', 'dlWinH', 'dlWinX', 'dlwPos'); dragWin('psWin', 'psWinH', 'psWinX', 'pswPos'); dragWin('cdWin', 'cdWinH', 'cdWinX', 'cdwPos'); dragWin('inWin', 'inWinH', 'inWinX', 'inwPos'); dragWin('evWin', 'evWinH', 'evWinX', 'evwPos'); dragWin('mkWin', 'mkWinH', 'mkWinX', 'mkwPos'); dragWin('opWin', 'opWinH', 'opWinX', 'opwPos'); dragWin('omWin', 'omWinH', 'omWinX', 'omwPos'); dragWin('zgWin', 'zgWinH', 'zgWinX', 'zgwPos'); dragWin('mtWin', 'mtWinH', 'mtWinX', 'mtwPos'); dragWin('djWin', 'djWinH', 'djWinX', 'djwPos'); dragWin('lnWin', 'lnWinH', 'lnWinX', 'lnwPos'); dragWin('krWin', 'krWinH', 'krWinX', 'krwPos'); dragWin('hvWin', 'hvWinH', 'hvWinX', 'hvwPos'); dragWin('p2Win', 'p2WinH', 'p2WinX', 'p2wPos'); dragWin('ctWin', 'ctWinH', 'ctWinX', 'ctwPos'); dragWin('rsWin', 'rsWinH', 'rsWinX', 'rswPos'); dragWin('cvWin', 'cvWinH', 'cvWinX', 'cvwPos');
+
+// v2.6 kopiowanie okien i wykresu jako obraz (html2canvas z cdnjs, ładowany przy pierwszym użyciu); CSS-zmienne w SVG zamieniane na wartości przed zrzutem
+// v2.10 kopiowanie okien jako obraz: html-to-image (SVG przez foreignObject – wierne kolory, czcionki i wykresy), html2canvas jako zapas.
+// Schowek dostaje obietnicę obrazu od razu w kliknięciu (inaczej Chrome po kilku sekundach liczenia odbiera uprawnienie „gestu”), przewijana treść okna jest na czas zrzutu rozwijana w całości.
+const CP = {libs: {},
+  loadIn(win, key, url, glob) { win.__cpL = win.__cpL || {}; return win.__cpL[key] || (win.__cpL[key] = new Promise((ok, no) => { if (win[glob]) return ok(win[glob]); const d = win.document, sc = d.createElement('script'); sc.src = url; sc.onload = () => win[glob] ? ok(win[glob]) : no(new Error('lib')); sc.onerror = () => { win.__cpL[key] = null; no(new Error('lib')); }; d.head.appendChild(sc); })); },
+  hti(win) { return this.loadIn(win, 'hti', 'https://cdn.jsdelivr.net/npm/html-to-image@1.11.11/dist/html-to-image.js', 'htmlToImage'); },
+  h2c(win) { return this.loadIn(win, 'h2c', 'https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js', 'html2canvas'); },
+  toast(t) { const e = $('cpToast'); if (!e) return; e.textContent = t; e.hidden = false; clearTimeout(this._t); this._t = setTimeout(() => { e.hidden = true; }, 2600); },
+  fixSvg(orig, clone) { const A = orig.querySelectorAll('svg, svg *'), B = clone.querySelectorAll('svg, svg *');
+    for (let i = 0; i < A.length && i < B.length; i++) { const a = A[i], b = B[i]; let cs = null;
+      for (const at of ['fill', 'stroke', 'stop-color', 'color']) { const v = b.getAttribute(at); if (v && v.includes('var(')) { cs = cs || getComputedStyle(a); b.setAttribute(at, cs.getPropertyValue(at === 'stop-color' ? 'stop-color' : at) || cs[at]); } }
+      const st = b.getAttribute('style'); if (st && st.includes('var(')) { cs = cs || getComputedStyle(a); b.style.fill = cs.fill; b.style.stroke = cs.stroke; b.style.color = cs.color; } } },
+  async blob(el0) { const doc = el0.ownerDocument, win = doc.defaultView, bg = getComputedStyle(doc.body).backgroundColor || getComputedStyle(document.body).backgroundColor;
+    const isWin = el0.classList && el0.classList.contains('vawin'); let host = null, el = el0;
+    if (isWin) { // kopia okna poza układem strony: bez pozycji, przesunięcia i przycięcia przewijaniem
+      host = doc.createElement('div'); host.style.cssText = 'position:fixed;left:0;top:0;z-index:-1;pointer-events:none;';
+      el = el0.cloneNode(true); el.querySelectorAll('[id]').forEach(n => n.removeAttribute('id')); el.removeAttribute('id'); el.classList.remove('wfull', 'daf-pop'); el.classList.add('cpx');
+      for (const [k, v] of [['position', 'static'], ['left', 'auto'], ['top', 'auto'], ['right', 'auto'], ['bottom', 'auto'], ['inset', 'auto'], ['transform', 'none'], ['margin', '0'], ['width', el0.offsetWidth + 'px'], ['max-width', 'none'], ['height', 'auto'], ['max-height', 'none'], ['box-shadow', 'none'], ['resize', 'none']]) el.style.setProperty(k, v, 'important');
+      host.appendChild(el); doc.body.appendChild(host); }
+    try { await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
+      const isBody = el === doc.body, w = Math.ceil(isBody ? win.innerWidth : isWin ? el.offsetWidth : el.scrollWidth), h = Math.ceil(isBody ? win.innerHeight : isWin ? el.scrollHeight : Math.min(el.scrollHeight, 6000));
+      const skip = n => !(n.classList && (n.classList.contains('cpw') || n.id === 'cpToast' || n.classList.contains('cpbar')));
+      try { const H = await this.hti(win); const b = await H.toBlob(el, {pixelRatio: 2, backgroundColor: bg, width: w, height: h, filter: skip, skipFonts: true, cacheBust: false});
+        if (b && b.size > 2000) return b; } catch (e) { console.log('CP html-to-image', e); }
+      const h2c = await this.h2c(win); const cv = await h2c(el, {scale: 2, backgroundColor: bg, logging: false, useCORS: true, height: h, windowWidth: doc.documentElement.scrollWidth, ignoreElements: n => !skip(n), onclone: (cd, ce) => this.fixSvg(el, ce)});
+      return await new Promise(r => cv.toBlob(r, 'image/png'));
+    } finally { if (host) host.remove(); } },
+  snap(el, name) { this.toast('Robię zrzut…'); const prom = this.blob(el); let done = false;
+    const show = b => { if (done) return; done = true; const url = URL.createObjectURL(b); $('cpImg').src = url; $('cpDl').href = url; $('cpDl').download = 'DA_Flow_' + name.replace(/[^\wąćęłńóśźżĄĆĘŁŃÓŚŹŻ-]+/g, '_') + '.png'; $('cpOv').hidden = false; $('cpToast').hidden = true; };
+    let cw = null; try { if (navigator.clipboard && window.ClipboardItem) cw = navigator.clipboard.write([new ClipboardItem({'image/png': prom})]); } catch (e) { cw = null; }
+    (cw ? cw.then(() => { done = true; this.toast('Skopiowano do schowka: ' + name + ' (Ctrl+V, aby wkleić)'); }) : Promise.reject()).catch(() => prom.then(show)).catch(e => { if (!done) this.toast(e && e.message === 'lib' ? 'Nie udało się wczytać modułu zrzutu.' : 'Zrzut nie powiódł się.'); }); } };
+$('cpOvX').onclick = () => { $('cpOv').hidden = true; }; $('cpOv').onclick = e => { if (e.target.id === 'cpOv') $('cpOv').hidden = true; };
+$('cpMain').onclick = () => CP.snap($('wrap'), 'wykres ' + (S.inst || '') + ' ' + (S.day || ''));
+// v2.20 pełny ekran wykresu (29.11.2026): ukrywa wszystko poza wykresem, paskiem kopiowania i pływającymi oknami; wykres wypełnia ekran.
+// Najpierw Fullscreen API (cały dokument, żeby okna zostały widoczne); gdy niedostępne (np. ramka bez zgody na pełny ekran) – tryb „pełne okno” w obrębie strony.
+const FS = { on: false, hid: [],
+  keep: n => n.classList && (n.classList.contains('vawin') || n.classList.contains('cpbar') || n.classList.contains('wrap') || n.classList.contains('rpbar')) || ['cpToast', 'cpOv'].includes(n.id) || n.tagName === 'SCRIPT' || n.tagName === 'STYLE',
+  enter() { if (this.on) return; this.on = true; const w = $('wrap'), bar = document.querySelector('.cpbar'), path = new Set(); for (let n = w; n && n !== document.body; n = n.parentElement) path.add(n); for (let n = bar; n && n !== document.body; n = n.parentElement) path.add(n);
+    for (const n of path) for (const s of n.parentElement ? n.parentElement.children : []) if (!path.has(s) && !this.keep(s) && s.style.display !== 'none') { this.hid.push([s, s.style.display]); s.style.display = 'none'; }
+    document.body.classList.add('fsMain'); this.mh = w.style.maxHeight; w.style.maxHeight = 'calc(100vh - 52px)'; w.style.height = 'calc(100vh - 52px)'; $('fsMain').textContent = '✕ zamknij pełny ekran'; window.scrollTo(0, 0);
+    const el = document.documentElement; try { const p = el.requestFullscreen ? el.requestFullscreen() : (el.webkitRequestFullscreen ? el.webkitRequestFullscreen() : null); if (p && p.catch) p.catch(() => CP.toast('Przeglądarka nie pozwala na pełny ekran w tej ramce – wykres wypełnia okno strony (F11 = pełny ekran przeglądarki).')); } catch (e) {}
+    render(true); },
+  exit() { if (!this.on) return; this.on = false; for (const [s, d] of this.hid) s.style.display = d; this.hid = []; document.body.classList.remove('fsMain'); const w = $('wrap'); w.style.maxHeight = this.mh || ''; w.style.height = ''; $('fsMain').textContent = '⛶ pełny ekran';
+    try { if (document.fullscreenElement) document.exitFullscreen(); } catch (e) {} render(true); } };
+$('fsMain').onclick = () => FS.on ? FS.exit() : FS.enter();
+document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement && FS.on) FS.exit(); else if (FS.on) render(true); });
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && FS.on && !document.fullscreenElement) FS.exit(); });
+$('cpScr').onclick = () => CP.snap(document.body, 'ekran ' + (S.inst || '') + ' ' + (S.day || ''));
+// v2.8 wyniesienie okna do osobnego okna przeglądarki (można przesunąć na inny monitor). Najpierw window.open (wiele okien), gdy zablokowane – Document Picture-in-Picture (jedno okno, zawsze na wierzchu).
+// Węzeł okna jest przenoszony (zachowuje zdarzenia), $() szuka też w wyniesionych dokumentach; zamknięcie zewnętrznego okna albo ✕ okna przywraca je na stronę.
+const POP = { list: new Set(),
+  async open(w) { if (w._pop) { try { w._pop.focus(); } catch (e) {} return; }
+    const r = w.getBoundingClientRect(), W_ = Math.max(520, Math.round(r.width) + 24), H_ = Math.max(360, Math.min(screen.availHeight - 80, Math.round(r.height) + 40));
+    let win = null, pip = false;
+    try { win = window.open('', 'daf_' + w.id + '_' + Date.now(), `popup=yes,width=${W_},height=${H_}`); } catch (e) { win = null; }
+    if (!win && window.documentPictureInPicture) { try { win = await documentPictureInPicture.requestWindow({width: W_, height: H_}); pip = true; } catch (e) { win = null; } }
+    if (!win) { CP.toast('Przeglądarka zablokowała nowe okno – zezwól na wyskakujące okna dla tej strony.'); return; }
+    const d = win.document; if (!pip) { d.open(); d.write('<!doctype html><html><head><meta charset="utf-8"><title></title></head><body></body></html>'); d.close(); }
+    d.title = 'DA Flow · ' + ((w.querySelector('.vawh b') || {}).textContent || 'okno');
+    for (const at of ['data-theme', 'class', 'style']) { const v = document.documentElement.getAttribute(at); if (v != null) d.documentElement.setAttribute(at, v); }
+    document.querySelectorAll('style, link[rel="stylesheet"]').forEach(s => d.head.appendChild(d.importNode(s, true)));
+    const st = d.createElement('style'); st.textContent = 'html,body{margin:0;background:var(--bg,#fff)}body{padding:8px}.daf-pop{position:static!important;width:auto!important;max-width:none!important;left:auto!important;top:auto!important;right:auto!important;bottom:auto!important;transform:none!important;box-shadow:none!important;margin:0!important;max-height:none!important}.daf-pop>div:not(.vawh){max-height:calc(100vh - 70px)!important;overflow:auto}';
+    d.head.appendChild(st); d.body.style.background = getComputedStyle(document.body).backgroundColor;
+    const ph = document.createComment('pop:' + w.id); w.parentNode.insertBefore(ph, w); w._ph = ph; w._pop = win; w.classList.add('daf-pop'); POPD.add(d); POP.list.add(w); d.body.appendChild(w);
+    const back = () => { if (!w._pop) return; w._pop = null; POPD.delete(d); POP.list.delete(w); w.classList.remove('daf-pop'); if (w._ph && w._ph.parentNode) { w._ph.parentNode.insertBefore(w, w._ph); w._ph.remove(); } w._ph = null; if (w._mo) { w._mo.disconnect(); w._mo = null; } try { render(true); } catch (e) {} };
+    win.addEventListener('pagehide', back); win.addEventListener('unload', back);
+    w._mo = new MutationObserver(() => { if (w.hidden) { const ww = w._pop; back(); try { ww && ww.close(); } catch (e) {} } }); w._mo.observe(w, {attributes: true, attributeFilter: ['hidden']});
+    const iv = setInterval(() => { if (!w._pop) return clearInterval(iv); if (win.closed) { clearInterval(iv); back(); } }, 1000);
+    try { render(true); } catch (e) {} },
+};
+addEventListener('pagehide', () => { [...POP.list].forEach(w => { try { w._pop && w._pop.close(); } catch (e) {} }); });
+// v2.8 etykieta instrumentu w nagłówku każdego okna (aktualizowana przy każdym renderze, także w oknach wyniesionych)
+document.querySelectorAll('.vawh').forEach(h => { const t = h.querySelector('b'); if (!t || h.querySelector('.instb')) return; const s = document.createElement('span'); s.className = 'instb'; t.insertAdjacentElement('afterend', s); });
+function instBadges() { const opt = $('inst') && $('inst').selectedOptions[0], nm = opt ? opt.textContent : INST, day = S.day ? S.day.slice(8) + '.' + S.day.slice(5, 7) : '';
+  for (const d of [document, ...POPD]) d.querySelectorAll('.instb').forEach(s => { const fx = s.closest('[data-inst]'); if (fx) { s.textContent = fx.dataset.inst; s.title = 'Instrument, którego dotyczy to okno'; return; } s.textContent = nm + (day ? ' · ' + day : ''); s.title = 'Instrument i sesja, których dotyczy to okno'; });
+  for (const w of POP.list) { try { const t = (w.querySelector('.vawh b') || {}).textContent || 'okno'; w.ownerDocument.title = INST + ' · ' + t; } catch (e) {} } }
+// v2.9 pełny ekran dla każdego okna (⛶ / Esc) – wykresy SVG skalują się do szerokości, więc widać więcej szczegółów
+document.querySelectorAll('.vawh').forEach(h => { const w = h.parentElement, x = h.querySelector('button:last-of-type'); if (!w || !w.id || w.id === 'opWin') return; const b = document.createElement('button'); b.className = 'cpw'; b.type = 'button'; b.textContent = '⛶'; b.title = 'Na całą stronę (Esc – powrót)';
+  b.onclick = e => { e.stopPropagation(); const on = !w.classList.contains('wfull'); w.classList.toggle('wfull', on); b.textContent = on ? '🗗' : '⛶'; b.title = on ? 'Zmniejsz do okna (Esc)' : 'Na całą stronę (Esc – powrót)'; try { render(true); } catch (er) {} }; if (x) h.insertBefore(b, x); else h.appendChild(b); });
+addEventListener('keydown', e => { if (e.key !== 'Escape') return; document.querySelectorAll('.vawin.wfull').forEach(w => { w.classList.remove('wfull'); const b = [...w.querySelectorAll('.vawh .cpw')].find(z => z.textContent === '🗗'); if (b) { b.textContent = '⛶'; b.title = 'Na całą stronę (Esc – powrót)'; } }); });
+document.querySelectorAll('.vawh').forEach(h => { const w = h.parentElement, x = h.querySelector('button:last-of-type'); if (!w || !w.id) return; const b = document.createElement('button'); b.className = 'cpw'; b.type = 'button'; b.textContent = '⧉'; b.title = 'Otwórz w osobnym oknie (można przesunąć na inny monitor)';
+  b.onclick = e => { e.stopPropagation(); POP.open(w); }; if (x) h.insertBefore(b, h.id === 'opWinH' && $('opWinF') ? $('opWinF') : x); else h.appendChild(b); });
+document.querySelectorAll('.vawh').forEach(h => { const w = h.parentElement, x = h.querySelector('button:last-of-type'), b = document.createElement('button'); b.className = 'cpw'; b.type = 'button'; b.textContent = '📋'; b.title = 'Kopiuj okno jako obraz';
+  b.onclick = e => { e.stopPropagation(); const nm = (h.querySelector('b') || {}).textContent || 'okno', fr = w.querySelector('iframe');
+    if (fr && fr.contentDocument && fr.contentDocument.body) CP.snap(fr.contentDocument.body, nm); else CP.snap(w, nm); };
+  if (x) h.insertBefore(b, h.id === 'opWinH' ? $('opWinF') : x); else h.appendChild(b); });
+dragWin.z = 30; dragWin('rgWin', 'rgWinH', 'rgWinX', 'rgwPos'); dragWin('emgWin', 'emgWinH', 'emgWinX', 'emgPos'); dragWin('gxmWin', 'gxmWinH', 'gxmWinX', 'gxmPos'); dragWin('szwWin', 'szwWinH', 'szwWinX', 'szwPos'); dragWin('bgwWin', 'bgwWinH', 'bgwWinX', 'bgwPos'); dragWin('fgwWin', 'fgwWinH', 'fgwWinX', 'fgwPos'); dragWin('o3wWin', 'o3wWinH', 'o3wWinX', 'o3wPos'); dragWin('umWin', 'umWinH', 'umWinX', 'umwPos'); dragWin('ctWin', 'ctWinH', 'ctWinX', 'ctwPos'); dragWin('rrWin', 'rrWinH', 'rrWinX', 'rrwPos'); dragWin('ichWin', 'ichWinH', 'ichWinX', 'ichPos'); dragWin('rsiWin', 'rsiWinH', 'rsiWinX', 'rsiPos'); dragWin('maWin', 'maWinH', 'maWinX', 'maPos'); dragWin('cvdWin', 'cvdWinH', 'cvdWinX', 'cvdPos'); dragWin('fxWin', 'fxWinH', 'fxWinX', 'fxPos'); dragWin('atWin', 'atWinH', 'atWinX', 'atPos'); dragWin('gdmWin', 'gdmWinH', 'gdmWinX', 'gdmPos'); dragWin('pcrWin', 'pcrWinH', 'pcrWinX', 'pcrPos'); dragWin('vxoWin', 'vxoWinH', 'vxoWinX', 'vxoPos'); dragWin('gdiWin', 'gdiWinH', 'gdiWinX', 'gdiPos'); dragWin('pciWin', 'pciWinH', 'pciWinX', 'pciPos'); dragWin('gxiWin', 'gxiWinH', 'gxiWinX', 'gxiPos'); dragWin('stWin', 'stWinH', 'stWinX', 'stwPos'); dragWin('vaWin', 'vaWinH', 'vaWinX', 'vawPos'); dragWin('dlWin', 'dlWinH', 'dlWinX', 'dlwPos'); dragWin('psWin', 'psWinH', 'psWinX', 'pswPos'); dragWin('cdWin', 'cdWinH', 'cdWinX', 'cdwPos'); dragWin('inWin', 'inWinH', 'inWinX', 'inwPos'); dragWin('evWin', 'evWinH', 'evWinX', 'evwPos'); dragWin('mkWin', 'mkWinH', 'mkWinX', 'mkwPos'); dragWin('opWin', 'opWinH', 'opWinX', 'opwPos'); dragWin('omWin', 'omWinH', 'omWinX', 'omwPos'); dragWin('zgWin', 'zgWinH', 'zgWinX', 'zgwPos'); dragWin('mtWin', 'mtWinH', 'mtWinX', 'mtwPos'); dragWin('djWin', 'djWinH', 'djWinX', 'djwPos'); dragWin('lnWin', 'lnWinH', 'lnWinX', 'lnwPos'); dragWin('krWin', 'krWinH', 'krWinX', 'krwPos'); dragWin('plWin', 'plWinH', 'plWinX', 'plwPos'); dragWin('ldWin', 'ldWinH', 'ldWinX', 'ldwPos'); dragWin('scWin', 'scWinH', 'scWinX', 'scwPos'); dragWin('hmWin', 'hmWinH', 'hmWinX', 'hmwPos'); dragWin('flWin', 'flWinH', 'flWinX', 'flwPos'); dragWin('ofWin', 'ofWinH', 'ofWinX', 'ofwPos');
+dragWin('hvWin', 'hvWinH', 'hvWinX', 'hvwPos'); dragWin('p2Win', 'p2WinH', 'p2WinX', 'p2wPos'); dragWin('ctaWin', 'ctaWinH', 'ctaWinX', 'ctaPos');
 $('pfTreeV').onchange = e => { S.treeV = e.target.checked; save(); render(true); };
 // odtwarzanie (replay)
 let RPN_MAX = 0, RP_T = null;
@@ -228,26 +391,134 @@ const PRESETS = {
   clean: {label: 'świece, imbalanse, VA, profil doby', set: {z: true, cz: false, ua: false, ea: false, trap: false, zf: false, ew: false, div: false, nodes: false, tv: false, va: true, vw: 'off', ref: false, naked: false, opt: false, atr: false, dp: false, st: false, tree: false, sumOn: false, legOn: false, cell: {ba: true, v: true, d: true}, pf: {day: true}}},
   intra: {label: '+ VWAP, poziomy, opcje, ATR, HVN/LVN, DVMZ, aukcje, panel delty', set: {z: true, cz: true, ua: true, ea: false, trap: true, zf: false, ew: true, div: false, nodes: true, tv: false, va: true, vw: 'rth', ref: true, naked: true, opt: true, atr: true, dp: true, st: false, tree: false, sumOn: true, legOn: true, cell: {ba: true, v: true, d: true}, pf: {day: true, rth: true}}},
   full: {label: 'wszystko: także dywergencje, W/A, TPO, statystyki świec, profile D-1 i 5 sesji, VA kroczące 60', set: {z: true, cz: true, ua: true, ea: true, trap: true, zf: true, ew: true, div: true, nodes: true, tv: true, va: true, vw: 'rth', ref: true, naked: true, opt: true, atr: true, dp: true, st: true, tree: false, sumOn: true, legOn: true, cell: {ba: true, v: true, d: true}, pf: {day: true, rth: true, pre: true, d1: true, c5: true, l60: true}}}};
+// v2.5 zestawy sytuacyjne (włączają też okna; reszta okien wyłączona)
+const WINK = ['vaw', 'dlw', 'lnw', 'plw', 'krw', 'ldw', 'scw', 'hmw', 'ofw', 'flw', 'psw', 'inw', 'mtw', 'opw', 'omw', 'rgw', 'stw', 'emg', 'gxm', 'gdm', 'pcr', 'gxi', 'pci', 'gdi', 'vxo', 'szw', 'bgw', 'fgw', 'o3w'];
+const winSet = on => Object.fromEntries(WINK.map(k => [k, on.includes(k)]));
+PRESETS.eu = {label: 'Europa rano: cała doba, VA, PDH/PDL i noc, naked, ATR5 i plan, HVN/LVN, pasek trendu, siatka R, powrót nad VAL dnia', set: Object.assign({}, PRESETS.clean.set, {rng: 'all', ref: true, naked: true, atr: true, plan: true, nodes: true, vw: 'day', trb: true, vlr: true, sumOn: true, legOn: true, pf: {day: true, d1: true}}, winSet(['rgw']))};
+PRESETS.us = {label: 'Otwarcie USA: sesja kasowa, IB, VWAP sesji, opcje, panel delty, przepływ 0DTE, pasek trendu, siatka R', set: Object.assign({}, PRESETS.intra.set, {rng: 'rth', trb: true, vlr: false, pf: {day: true, rth: true}}, winSet(['ofw', 'rgw']))};
+PRESETS.post = {label: 'Po sesji: cała doba, profil przed sesją i sesji kasowej, przepływ 0DTE, statusy setupów', set: Object.assign({}, PRESETS.clean.set, {rng: 'all', ref: true, naked: true, atr: true, nodes: true, vw: 'rth', trb: false, vlr: true, sumOn: true, legOn: true, pf: {day: true, rth: true, pre: true}}, winSet(['ofw', 'stw']))};
 let APPLYING = false;
-if (FIRST_VISIT) { const st = JSON.parse(JSON.stringify(PRESETS.intra.set)); const pf = {}; for (const k of PFK) pf[k] = !!st.pf[k]; delete st.pf; Object.assign(S, st, {pf, preset: 'intra'}); }
-function markPreset() { const p = S.preset || 'custom'; document.querySelectorAll('#preset button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.p === p))); const el = document.getElementById('presetInfo'); if (el) el.textContent = PRESETS[p] ? PRESETS[p].label : 'ustawienia zmienione ręcznie'; }
-function applyPreset(p) { const P = PRESETS[p]; if (!P) return; APPLYING = true; const st = JSON.parse(JSON.stringify(P.set)); const pf = {}; for (const k of PFK) pf[k] = !!(st.pf && st.pf[k]); delete st.pf; Object.assign(S, st, {pf, preset: p}); save(); render(true); markPreset(); APPLYING = false; }
+if (FIRST_VISIT) { const st = JSON.parse(JSON.stringify(PRESETS.clean.set)); const pf = {}; for (const k of PFK) pf[k] = !!st.pf[k]; delete st.pf; Object.assign(S, st, {pf, preset: 'clean'}); }   // v2.2: start od czystego footprintu
+function markPreset() { const p = S.preset || 'custom', up = String(p).startsWith('u:'); document.querySelectorAll('#preset button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.p === p))); const el = document.getElementById('presetInfo'); if (el) el.textContent = PRESETS[p] ? PRESETS[p].label : up ? 'mój zestaw: ' + p.slice(2) : 'ustawienia zmienione ręcznie'; if (typeof upRender === 'function' && !up) { const sl = document.getElementById('upSel'); if (sl) sl.value = ''; } }
+function applyPreset(p) { const P = PRESETS[p]; if (!P) return; APPLYING = true; const st = JSON.parse(JSON.stringify(P.set)); const pf = {}; for (const k of PFK) pf[k] = !!(st.pf && st.pf[k]); delete st.pf; Object.assign(S, st, {pf, preset: p}); save(); render(true); markPreset(); if (typeof enforceTested === 'function') enforceTested(); APPLYING = false; }
 document.querySelectorAll('#preset button[data-p]').forEach(b => b.onclick = () => { if (b.dataset.p !== 'custom') applyPreset(b.dataset.p); });
 document.getElementById('ctrlBox').addEventListener('change', e => { if (!APPLYING && e.target.type === 'checkbox') { S.preset = 'custom'; markPreset(); } }, true);
 document.getElementById('ctrlBox').addEventListener('click', e => { if (!APPLYING && e.target.closest('#vwm button')) { S.preset = 'custom'; markPreset(); } }, true);
 function save() { try { localStorage.setItem('fp-us500', JSON.stringify(S)); } catch (e) {} }
+// v2.2 panel ustawień: (1) własne zestawy z nazwą, (2) eksport / import ustawień (plik JSON albo tekst), (3) reset do domyślnych, (4) „ukryj warstwy bez przewagi” + znaczniki statusu przy warstwach,
+// (5) zakładki i wyszukiwarka opcji, (6) pierwsze uruchomienie: czysty footprint i podpowiedź. Zestawy własne i ustawienia – w przeglądarce (localStorage); eksport zabezpiecza je przy zmianie urządzenia.
+const UPK = 'fp-us500-user-presets', VOLATILE = ['day', 'sel', 'rp', 'rpN', 'rpT', 'cd', 'vwA', 'preset', 'inst', 'krP', 'ctab', 'hintOff'];
+const upLoad = () => { try { return JSON.parse(localStorage.getItem(UPK) || '{}'); } catch (e) { return {}; } };
+const upStore = o => { try { localStorage.setItem(UPK, JSON.stringify(o)); } catch (e) {} };
+const snapS = () => { const o = JSON.parse(JSON.stringify(S)); for (const k of VOLATILE) delete o[k]; return o; };
+// statusy warstw (z testów; to samo co legenda i pakiet dla agenta)
+const LAYER_ST = {showZ: ['sto', 'obserwacja'], showVP: ['sto', 'obserwacja (W1 z klatką)'], showREF: ['stp', 'przewaga (PDH/PDL)'], showTV: ['sto', 'obserwacja'],
+  showEA: ['stb', 'bez przewagi'], showUT: ['stb', 'bez przewagi'], showZF: ['stb', 'bez przewagi'], showOB: ['stb', 'bez przewagi (M5)'], showFVG: ['stb', 'bez przewagi'],
+  showD: ['stb', 'bez przewagi'], showNK: ['stb', 'bez przewagi'], showOPT: ['stz', 'zbieranie danych'], showPLAN: ['stz', 'zbieranie danych'],
+  showCZ: ['stk', 'opis'], showUA: ['stk', 'opis'], showTRB: ['sto', 'obserwacja'], showVLR: ['sto', 'obserwacja'], showRGW: ['stk', 'narzędzie'], showTLN: ['stb', 'bez przewagi (jako opór/wsparcie)'], showN: ['stk', 'opis'], showHR: ['stk', 'opis'], showVA: ['stk', 'opis'], showATR: ['stk', 'opis']};
+const NOEDGE = Object.keys(LAYER_ST).filter(k => LAYER_ST[k][0] === 'stb');
+for (const [id, [c, t]] of Object.entries(LAYER_ST)) { const el = $(id), lb = el && el.closest('label'); if (lb && !lb.querySelector('.st')) lb.insertAdjacentHTML('beforeend', ` <span class="st ${c} stmini" title="Status z testów">${t}</span>`); }
+function enforceTested() { const on = !!S.onlyTested; if ($('onlyTested')) $('onlyTested').checked = on;
+  for (const id of NOEDGE) { const el = $(id); if (!el) continue; const lb = el.closest('label'); if (lb) lb.style.display = on ? 'none' : '';
+    if (on && el.checked) { el.checked = false; el.dispatchEvent(new Event('change', {bubbles: true})); } } }
+function upRender() { const P = upLoad(), sel = $('upSel'); if (!sel) return; const cur = String(S.preset || '').startsWith('u:') ? S.preset.slice(2) : '';
+  sel.innerHTML = '<option value="">— moje zestawy —</option>' + Object.keys(P).sort().map(n => `<option value="${n.replace(/"/g, '&quot;')}"${n === cur ? ' selected' : ''}>${n.replace(/</g, '&lt;')}</option>`).join(''); $('upDel').disabled = !cur; }
+function upApply(n) { const P = upLoad(); if (!P[n]) return; APPLYING = true; const keep = {}; for (const k of VOLATILE) keep[k] = S[k];
+  Object.assign(S, JSON.parse(JSON.stringify(P[n])), keep, {preset: 'u:' + n}); save(); render(true); markPreset(); enforceTested(); APPLYING = false; upRender(); }
+$('upSel').onchange = e => { if (e.target.value) upApply(e.target.value); };
+$('upSave').onclick = () => { const n = ($('upName').value || '').trim().slice(0, 40); if (!n) { $('upName').focus(); $('upName').placeholder = 'wpisz nazwę zestawu'; return; }
+  const P = upLoad(); P[n] = snapS(); upStore(P); S.preset = 'u:' + n; save(); markPreset(); upRender(); $('upName').value = ''; cfgMsg(`Zapisano zestaw „${n}”.`); };
+$('upDel').onclick = () => { const n = String(S.preset || '').startsWith('u:') ? S.preset.slice(2) : ''; if (!n) return; const P = upLoad(); delete P[n]; upStore(P); S.preset = 'custom'; save(); markPreset(); upRender(); cfgMsg(`Usunięto zestaw „${n}”.`); };
+const cfgMsg = t => { const el = $('cfgMsg'); if (!el) return; el.textContent = t; clearTimeout(cfgMsg.t); cfgMsg.t = setTimeout(() => { el.textContent = ''; }, 4000); };
+// eksport / import – okno z tekstem (działa też tam, gdzie pobieranie plików jest zablokowane)
+function cfgModal(mode) { const box = $('cfgWin'); box.hidden = false; const ta = $('cfgTxt');
+  if (mode === 'exp') { ta.value = JSON.stringify({app: 'DA Flow', ver: '2.2', zapisano: new Date().toISOString(), ustawienia: snapS(), zestawy: upLoad()}, null, 1); ta.readOnly = true; $('cfgWinT').textContent = 'Eksport ustawień i zestawów';
+    $('cfgGo').textContent = 'Pobierz plik'; $('cfgFile').hidden = true; $('cfgCopy').hidden = false; ta.select(); }
+  else { ta.value = ''; ta.readOnly = false; $('cfgWinT').textContent = 'Import ustawień – wklej tekst albo wybierz plik'; $('cfgGo').textContent = 'Wczytaj'; $('cfgFile').hidden = false; $('cfgCopy').hidden = true; ta.focus(); }
+  box.dataset.mode = mode; }
+$('cfgExp').onclick = () => cfgModal('exp'); $('cfgImp').onclick = () => cfgModal('imp'); $('cfgWinX').onclick = () => { $('cfgWin').hidden = true; };
+$('cfgCopy').onclick = () => { const ta = $('cfgTxt'); ta.select(); try { navigator.clipboard.writeText(ta.value).then(() => cfgMsg('Skopiowano do schowka.'), () => document.execCommand('copy')); } catch (e) { try { document.execCommand('copy'); } catch (e2) {} } };
+$('cfgFile').onchange = e => { const f = e.target.files && e.target.files[0]; if (!f) return; const r = new FileReader(); r.onload = () => { $('cfgTxt').value = r.result; }; r.readAsText(f); };
+$('cfgGo').onclick = () => { const box = $('cfgWin');
+  if (box.dataset.mode === 'exp') { const txt = $('cfgTxt').value, fn = 'DA_Flow_ustawienia.json';
+    (async () => { const dl = window.claude && window.claude.use ? await window.claude.use('downloads').catch(() => null) : null;   // w artefakcie claude.ai – zapis przez capability downloads
+      if (dl) { try { await dl.save({filename: fn, data: txt}); cfgMsg('Zapisano plik.'); } catch (e) { cfgMsg(e && e.code === 'declined' ? 'Zapis anulowany.' : 'Zapis niedostępny – skopiuj tekst.'); } return; }
+      try { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([txt], {type: 'application/json'})); a.download = fn; document.body.appendChild(a); a.click(); a.remove(); } catch (e) { cfgMsg('Pobieranie zablokowane – skopiuj tekst.'); } })(); return; }
+  let j; try { j = JSON.parse($('cfgTxt').value); } catch (e) { cfgMsg('To nie jest poprawny plik ustawień DA Flow.'); return; }
+  if (!j || (!j.ustawienia && !j.zestawy)) { cfgMsg('Brak ustawień w pliku.'); return; }
+  if (j.zestawy && typeof j.zestawy === 'object') upStore(Object.assign(upLoad(), j.zestawy));
+  if (j.ustawienia && typeof j.ustawienia === 'object') { APPLYING = true; const keep = {}; for (const k of VOLATILE) keep[k] = S[k]; Object.assign(S, j.ustawienia, keep, {preset: 'custom'}); save(); render(true); markPreset(); enforceTested(); APPLYING = false; }
+  upRender(); box.hidden = true; cfgMsg(`Wczytano${j.ustawienia ? ' ustawienia' : ''}${j.zestawy ? ` i zestawy (${Object.keys(j.zestawy).length})` : ''}.`); };
+$('cfgReset').onclick = () => { const b = $('cfgReset'); if (b.dataset.arm !== '1') { b.dataset.arm = '1'; b.textContent = 'na pewno? kliknij jeszcze raz'; setTimeout(() => { b.dataset.arm = ''; b.textContent = 'reset do domyślnych'; }, 3500); return; }
+  try { localStorage.removeItem('fp-us500'); } catch (e) {} location.reload(); };
+$('onlyTested').onchange = e => { S.onlyTested = e.target.checked; save(); enforceTested(); cfgMsg(S.onlyTested ? 'Warstwy ze statusem „bez przewagi” ukryte i wyłączone.' : 'Warstwy „bez przewagi” znów dostępne (włącz je ręcznie).'); };
+// zakładki i wyszukiwarka
+(function () { const box = $('ctrlBox'), rows = [...box.querySelectorAll(':scope > .crow')].filter(r => r.id !== 'cfgRow'), bar = $('ctabs');
+  const tabs = rows.map(r => r.querySelector('.clab').textContent.trim());
+  bar.innerHTML = ['Wszystko', ...tabs.slice(1)].map(t => `<button data-t="${t}">${t}</button>`).join('') + '<input id="cfgQ" type="search" placeholder="szukaj opcji…" aria-label="Szukaj opcji">';
+  const show = () => { const q = ($('cfgQ').value || '').trim().toLowerCase(), t = S.ctab || 'Wszystko';
+    bar.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String(!q && b.dataset.t === t)));
+    rows.forEach((r, i) => { const items = [...r.querySelectorAll(':scope > .chk, :scope > .grp, :scope > .seg, :scope > select, :scope > button, :scope > .cinfo')];
+      if (!q) { items.forEach(el => el.style.display = el.dataset.hid ? 'none' : ''); r.style.display = (i === 0 || t === 'Wszystko' || tabs[i] === t) ? '' : 'none'; return; }
+      let any = false; items.forEach(el => { const m = el.textContent.toLowerCase().includes(q) && !(el.querySelector('input') && el.querySelector('input').closest('label') && el.querySelector('input').closest('label').style.display === 'none' && !el.matches('.grp'));
+        el.style.display = m ? '' : 'none'; if (m) any = true; }); r.style.display = any || i === 0 ? '' : 'none'; if (i === 0) items.forEach(el => el.style.display = ''); }); };
+  bar.addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; S.ctab = b.dataset.t; $('cfgQ').value = ''; save(); show(); });
+  $('cfgQ').addEventListener('input', show); show(); })();
+// pierwsze uruchomienie: podpowiedź
+if (FIRST_VISIT && !S.hintOff) $('hint').hidden = false;
+$('hintX').onclick = () => { S.hintOff = true; save(); $('hint').hidden = true; };
+upRender(); enforceTested();
 function seg(id, key, conv) {
   const el = $(id);
   el.querySelectorAll('button').forEach(b => b.onclick = () => { S[key] = conv ? conv(b.dataset.v) : b.dataset.v; save(); render(); });
 }
-seg('tf', 'tf'); seg('rng', 'rng'); seg('bin', 'bin', v => v === 'auto' ? 'auto' : Number(v));
+if (!['num', 'prof', 'cand'].includes(S.fpm)) S.fpm = 'num';
+seg('fpm', 'fpm'); seg('tf', 'tf'); seg('rng', 'rng'); seg('bin', 'bin', v => v === 'auto' ? 'auto' : Number(v));
 let BIN = 1;
-function atr5(day) {                 // średni true range sesji kasowej z 5 poprzednich sesji w danych
-  const ds = Object.keys(DATA).sort(), j = ds.indexOf(day);
-  const hl = dk => { const P = DATA[dk], b = P.boxes.filter(x => x[9]); if (!b.length) return null; const m1 = (P.m1 || []).filter(r => r[9]); return {H: Math.max(...b.map(x => x[2])), L: Math.min(...b.map(x => x[3])), C: m1.length ? m1[m1.length - 1][4] : b[b.length - 1][4]}; };
-  const trs = []; for (let q = Math.max(1, j - 5); q < j; q++) { const a = hl(ds[q]), p = hl(ds[q - 1]); if (a) trs.push(p ? Math.max(a.H - a.L, Math.abs(a.H - p.C), Math.abs(a.L - p.C)) : a.H - a.L); }
-  return trs.length >= 3 ? {atr: trs.reduce((a, b) => a + b, 0) / trs.length, n: trs.length} : null;
-}
+// v2.5 WSPÓLNA WARSTWA DANYCH (DS): każda liczba używana w kilku oknach liczona w jednym miejscu – okna tylko ją pokazują.
+//  rth(dzień)   – sesja kasowa: H, L, C (C = ostatnia minuta M1 sesji kasowej, gdy jest; inaczej ostatnia świeca M5)
+//  pdc(dzień)   – zamknięcie sesji kasowej dnia poprzedniego w danych
+//  atr5(dzień)  – średni true range 5 poprzednich sesji kasowych (≥ 3 sesje)
+//  em(dzień)    – EM 1 DTE na sesję: 1) łańcuch Option Edge z paczki DA (DATA[dzień].em, środek = SPX z parytetu + baza), 2) historia OE (flow0dte.em1, środek = PDC); src mówi skąd
+//  ohlc(dzień, idx) – doba od 23:00 i sesja kasowa do świecy idx (włącznie)
+//  trend(tf, idx)   – struktura LR/HR (ostatnia formacja) na świecach tf min z doby poprzedniej + bieżącej do idx
+//  oflow()      – dane przepływu Option Edge (0 DTE, 1 DTE z D-1, EM 1 DTE) – jeden odczyt na stronę
+//  cut          – indeks ostatniej świecy M5 w widoku (ustawiany na początku render(); uwzględnia odtwarzanie)
+const DS = {cut: 1e9, _m: {},
+  _k(n, f) { return this._m[n] !== undefined ? this._m[n] : (this._m[n] = f()); },
+  clear() { this._m = {}; },
+  days() { return this._k('days', () => Object.keys(DATA).sort()); },
+  rth(dk) { return this._k('rth|' + dk, () => { const P = DATA[dk]; if (!P) return null; const b = P.boxes.filter(x => x && x[9]); if (!b.length) return null; const m1 = (P.m1 || []).filter(r => r[9]);
+    return {H: Math.max(...b.map(x => x[2])), L: Math.min(...b.map(x => x[3])), C: m1.length ? m1[m1.length - 1][4] : b[b.length - 1][4]}; }); },
+  prev(dk) { const d = this.days(), j = d.indexOf(dk); return j > 0 ? d[j - 1] : null; },
+  pdc(dk) { const p = this.prev(dk), r = p && this.rth(p); return r ? r.C : null; },
+  atr5(dk) { return this._k('atr|' + dk, () => { const d = this.days(), j = d.indexOf(dk); if (j < 0) return null; const trs = [];
+    for (let q = Math.max(1, j - 5); q < j; q++) { const a = this.rth(d[q]), p = this.rth(d[q - 1]); if (a) trs.push(p ? Math.max(a.H - a.L, Math.abs(a.H - p.C), Math.abs(a.L - p.C)) : a.H - a.L); }
+    return trs.length >= 3 ? {atr: trs.reduce((a, b) => a + b, 0) / trs.length, n: trs.length} : null; }); },
+  vixopt(dk) { const V = this.oflow().vixopt || {}; if (V[dk]) return Object.assign({dk}, V[dk]); const ks = Object.keys(V).filter(k => k <= dk).sort(); return ks.length ? Object.assign({dk: ks[ks.length - 1]}, V[ks[ks.length - 1]]) : null; },   // v2.6 opcje VIX (Barchart), ostatni odczyt ≤ dnia
+  intra(dk) { return (this.oflow().intra || {})[dk] || null; },   // v2.6 odczyty 0DTE w trakcie sesji (GEX, PCR, Γ·Δ)
+  pcrh(dk) { return (this.oflow().pcrh || {})[dk] || null; },   // v2.6 PCR wolumenu i OI: 0DTE sesji D, 1 DTE z wieczora D-1 (Option Edge)
+  gexh(dk) { return (this.oflow().gexh || {})[dk] || null; },   // v2.6 GEX / gamma×delta 1 DTE z D-1 21:00Z (Option Edge)
+  oflow() { return this._k('oflow', () => { try { return JSON.parse(document.getElementById('flow0dte').textContent); } catch (e) { return {}; } }); },
+  em(dk) { return this._k('em|' + dk, () => { const P = DATA[dk], E = P && P.em;
+    if (E && /ttechou|Option Edge/i.test(E.src || '') && (E.rows || []).some(r => r.em)) { const yr = dk.slice(0, 4), rows = E.rows.filter(r => r.em).map(r => ({exp: `${yr}-${r.exp.slice(3, 5)}-${r.exp.slice(0, 2)}`, straddle: r.em, days: r.dte})).sort((a, b) => a.days - b.days);
+      const e1 = rows.find(r => r.exp >= dk) || rows[0]; return {em: e1.straddle, ctr: E.ref, e1, rows, asof: E.asof, src: 'Option Edge · łańcuch z paczki DA (' + (E.asof || '') + ')', srcShort: 'OptionEdge'}; }
+    const H = (this.oflow().em1 || {})[dk], pc = this.pdc(dk);
+    if (H && pc != null) { const e1 = {exp: dk, straddle: H.em, days: 1}; return {em: H.em, ctr: pc, e1, rows: [e1], asof: H.od + ' 22:00', src: 'Option Edge · historia (zrzut 22:00 ' + H.od + ', środek = PDC)', srcShort: 'OptionEdge'}; }
+    return null; }); },
+  ohlc(dk, idx) { const P = DATA[dk]; if (!P) return null; const bx = P.boxes.slice(0, (idx ?? 1e9) + 1).filter(Boolean); if (!bx.length) return null;
+    const mk = (nm, B) => B.length ? {nm, o: B[0][1], h: Math.max(...B.map(b => b[2])), l: Math.min(...B.map(b => b[3])), c: B[B.length - 1][4], t0: B[0][0], t1: B[B.length - 1][0]} : null;
+    return {doba: mk('doba (od 23:00)', bx), rth: mk('sesja kasowa', bx.filter(b => b[9]))}; },
+  trend(tf, dk, idx) { return this._k(`tr|${tf}|${dk}|${idx}`, () => { const p = this.prev(dk), B = [].concat(p ? DATA[p].boxes.filter(Boolean).map(b => ['p', b]) : [], DATA[dk].boxes.slice(0, (idx ?? 1e9) + 1).filter(Boolean).map(b => ['c', b]));
+    let bars = B.map(([, b]) => [b[1], b[2], b[3], b[4], b[0]]);
+    if (tf > 5) { const out = []; let key = null; for (const [dd, b] of B) { const k = dd + Math.floor(mmS(b[0]) / tf);   // etykieta boksu ≈ początek świecy (flex: początek; M1 DA: pierwsza minuta)
+        if (k !== key) { out.push([b[1], b[2], b[3], b[4], b[0]]); key = k; } else { const q = out[out.length - 1]; q[1] = Math.max(q[1], b[2]); q[2] = Math.min(q[2], b[3]); q[3] = b[4]; q[4] = b[0]; } } bars = out; }
+    let cur = 0, at = null, rc = 0, rl = 0, used = false;
+    for (let i = 0; i < bars.length; i++) { const [o, , , c] = bars[i], cc = Math.sign(c - o); if (cc !== 0 && cc === rc) rl++; else { rc = cc; rl = cc !== 0 ? 1 : 0; used = false; }
+      const q = i - rl; if (rl >= 2 && !used && q >= 0 && Math.sign(bars[q][3] - bars[q][0]) === -cc && (cc === 1 ? c > bars[q][0] : c < bars[q][0])) { cur = cc; at = i; used = true; } }
+    return {dir: cur, ago: at == null ? null : bars.length - 1 - at, n: bars.length}; }); }
+};
+function atr5(day) { return DS.atr5(day); }     // zgodność wstecz
 function extraLevels(rthOnly) {        // EM i ATR bieżącego dnia – żeby zmieściły się na wykresie i profilu
   const D = DATA[S.day], out = [];
   if (S.opt && D.opt) for (const v of [D.opt.emH, D.opt.emL, D.opt.cw, D.opt.pw, D.opt.flip, D.opt.gmin, D.opt.gmax, D.opt.mp]) if (v != null) out.push(v);
@@ -331,11 +602,17 @@ function columns(day = S.day, tf = S.tf, rng = S.rng) {
   for (const c of cols) {
     c.d = 0; c.v = 0; c.vmax = 0; c.pocK = null;
     for (const [k, z] of c.lv) { z.d = z.ask - z.bid; z.v = z.ask + z.bid; c.d += z.d; c.v += z.v; if (z.v > c.vmax) { c.vmax = z.v; c.pocK = k; } }
+    // v2.6: delta i wolumen świecy jak w DA – sumy minutowe DA (pola 16/17 boksu), a dla pełnej godziny H1 – summary H1 z DA; footprint (poziomy) bez zmian
+    const pts = c.parts || [c], raw = pts.map(p => B[p.idx]);
+    if (raw.length && raw.every(r => r && r[16] != null && r[17] != null)) { c.d = raw.reduce((a, r) => a + r[16], 0); c.v = raw.reduce((a, r) => a + r[17], 0); c.src = 'DA'; }
+    if (tf === 'H1' && D.h1da && D.h1da[c.t] && (pts.length >= 12 || !D.niepelna || c !== cols[cols.length - 1])) { c.d = D.h1da[c.t][0]; c.v = D.h1da[c.t][1]; c.src = 'DA H1'; }
     acc += c.d; c.acc = acc;
   }
   return rng === 'rth' ? cols.filter(c => c.rth) : cols;
 }
 
+function candleShape(c, bin) {   // v2.1 kształt profilu świecy: r = położenie środka poziomu POC w zakresie H–L; P ≥ 0,67, b ≤ 0,33, inaczej D (opis; test: research/va_poc/ksztalt_pb_test.md)
+  if (c.pocK == null || !(c.H > c.L)) return null; const r = (c.pocK + bin / 2 - c.L) / (c.H - c.L); return {r, s: r >= 2 / 3 ? 'P' : r <= 1 / 3 ? 'b' : 'D'}; }
 function nodes(prof, bin) {            // HVN = istotne szczyty wygładzonego profilu (≥ 20% najwyższego, wystają ≥ 10% ponad sąsiednie dołki), LVN = najniższy punkt między dwoma sąsiednimi HVN
   const ks = [...prof.keys()]; if (ks.length < 5) return {hvn: [], lvn: []};
   const k0 = Math.min(...ks), k1 = Math.max(...ks), n = Math.round((k1 - k0) / bin) + 1, v = new Array(n).fill(0);
@@ -350,7 +627,7 @@ function nodes(prof, bin) {            // HVN = istotne szczyty wygładzonego pr
   const lv = [];
   for (let a = 0; a + 1 < pk.length; a++) { let m = pk[a]; for (let i = pk[a]; i <= pk[a + 1]; i++) if (sm[i] < sm[m]) m = i; lv.push(m); }
   // strefy: HVN = poziomy wokół szczytu z wolumenem ≥ 80% szczytu (nie dalej niż do LVN); LVN = poziomy wokół dołka z wolumenem ≤ dołek + 25% różnicy do niższego sąsiedniego szczytu
-  const edge = (i0, ok, lim0, lim1) => { let l = i0, r = i0; while (l - 1 >= lim0 && ok(l - 1)) l--; while (r + 1 <= lim1 && ok(r + 1)) r++; return [k0 + l * bin, k0 + (r + 1) * bin]; };
+  const edge = (i0, ok, lim0, lim1) => { let l = i0, r = i0; while (l - 1 >= lim0 && ok(l - 1)) l--; while (r + 1 <= lim1 && ok(r + 1)) r++; return [Q(k0 + l * bin), Q(k0 + (r + 1) * bin)]; };   // Q: bez ogonów float (FX)
   const hz = pk.map((p, j) => edge(p, i => sm[i] >= .8 * sm[p], j > 0 ? lv[j - 1] + 1 : 0, j < lv.length ? lv[j] - 1 : n - 1));
   const lz = lv.map((m, j) => { const t = sm[m] + .25 * (Math.min(sm[pk[j]], sm[pk[j + 1]]) - sm[m]); return edge(m, i => sm[i] <= t, pk[j] + 1, pk[j + 1] - 1); });
   return {hvn: hz, lvn: lz};
@@ -428,7 +705,9 @@ function imbalances(c, bin) {
   return {buy, sell, zones};
 }
 
-const LABK = ['ea', 'trap', 'zf', 'ob', 'fvg', 'vp', 'div', 'djw', 'evw', 'zgw'];   // v1.9 warstwy tylko w trybie Laboratorium
+const LABK = ['ea', 'trap', 'zf', 'ob', 'fvg', 'vp', 'div', 'djw', 'evw', 'zgw', 'sig'];   // v1.9 warstwy tylko w trybie Laboratorium
+// scalenie 03.12: okna-duplikaty Mio (CTA proxy ctWin, profil niezmitygowany umWin) ukryte – zostają nasze ctaWin i p2Win; ES/ESNT/ESNTC bez danych
+S.ctw = false; S.umw = false; if (['ES', 'ESNT', 'ESNTC'].includes(S.inst)) S.inst = 'US500';
 function applyMode() { const L = window.DAF_LOCK; if (L) S.mode = L; if (!S.mode) S.mode = 'lab';
   document.body.classList.toggle('nauka', S.mode === 'nauka'); const m = document.getElementById('mode');
   if (m) { m.hidden = !!L; m.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.v === S.mode))); }
@@ -592,6 +871,12 @@ function xhOvTag(ctx, x, y, text, align, bg) {
 // v1.9 sesje rynków: noc = od zamknięcia poprzedniej sesji kasowej do otwarcia bieżącej, także przez granicę doby DA (23:00).
 // US500 22:00 D-1 → 15:30, DAX 17:30 D-1 → 09:00, J225 07:30 D-1 → 01:00 (wcześniej noc = tylko świece doby DA przed sesją, dla J225 2 godziny).
 // Godziny sesji kasowej z pola rth w danych (plan sesji: docs/sesje_rynkow.md). Zwraca {boxes, cells, from, n0} – świece D-1 po sesji + świece doby przed sesją.
+// v2.19 Initial Balance (29.11.2026): pierwsze 60 min sesji kasowej liczone po CZASIE (od 5-min slotu pierwszej świecy RTH), a nie 12 kolejnych świec –
+// na rynkach z lukami (USDHKD, VIX) 12 świec sięgało do 4,75 h. IB uznany za gotowy, gdy do świecy `upto` jest świeca RTH ze slotu ≥ 55 min (bez zaglądania w przyszłość w odtwarzaniu).
+function ibIdx(B, upto) { const r = []; let t0 = null, done = false;
+  for (let i = 0; i < B.length; i++) { const b = B[i]; if (!b || !b[9]) continue; const m = +b[0].slice(0, 2) * 60 + +b[0].slice(3, 5), f = m - m % 5; if (t0 == null) t0 = f; const d = (f - t0 + 1440) % 1440;
+    if (i <= upto && d >= 55) done = true; if (d < 60) r.push(i); else break; }
+  return r.length && done ? r : null; }
 function nightOf(DT, day) {
   const ds = Object.keys(DT).sort(), j = ds.indexOf(day), D0 = DT[day]; if (!D0) return null;
   const fr = D0.boxes.findIndex(b => b && b[9]); if (fr < 0) return null;
@@ -651,7 +936,7 @@ function drawOptSig() {
 }
 function gexHeatSVG(y, lo, hi, W) {
   const rec = optRec(S.day);
-  if (S.gxm === false || INST !== 'US500' || !rec || rec.status !== 'ok' || !rec.gex_curve) return {heat: [], curve: []};
+  if (S.gxh === false || INST !== 'US500' || !rec || rec.status !== 'ok' || !rec.gex_curve) return {heat: [], curve: []};
   const g = rec.gex_curve.gexk_us || [];
   if (g.length < 2) return {heat: [], curve: []};
   const mx = Math.max(1e-9, ...g.map(q => Math.abs(q[1])));
@@ -681,25 +966,46 @@ function gexHeatSVG(y, lo, hi, W) {
 }
 
 function render(keep) {
+  try { instBadges(); } catch (e) {}
   applyMode();
-  document.querySelectorAll('.seg:not(#theme)').forEach(s => s.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.v == S[{tf: 'tf', rng: 'rng', bin: 'bin', vwm: 'vw'}[s.id]]))));
-  $('showREF').checked = S.ref !== false; $('showNK').checked = S.naked !== false; $('showOPT').checked = S.opt !== false; $('showATR').checked = S.atr !== false; if ($('showGXM')) $('showGXM').checked = S.gxm !== false; if ($('showSIG')) $('showSIG').checked = S.sig !== false; $('showST').checked = !!S.st; $('showSUM').checked = S.sumOn !== false; $('sum').hidden = S.sumOn === false; $('showLEG').checked = S.legOn !== false; $('legBox').hidden = S.legOn === false; $('showEA').checked = S.ea !== false; $('showUT').checked = S.trap !== false; $('showZF').checked = !!S.zf; $('showOB').checked = S.ob !== false; $('showVP').checked = S.vp !== false; $('showHR').checked = S.hr !== false; $('showFVG').checked = !!S.fvg; $('showEW').checked = S.ew !== false; $('pfTree').checked = !!S.tree; $('showVAW').checked = !!S.vaw; $('showDLW').checked = !!S.dlw; $('showLNW').checked = !!S.lnw; $('showKRW').checked = !!S.krw; $('showHVW').checked = !!S.hvw; $('showCTW').checked = !!S.ctw; if ($('showRSW')) $('showRSW').checked = !!S.rsw; if ($('showCVW')) $('showCVW').checked = !!S.cvw; $('showPSW').checked = !!S.psw; if ($('showP2W')) $('showP2W').checked = !!S.p2w; $('showINW').checked = !!S.inw; $('showMTW').checked = !!S.mtw; $('showDJW').checked = !!S.djw; $('showEVW').checked = !!S.evw; $('showMKW').checked = !!S.mkw; $('showOPW').checked = !!S.opw; $('showOMW').checked = !!S.omw; $('showZGW').checked = !!S.zgw; $('pfTreeV').checked = !!S.treeV; $('pfTreeV').disabled = !S.tree; $('pfTreeV').parentNode.style.opacity = S.tree ? 1 : .45;
-  drawHvnWin();
-  drawCtaWin();
-  drawRsWin();
-  drawCvWin();
-  try { drawP2Win(Infinity); } catch (e) { console.warn('p2', e); }
-  markPreset();
+  document.querySelectorAll('.seg:not(#theme)').forEach(s => s.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.v == S[{tf: 'tf', rng: 'rng', bin: 'bin', vwm: 'vw', fpm: 'fpm'}[s.id]]))));
+  $('showREF').checked = S.ref !== false; $('showNK').checked = S.naked !== false; $('showOPT').checked = S.opt !== false; $('showATR').checked = S.atr !== false; $('showPLAN').checked = S.plan !== false; $('showPLW').checked = !!S.plw; $('showST').checked = !!S.st; $('showSUM').checked = S.sumOn !== false; $('sum').hidden = S.sumOn === false; $('showLEG').checked = S.legOn !== false; $('legBox').hidden = S.legOn === false; $('showEA').checked = S.ea !== false; $('showUT').checked = S.trap !== false; $('showZF').checked = !!S.zf; $('showOB').checked = S.ob !== false; $('showVP').checked = S.vp !== false; $('showHR').checked = S.hr !== false; $('showFVG').checked = !!S.fvg; $('showEW').checked = S.ew !== false; $('pfTree').checked = !!S.tree; $('showVAW').checked = !!S.vaw; $('showDLW').checked = !!S.dlw; $('showLNW').checked = !!S.lnw; $('showKRW').checked = !!S.krw; $('showLDW').checked = !!S.ldw; $('showSCW').checked = !!S.scw; $('showHMW').checked = !!S.hmw; $('showOFW').checked = !!S.ofw; $('showFLW').checked = !!S.flw; $('showPSW').checked = !!S.psw; $('showINW').checked = !!S.inw; $('showMTW').checked = !!S.mtw; $('showDJW').checked = !!S.djw; $('showEVW').checked = !!S.evw; $('showMKW').checked = !!S.mkw; $('showOPW').checked = !!S.opw; $('showOMW').checked = !!S.omw; $('showZGW').checked = !!S.zgw; $('pfTreeV').checked = !!S.treeV; $('pfTreeV').disabled = !S.tree; $('pfTreeV').parentNode.style.opacity = S.tree ? 1 : .45;
+  markPreset(); DS.clear();
+  $('showRGW').checked = !!S.rgw; $('showTRB').checked = !!S.trb; $('showSTW').checked = !!S.stw; $('showVLR').checked = !!S.vlr; $('showTLN').checked = !!S.tln; $('showEMG').checked = !!S.emg; $('showGXM').checked = !!S.gxm; $('showSZW').checked = !!S.szw; $('showBGW').checked = !!S.bgw; $('showFGW').checked = !!S.fgw; $('showO3W').checked = !!S.o3w;   $('showRRW').checked = !!S.rrw; $('showICH').checked = !!S.ich; $('showRSW').checked = !!S.rsw; $('showMAW').checked = !!S.maw; $('showCVW').checked = !!S.cvw; $('showFXW').checked = !!S.fxw; $('showATW').checked = !!S.atw; $('showGDM').checked = !!S.gdm; $('showPCR').checked = !!S.pcr; $('showVXO').checked = !!S.vxo; $('showGDI').checked = !!S.gdi; $('showPCI').checked = !!S.pci; $('showGXI').checked = !!S.gxi;
+  { const R = rgS(); if (R.c == null && INST === 'US500') R.c = .6; for (const [id, k] of [['rgE', 'e'], ['rgS', 'sl'], ['rgC', 'c']]) { const el = $(id); if (document.activeElement !== el) el.value = R[k] ?? ''; }
+    if (R.e != null && R.sl != null && R.e !== R.sl) R.dir = R.sl < R.e ? 1 : -1; $('rgDir').querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String(Number(b.dataset.v) === R.dir))); $('rgPE').classList.toggle('pick', RGPICK === 'e'); $('rgPS').classList.toggle('pick', RGPICK === 'sl'); }
+  if ($('showGXH')) $('showGXH').checked = S.gxh !== false; if ($('showSIG')) $('showSIG').checked = S.sig !== false; if ($('showVX')) $('showVX').checked = S.vx !== false; $('showHVW').checked = !!S.hvw; $('showCTA').checked = !!S.cta; if ($('showP2W')) $('showP2W').checked = !!S.p2w;
+  drawHvnWin(); drawCtaWin(); try { drawP2Win(Infinity); } catch (e) { console.warn('p2', e); }
   $('rpBar').hidden = !S.rp; $('rpOn').setAttribute('aria-pressed', String(!!S.rp)); $('rpOn').textContent = S.rp ? '■ zakończ odtwarzanie' : '▶ Odtwarzanie';
   $('day').value = S.day; $('showVA').checked = S.va; $('showZ').checked = S.z; $('zDim').checked = S.zDim !== false; $('showN').checked = S.nodes !== false; $('showD').checked = S.div !== false; $('showCZ').checked = S.cz !== false; $('showDP').checked = !!S.dp; $('showVX').checked = S.vx !== false; $('vxInv').checked = S.vxInv !== false; $('showUA').checked = S.ua !== false; $('showTV').checked = !!S.tv; for (const k of ['ba', 'v', 'd']) $('cell_' + k).checked = S.cell[k] !== false; for (const k of PFK) $('pf_' + k).checked = !!S.pf[k];
   BIN = S.bin === 'auto' ? autoBin() : S.bin * TK;
   $('ctrlInfo').innerHTML = `<b>${INST}</b> · ${S.day.slice(8)}.${S.day.slice(5, 7)}.${S.day.slice(0, 4)} <span id="clk"></span> <span id="liveSt"></span> <span id="lastPx"></span> <b>${S.tf}</b> <b>${S.rng === 'rth' ? 'sesja kasowa' : 'cała doba'}</b> <b>krok ${S.bin === 'auto' ? 'auto (' + BIN + ' pkt)' : BIN + ' pkt'}</b>${S.rp ? ' <b>odtwarzanie</b>' : ''} <span id="atrBarBox"></span>`;
+  const D_ = DATA[S.day];
   const D = DATA[S.day], bin = BIN; let cols = columns();
   const ACCB = []; { let a = 0; for (let i = 0; i < D.boxes.length; i++) { for (const z of Object.values(boxLv(i))) a += z[1] - z[0]; ACCB.push(a); } }
   RPN_MAX = cols.length;
   if (S.rp && S.rpT) { const ix = cols.findIndex(c => String(c.t || '').slice(0, 5) === S.rpT), k = ix >= 0 ? ix + 1 : cols.filter(c => c.t && mmS(String(c.t).slice(0, 5)) <= mmS(S.rpT)).length; S.rpN = Math.max(1, k); delete S.rpT; }
   if (S.rp) { S.rpN = Math.max(1, Math.min(S.rpN || 1, cols.length)); cols = cols.slice(0, S.rpN); $('rpInfo').textContent = `świeca ${S.rpN} / ${RPN_MAX} · ${cols[cols.length - 1]?.t || ''}`; }
   const RL = S.rp && cols.length ? cols[cols.length - 1].last : Infinity;
+  { const lc0 = cols[cols.length - 1]; DS.cut = lc0 ? (lc0.parts ? lc0.parts[lc0.parts.length - 1].idx : (lc0.last ?? lc0.idx ?? 1e9)) : 1e9; }   // v2.5: jeden „koniec widoku” dla wszystkich okien
+  { // v2.5 pasek trendu M1 / M5 / M15 (struktura LR/HR jak w research/lr_hr: ≥ 2 świece w jednym kolorze po świecy przeciwnej, zamknięcie za jej open; zamknięte świece do świecy w widoku)
+    // oraz czas danych PL / UTC (świece DA w czasie polskim, nagłówki raportów DA i wykres Capital w UTC)
+    const lcB = cols.length ? cols[cols.length - 1] : null, lastIdx = Math.min(DS.cut, D_.boxes.length - 1), bT = D_.boxes[Math.max(0, Math.min(lastIdx, D_.boxes.length - 1))];
+    const off = (() => { try { const d = new Date(S.day + 'T12:00:00Z'), p = new Intl.DateTimeFormat('en-GB', {timeZone: 'Europe/Warsaw', hour: '2-digit', hourCycle: 'h23'}).format(d); return Number(p) - 12; } catch (e) { return 1; } })();
+    const utc = t => { const [h, m] = t.split(':').map(Number); return String((h - off + 24) % 24).padStart(2, '0') + ':' + String(m).padStart(2, '0'); };
+    let html = bT ? `<span class="tmi" title="Świece DA Flow są w czasie polskim (UTC+${off}). Nagłówki raportów DA i wykres Capital.com pokazują UTC.">dane do <b>${bT[0]}</b> PL · ${utc(bT[0])} UTC</span>` : '';
+    if (S.trb) {
+      const st = bars => { let cur = 0, rc = 0, rl = 0, used = false; for (let i = 0; i < bars.length; i++) { const [o, , , c] = bars[i], cc = Math.sign(c - o);
+          if (cc !== 0 && cc === rc) rl++; else { rc = cc; rl = cc !== 0 ? 1 : 0; used = false; }
+          const b = i - rl; if (rl >= 2 && !used && b >= 0 && Math.sign(bars[b][3] - bars[b][0]) === -cc) { if (cc === 1 && c > bars[b][0]) { cur = 1; used = true; } if (cc === -1 && c < bars[b][0]) { cur = -1; used = true; } } } return cur; };
+      const grp = (rows, tf, lab) => { const out = []; let key = null; for (const r of rows) { const k = Math.floor((mmS(r[0]) - lab + 1440) % 1440 / tf); if (k !== key) { out.push([r[1], r[2], r[3], r[4]]); key = k; } else { const q = out[out.length - 1]; q[1] = Math.max(q[1], r[2]); q[2] = Math.min(q[2], r[3]); q[3] = r[4]; } } return out; };
+      const bx = D_.boxes.slice(0, lastIdx + 1).filter(Boolean), cutM = bT ? mmS(bT[0]) : 1e9, m1 = (D_.m1 || []).filter(r => mmS(r[0]) <= cutM);
+      const t1 = m1.length > 3 ? st(m1.map(r => [r[1], r[2], r[3], r[4]])) : null, t5 = DS.trend(5, S.day, lastIdx).dir, t15 = DS.trend(15, S.day, lastIdx).dir;   // v2.5: M5/M15 z DS – te same co w drabinie interwałów
+      const chip = (n, t) => `<i style="background:${t == null ? 'var(--mut)' : t > 0 ? 'var(--buy)' : t < 0 ? 'var(--sell)' : 'var(--mut)'}" title="${n}: ${t == null ? 'brak danych M1 dla tej sesji' : t > 0 ? 'ostatnia formacja LR (w górę)' : t < 0 ? 'ostatnia formacja HR (w dół)' : 'brak formacji'}">${n} ${t == null ? '–' : t > 0 ? '▲' : t < 0 ? '▼' : '·'}</i>`;
+      const agree = t5 && t15 && t5 === t15 ? (t5 > 0 ? 'M5 i M15 w górę' : 'M5 i M15 w dół') : 'M5 i M15 niezgodne';
+      html += `<span class="trb" title="Struktura LR/HR do świecy w widoku. Test 20.11 (US500 24 sesje, US30/DE40 11): wejścia M1 zgodne z M5 i M15 o 0,25–0,36R lepsze niż przeciw, ale po spreadzie ok. 0R – obserwacja.">${chip('M1', t1)}${chip('M5', t5)}${chip('M15', t15)}<span class="tmi">${agree}</span></span>`;
+    }
+    $('ctrlInfo').insertAdjacentHTML('beforeend', html); }
   $('src').textContent = `źródło cen i VA: ${D.src}`;
   if (!cols.length) { $('fp').innerHTML = ''; $('axis').innerHTML = ''; $('sum').textContent = S.tf === 'M1' ? 'M1: brak eksportu M1 z DA dla tej sesji (są dla 26–30.10). Wybierz inną sesję albo interwał.' : 'Brak świec w wybranym zakresie.'; ['hdr', 'ftr', 'prof', 'corner', 'bcorner', 'pcorner', 'pbcorner'].forEach(id => $(id).innerHTML = ''); return; }
   const C = {buy: css('--buy'), sell: css('--sell'), va: css('--va'), poc: css('--poc'), hot: css('--hot'), hotbg: css('--hotbg'), hvn: css('--hvn'), ua: css('--ua'), ex: css('--ex'), ab: css('--ab'), tvt: css('--tvt'), tvv: css('--tvv'), lvn: css('--lvn'), vix: css('--vix'), vwap: css('--vwap'), atr: css('--atr'), opt: css('--opt'), ref: css('--ref'), ib: css('--ib'), r60: css('--r60'), r90: css('--r90'), r120: css('--r120'), r180: css('--r180'), r240: css('--r240'), ink: css('--ink'), mut: css('--mut'), line: css('--line'), bar: css('--bar')};
@@ -707,7 +1013,7 @@ function render(keep) {
   const CH = 6.1; let nd = 1, nb = 1, na = 1, nv = 1;
   for (const c of cols) for (const z of c.lv.values()) { nd = Math.max(nd, String(z.ask - z.bid).length + (z.ask - z.bid > 0 ? 1 : 0)); nb = Math.max(nb, String(z.bid).length); na = Math.max(na, String(z.ask).length); nv = Math.max(nv, String(z.bid + z.ask).length); }
   const LD = S.cell.d ? Math.ceil(nd * CH + 8) : 0, LBA = S.cell.ba ? Math.ceil((nb + na) * CH + 22) : 0, LV = S.cell.v ? Math.ceil(nv * CH + 12) : 0;
-  const XD = 13, XBA = XD + LD, XV = XBA + LBA, CWc = Math.max(64, XV + LV + 6);
+  const XD = 13, XBA = XD + LD, XV = XBA + LBA, FPM = S.fpm || 'num', CWc = FPM === 'prof' ? 96 : FPM === 'cand' ? 34 : Math.max(64, XV + LV + 6);
   const M1 = S.tf === 'M1', CW = M1 ? 14 : CWc, NARROW = CW < 120, RH = 15, HEAD = 10, HH = S.st && !M1 ? 106 : 50, FOOT = 8, FH = 62;
   let lo = Infinity, hi = -Infinity;
   for (const c of cols) for (const k of c.lv.keys()) { lo = Math.min(lo, k); hi = Math.max(hi, k + bin); }
@@ -769,7 +1075,16 @@ function render(keep) {
       oh.push(`<text x="${x0 + CW / 2}" y="99" text-anchor="middle" font-size="9" fill="${C.mut}">${NARROW ? '' : 'czas '}${dur} min</text>`);
     }
     const {buy, sell} = imb[i];
-    for (const [k, z] of [...c.lv].sort((a, b) => b[0] - a[0])) {
+    // v2.1 tryb „profil świecy” (jak Footprint Profile): każdy poziom = poziomy słupek wolumenu (bid czerwony | ask zielony), VA 70% świecy jaśniej, ramka = POC; litera nad świecą = kształt (P / b / D)
+    if (FPM === 'prof') { const PW = CW - 22, lvs = [...c.lv].sort((a, b) => b[0] - a[0]), tot = lvs.reduce((s_, [, z]) => s_ + z.v, 0);
+      const vaS = new Set(); if (c.pocK != null && tot > 0) { const ks = lvs.map(([k]) => k).sort((a, b) => a - b), V = new Map(lvs.map(([k, z]) => [k, z.v])); let lo_ = ks.indexOf(c.pocK), hi_ = lo_, acc = V.get(c.pocK); vaS.add(c.pocK);
+        while (acc < .7 * tot && (lo_ > 0 || hi_ < ks.length - 1)) { const dn = lo_ > 0 ? V.get(ks[lo_ - 1]) : -1, up = hi_ < ks.length - 1 ? V.get(ks[hi_ + 1]) : -1; if (up >= dn) { hi_++; acc += up; vaS.add(ks[hi_]); } else { lo_--; acc += dn; vaS.add(ks[lo_]); } } }
+      for (const [k, z] of lvs) { const yy = y(k + bin), bwB = PW * z.bid / c.vmax, bwA = PW * z.ask / c.vmax, op = vaS.has(k) ? .85 : .4;
+        o.push(`<g><title>${k}${bin > 1 ? '–' + (k + bin) : ''}: bid ${z.bid}, ask ${z.ask}, Δ ${z.d > 0 ? '+' : ''}${z.d}, wol ${z.v}${k === c.pocK ? ' · POC świecy' : vaS.has(k) ? ' · VA świecy' : ''}</title>`
+          + `<rect x="${x0 + 14}" y="${yy + 1.5}" width="${Math.max(bwB, z.bid ? .8 : 0)}" height="${RH - 3}" fill="${C.sell}" opacity="${op}"/><rect x="${x0 + 14 + bwB}" y="${yy + 1.5}" width="${Math.max(bwA, z.ask ? .8 : 0)}" height="${RH - 3}" fill="${C.buy}" opacity="${op}"/>`
+          + ((buy.has(k) || sell.has(k)) ? `<rect x="${x0 + 13}" y="${yy + 1}" width="2" height="${RH - 2}" fill="${buy.has(k) ? C.buy : C.sell}"/>` : '') + '</g>'); }
+      const shp = candleShape(c, bin); if (shp) o.push(`<text x="${x0 + CW / 2 + 4}" y="${y(c.H) - 3}" text-anchor="middle" font-size="10" font-weight="700" fill="${shp.s === 'P' ? C.buy : shp.s === 'b' ? C.sell : C.mut}"><title>Kształt profilu świecy: POC na ${Math.round(shp.r * 100)}% zakresu (P ≥ 67%, b ≤ 33%) – opis</title>${shp.s}</text>`); }
+    if (FPM === 'num') for (const [k, z] of [...c.lv].sort((a, b) => b[0] - a[0])) {
       const yy = y(k + bin), a = Math.min(Math.abs(z.d) / dmax, 1) * .5, ym = yy + RH / 2 + 3.5;
       o.push(`<g><title>${k}${bin > 1 ? '–' + (k + bin) : ''}: bid ${z.bid}, ask ${z.ask}, Δ ${z.d > 0 ? '+' : ''}${z.d}, wol ${z.v}</title>`);
       o.push(`<rect x="${x0 + 10}" y="${yy + .5}" width="${CW - 16}" height="${RH - 1}" fill="${z.d >= 0 ? C.buy : C.sell}" opacity="${a.toFixed(3)}"/>`);
@@ -782,9 +1097,10 @@ function render(keep) {
       if (S.cell.v) o.push(`<text x="${x0 + XV + LV - 2}" y="${ym}" font-size="10" text-anchor="end" fill="${C.ink}">${z.v}</text>`);
       o.push('</g>');
     }
-    if (c.pocK != null) o.push(`<rect x="${x0 + 8}" y="${y(c.pocK + bin)}" width="${CW - 12}" height="${RH}" fill="none" stroke="${C.ink}" stroke-width="1.3"/>`);
+    if (c.pocK != null && FPM !== 'cand') o.push(`<rect x="${x0 + 8}" y="${y(c.pocK + bin)}" width="${CW - 12}" height="${RH}" fill="none" stroke="${C.ink}" stroke-width="1.3"/>`);
     const col = c.C >= c.O ? C.buy : C.sell;
-    o.push(`<line x1="${x0 + 5}" x2="${x0 + 5}" y1="${y(c.H)}" y2="${y(c.L)}" stroke="${col}" stroke-width="2"/><rect x="${x0 + 1}" y="${y(Math.max(c.O, c.C))}" width="8" height="${Math.max(Math.abs(y(c.O) - y(c.C)), 2)}" fill="${col}" rx="1"/>`);
+    if (FPM === 'cand') o.push(`<g><title>${c.t}  O ${PXF(c.O)} H ${PXF(c.H)} L ${PXF(c.L)} C ${PXF(c.C)} · Δ ${fmt(c.d, 1)} · wol ${fmt(c.v)}</title><line x1="${x0 + CW / 2}" x2="${x0 + CW / 2}" y1="${y(c.H)}" y2="${y(c.L)}" stroke="${col}" stroke-width="2"/><rect x="${x0 + 6}" y="${y(Math.max(c.O, c.C))}" width="${CW - 12}" height="${Math.max(Math.abs(y(c.O) - y(c.C)), 2)}" fill="${col}" rx="2"/></g>`);
+    else o.push(`<line x1="${x0 + 5}" x2="${x0 + 5}" y1="${y(c.H)}" y2="${y(c.L)}" stroke="${col}" stroke-width="2"/><rect x="${x0 + 1}" y="${y(Math.max(c.O, c.C))}" width="8" height="${Math.max(Math.abs(y(c.O) - y(c.C)), 2)}" fill="${col}" rx="1"/>`);
     of.push(`<line x1="${x0}" x2="${x0}" y1="0" y2="${FH}" stroke="${C.line}"/><text x="${x0 + CW / 2}" y="15" text-anchor="middle" font-size="${c.t2 && c.t2 !== c.t ? 10 : 11}" fill="${C.ink}">${c.t}${c.t2 && c.t2 !== c.t ? '–' + c.t2 : ''}${c.ap ? '*' : ''}</text>`);
     const vs_ = vixState(c), VO = DATA[S.day].vix_open ?? (cols.find(q => q.vs != null) || {}).vs;
     if (vs_) {
@@ -871,11 +1187,11 @@ function render(keep) {
   const LEV = [], olab = [], WLAB = new Set();                          // poziomy poziome: [cena, kolor, styl, etykieta, strona etykiety]
   const firstR_ = D.boxes.findIndex(b => b[9]), rthB = D.boxes.filter(b => b[9]);
   const ds_ = Object.keys(DATA).sort(), jd = ds_.indexOf(S.day), PDk = jd > 0 ? ds_[jd - 1] : null, PDd = PDk ? DATA[PDk] : null;
-  const fIdx0 = cols[0].parts ? cols[0].parts[0].idx : (cols[0].idx ?? cols[0].last);
+  const fIdx0 = cols[0].parts ? cols[0].parts[0].idx : (cols[0].idx ?? cols[0].last), lastVis_ = (() => { const lc = cols[cols.length - 1]; return lc.parts ? lc.parts.slice(-1)[0].idx : (lc.last ?? lc.idx); })();
   let gapTxt = '';
   if (S.ref) {
     { const NO = nightOf(DATA, S.day), on = NO ? NO.boxes : []; if (on.length) LEV.push([Math.max(...on.map(b => b[2])), C.ref, '6 3', 'ONH (noc)', 'L'], [Math.min(...on.map(b => b[3])), C.ref, '6 3', 'ONL (noc)', 'L']); }
-    if (rthB.length >= 12) { const ib = rthB.slice(0, 12), ibh = Math.max(...ib.map(b => b[2])), ibl = Math.min(...ib.map(b => b[3])), r = ibh - ibl;
+    const IBi_ = ibIdx(D.boxes, lastVis_); if (IBi_) { const ib = IBi_.map(i => D.boxes[i]), ibh = Math.max(...ib.map(b => b[2])), ibl = Math.min(...ib.map(b => b[3])), r = ibh - ibl;
       LEV.push([ibh, C.ib, '', 'IBH', 'L'], [ibl, C.ib, '', 'IBL', 'L'], [ibh + r, C.ib, '2 4', 'IBH +1×IB', 'L'], [ibl - r, C.ib, '2 4', 'IBL −1×IB', 'L']); }
     if (PDd) { const pr = PDd.boxes.filter(b => b[9]); if (pr.length) { const m1r = (PDd.m1 || []).filter(r => r[9]), pdc = m1r.length ? m1r[m1r.length - 1][4] : pr[pr.length - 1][4], pdcA = !m1r.length; const lab = `${PDk.slice(8)}.${PDk.slice(5, 7)}`;
       LEV.push([Math.max(...pr.map(b => b[2])), C.ref, '', `PDH ${lab}`, 'L'], [Math.min(...pr.map(b => b[3])), C.ref, '', `PDL ${lab}`, 'L'], [pdc, C.ref, '1 3', `PDC ${lab}${pdcA ? ' ≈' : ''}`, 'L']);
@@ -899,10 +1215,10 @@ function render(keep) {
   // ATR 5 dni: średni true range sesji kasowej z 5 poprzednich sesji w danych (H−L z uwzględnieniem zamknięcia dnia wcześniej)
   let atrTxt = '', ATRV = null, ATRB = null;
   {   // ATR 5 dni liczony zawsze (pasek w ustawieniach); linie i tekst w podsumowaniu – gdy włączone „ATR 5 dni”
-    const rthHL = dk => { const P = DATA[dk], b = P.boxes.filter(x => x[9]); if (!b.length) return null; const m1 = (P.m1 || []).filter(r => r[9]); return {H: Math.max(...b.map(x => x[2])), L: Math.min(...b.map(x => x[3])), C: m1.length ? m1[m1.length - 1][4] : b[b.length - 1][4]}; };
-    const trs = []; for (let q = Math.max(1, jd - 5); q < jd; q++) { const a = rthHL(ds_[q]), p = rthHL(ds_[q - 1]); if (a) trs.push(p ? Math.max(a.H - a.L, Math.abs(a.H - p.C), Math.abs(a.L - p.C)) : a.H - a.L); }
+    const A5 = DS.atr5(S.day), trs = A5 ? new Array(A5.n).fill(0) : [];   // v2.5: ATR5 z DS (jedno źródło)
+    // (true range liczony w DS.atr5)
     if (trs.length >= 3) {
-      const atr = trs.reduce((a, b) => a + b, 0) / trs.length, vis = cols.filter(c => c.rth), hh = vis.length ? Math.max(...vis.map(c => c.H)) : null, ll = vis.length ? Math.min(...vis.map(c => c.L)) : null;
+      const atr = A5.atr, vis = cols.filter(c => c.rth), hh = vis.length ? Math.max(...vis.map(c => c.H)) : null, ll = vis.length ? Math.min(...vis.map(c => c.L)) : null;
       if (hh != null) { const used = (hh - ll) / atr * 100; ATRB = {atr, used, rng: hh - ll, n: trs.length, hh, ll};
         if (S.atr) {
           LEV.push([ll + atr, C.atr, '', `ATR5 od dołka (${PXF(ll)} + ${PXF(atr)})`, 'R'], [hh - atr, C.atr, '', `ATR5 od szczytu (${PXF(hh)} − ${PXF(atr)})`, 'R']);
@@ -911,7 +1227,7 @@ function render(keep) {
       } else ATRB = {atr, used: null, n: trs.length};
     } else if (S.atr) atrTxt = '<span>ATR 5 dni: za mało poprzednich sesji w danych</span>';
     // v1.3 typ otwarcia sesji kasowej (Dalton) – reguły jak w research/typ_otwarcia (13.11.2026); A = średni zakres sesji kasowej z ≤ 5 poprzednich sesji
-    { const rngs = []; for (let q = Math.max(0, jd - 5); q < jd; q++) { const a = rthHL(ds_[q]); if (a) rngs.push(a.H - a.L); }
+    { const rngs = []; for (let q = Math.max(0, jd - 5); q < jd; q++) { const a = DS.rth(ds_[q]); if (a) rngs.push(a.H - a.L); }
       const RB = D.boxes.map((b, i) => [b, i]).filter(([b]) => b && b[9] === 1), lim = Number.isFinite(RL) ? RL : D.boxes.length - 1;
       if (rngs.length >= 3 && RB.length >= 6 && RB[5][1] <= lim) {
         const A = rngs.reduce((a, b) => a + b, 0) / rngs.length, O = RB[0][0][1], f6 = RB.slice(0, 6).map(x => x[0]), f3 = f6.slice(0, 3), C30 = f6[5][4];
@@ -943,6 +1259,73 @@ function render(keep) {
     if (el) { if (!ATRB) el.innerHTML = '<span class="atrb mutd">ATR5 –</span>';
       else { const u = ATRB.used, col = u == null ? 'var(--mut)' : u >= 100 ? 'var(--sell)' : u >= 70 ? 'var(--va)' : 'var(--buy)', f1 = v => PXF(v).replace('.', ',');
         el.innerHTML = `<span class="atrb" title="ATR 5 dni z sesji kasowych (${ATRB.n} sesji): ${f1(ATRB.atr)} pkt${u != null ? ` · zakres sesji kasowej w widoku ${f1(ATRB.rng)} pkt (${f1(ATRB.ll)}–${f1(ATRB.hh)}) = ${u.toFixed(0)}% ATR${u >= 100 ? ' – dzienny zakres już przekroczony' : ` · zostało ok. ${f1(ATRB.atr - ATRB.rng)} pkt do pełnego ATR`}` : ' · brak świec sesji kasowej w widoku'}">ATR5 <strong>${f1(ATRB.atr)}</strong> <span class="atrbar"><i style="width:${Math.min(u || 0, 100)}%;background:${col}"></i>${u > 100 ? `<i class="over" style="background:${col}"></i>` : ''}</span> <strong style="color:${col}">${u == null ? '–' : u.toFixed(0) + '%'}</strong></span>`; } } }
+  // v1.9 plan dnia: poziomy na sesję z ATR 5 dni (zamknięcie sesji kasowej D-1 ± ATR5) i z Expected Move opcji SPX (zrzut po zamknięciu D-1, archiwum opt_hist):
+  // EM 1 DTE (seria wygasająca w dniu sesji) i EM ~5 DTE (seria najbliższa 5 dniom; przy dwóch seriach tego dnia – tygodniowa PM). Środek EM = SPX z parytetu + baza US500 − SPX.
+  // Na ostatniej sesji w danych dodatkowo „następna sesja” – z jej zamknięcia i z najnowszego zrzutu. Opis zakresów, nie sygnał.
+  let planTxt = ''; const PLANW = [];
+  if (S.plan !== false || S.plw) { const PL_ON = S.plan !== false;
+    const rthC = dk => DS.rth(dk);   // v2.5: z DS
+    const atrAt = j => { const a = ds_[j] ? DS.atr5(ds_[j]) : null; if (a) return a.atr; /* sesja spoza danych (następna): ATR z 5 ostatnich */ const t = []; for (let q = Math.max(1, j - 5); q < j; q++) { const a_ = DS.rth(ds_[q]), p = DS.rth(ds_[q - 1]); if (a_) t.push(p ? Math.max(a_.H - a_.L, Math.abs(a_.H - p.C), Math.abs(a_.L - p.C)) : a_.H - a_.L); } return t.length >= 3 ? t.reduce((x, y) => x + y, 0) / t.length : null; };
+    const emOf = (snap, target) => { if (!snap || !snap.exps || !snap.exps.length) return null; const ctr = snap.spx + (snap.basis || 0), ex = [...snap.exps].filter(e => e.straddle).sort((a, b) => a.exp < b.exp ? -1 : 1);
+      const e1 = ex.find(e => e.exp >= target), pick = (arr) => arr.sort((a, b) => Math.abs(a.days - 5) - Math.abs(b.days - 5) || (b.straddle - a.straddle))[0], e5 = pick(ex.filter(e => e.days >= 3));
+      return {ctr, e1, e5, snap}; };
+    const lay = (pdk, target, j, tag, dash) => {
+      const out = [], pc = rthC(pdk), atr = atrAt(j), lab = target ? `${target.slice(8)}.${target.slice(5, 7)}` : 'następna', st = {target, pdk, pc: pc ? pc.C : null, atr};
+      PLANW.push(st);
+      if (pc && atr && PL_ON) LEV.push([pc.C + atr, C.atr, dash, `${tag}ATR5 ${lab}: PDC + ${PXF(atr)}`, 'R'], [pc.C - atr, C.atr, dash, `${tag}ATR5 ${lab}: PDC − ${PXF(atr)}`, 'R']);
+      if (pc && atr) { const fc = v => PXF(v).replace('.', ','); out.push(`ATR5 ${fc(atr)}: <b>${fc(pc.C - atr)}–${fc(pc.C + atr)}</b> (od PDC ${fc(pc.C)})`); }
+      if (INST === 'US500' && !OPH) ohLoad();
+      if (INST === 'US500' && OPH && OPH.s) { let E = emOf(OPH.s.find(x => x.sess === pdk), target || '9999');
+        { // v2.5: EM z DS (Option Edge: łańcuch z paczki DA, potem historia OE) – ten sam w planie, migracji EM/ATR i oknie opcji; Barchart tylko gdy brak OE
+          const X = target && DS.em(target);
+          if (X) { const e5 = [...X.rows].sort((a, b) => Math.abs(a.days - 5) - Math.abs(b.days - 5))[0]; E = {ctr: X.ctr, e1: X.e1, e5, snap: {sess: pdk, src: X.srcShort}}; } }
+        if (E) { const f0 = v => v.toFixed(0); Object.assign(st, {ctr: E.ctr, e1: E.e1, e5: E.e5 && (!E.e1 || E.e5.exp !== E.e1.exp) ? E.e5 : null, snap: E.snap.sess, src: E.snap.src.split(' ')[0]}); const LP0 = LEV.length;
+          if (E.e1) { LEV.push([E.ctr + E.e1.straddle, C.opt, dash || '', `${tag}EM 1 DTE ${E.e1.exp.slice(8)}.${E.e1.exp.slice(5, 7)} +${f0(E.e1.straddle)}`, 'R'], [E.ctr - E.e1.straddle, C.opt, dash || '', `${tag}EM 1 DTE −${f0(E.e1.straddle)}`, 'R']);
+            out.push(`EM 1 DTE (${E.e1.exp.slice(8)}.${E.e1.exp.slice(5, 7)}) ±${f0(E.e1.straddle)}: <b>${f0(E.ctr - E.e1.straddle)}–${f0(E.ctr + E.e1.straddle)}</b>`); }
+          if (E.e5 && (!E.e1 || E.e5.exp !== E.e1.exp)) { LEV.push([E.ctr + E.e5.straddle, C.opt, '8 4', `${tag}EM ${E.e5.days} DTE ${E.e5.exp.slice(8)}.${E.e5.exp.slice(5, 7)} +${f0(E.e5.straddle)}`, 'R'], [E.ctr - E.e5.straddle, C.opt, '8 4', `${tag}EM ${E.e5.days} DTE −${f0(E.e5.straddle)}`, 'R']);
+            out.push(`EM ${E.e5.days} DTE (${E.e5.exp.slice(8)}.${E.e5.exp.slice(5, 7)}) ±${f0(E.e5.straddle)}: <b>${f0(E.ctr - E.e5.straddle)}–${f0(E.ctr + E.e5.straddle)}</b>`); }
+          if (!PL_ON) LEV.length = LP0;
+          if (out.length) out.push(`środek EM ${f0(E.ctr)} (zrzut ${E.snap.sess.slice(8)}.${E.snap.sess.slice(5, 7)}, ${E.snap.src.split(' ')[0]})`); } }
+      return out; };
+    if (PDk) { const o = lay(PDk, S.day, jd, '', '4 3'); if (o.length && PL_ON) planTxt += `<span title="Poziomy na sesję ${S.day}: zamknięcie sesji kasowej poprzedniej sesji ± ATR 5 dni oraz Expected Move opcji SPX ze zrzutu po zamknięciu poprzedniej sesji (straddle ATM serii 1 DTE i serii ~5 DTE).">Plan sesji: ${o.join(' · ')}</span>`; }
+    if (jd === ds_.length - 1 && !Number.isFinite(RL)) { const nx = (() => { const d = new Date(S.day + 'T12:00:00Z'); do d.setUTCDate(d.getUTCDate() + 1); while ([0, 6].includes(d.getUTCDay())); return d.toISOString().slice(0, 10); })();
+      const o = lay(S.day, nx, jd + 1, '→ ', '1 3'); if (o.length && PL_ON) planTxt += `<span title="Ostatnia sesja w danych: poziomy na następną sesję (${nx}) z dzisiejszego zamknięcia sesji kasowej i najnowszego zrzutu opcji. Linie kropkowane z „→”.">Następna sesja ${nx.slice(8)}.${nx.slice(5, 7)}: ${o.join(' · ')}</span>`; }
+  }
+  // v1.9 okno „Plan sesji”: te same poziomy co warstwa „plan sesji” – tabela i drabinka cen dla bieżącej i następnej sesji
+  { const box = $('plWin'); if (box) { box.hidden = !S.plw;
+    if (S.plw) { const vis = cols.filter(c => c.rth), hh = vis.length ? Math.max(...vis.map(c => c.H)) : null, ll = vis.length ? Math.min(...vis.map(c => c.L)) : null, lp = cols.length ? cols[cols.length - 1].C : null;
+      const fx = v => v == null ? '–' : PXF(v).replace('.', ','), f0 = v => v == null ? '–' : Math.round(v).toLocaleString('pl-PL').replace(/ /g, ' '), dd = k => k ? `${k.slice(8)}.${k.slice(5, 7)}` : '';
+      let h = '';
+      if (!PLANW.length) h = '<p class="note">Brak danych do planu (potrzebne co najmniej 3 sesje przed wybraną).</p>';
+      PLANW.forEach((p, i) => { const cur = i === 0 && p.target === S.day, rows = [];
+        if (p.atr && p.pc != null) rows.push(['ATR 5 dni', `±${fx(p.atr)}`, p.pc - p.atr, p.pc + p.atr, `od PDC ${fx(p.pc)} (zamknięcie sesji kasowej ${dd(p.pdk)})`, 'var(--atr, #c2410c)']);
+        if (p.e1) rows.push([`EM 1 DTE (${dd(p.e1.exp)})`, `±${f0(p.e1.straddle)}`, p.ctr - p.e1.straddle, p.ctr + p.e1.straddle, `środek ${f0(p.ctr)} · zrzut ${dd(p.snap)} (${p.src})`, 'var(--opt, #0e7490)']);
+        if (p.e5) rows.push([`EM ${p.e5.days} DTE (${dd(p.e5.exp)})`, `±${f0(p.e5.straddle)}`, p.ctr - p.e5.straddle, p.ctr + p.e5.straddle, `środek ${f0(p.ctr)}`, 'var(--opt, #0e7490)']);
+        const LB = (() => { const B = (DATA[S.day].boxes || []).filter(b => b); return B.length ? B[B.length - 1] : null; })(), lpN = !cur && LB ? LB[4] : null;   // ostatnia znana cena w danych (świeca 5 min)
+        h += `<div class="plb"><div class="dlt">${cur ? 'Sesja' : 'Następna sesja'} <b>${dd(p.target)}</b>${cur && hh != null ? ` · zakres sesji kasowej ${fx(ll)}–${fx(hh)} · cena ${fx(lp)}` : ''}${lpN != null ? ` · ostatnia znana cena <b>${fx(lpN)}</b> (${dd(S.day)} ${LB[0]}, koniec danych)` : ''}</div>`;
+        if (!rows.length) { h += '<p class="note">Brak ATR / zrzutu opcji dla tej sesji.</p></div>'; return; }
+        h += `<table class="zgt plt"><tr><th>źródło</th><th>±</th><th>dół</th><th>środek</th><th>góra</th><th></th></tr>` + rows.map(r => `<tr><td><b style="color:${r[5]}">${r[0]}</b></td><td>${r[1]}</td><td>${f0(r[2])}</td><td><b>${fx((r[2] + r[3]) / 2)}</b></td><td>${f0(r[3])}</td><td class="mut">${r[4]}</td></tr>`).join('') + `</table>`;
+        // v2.5 ruch ceny w formie OHLC (doba od 23:00 i sesja kasowa) do świecy w widoku – względem PDC i ATR5
+        const OH = []; if (cur) { const X = DS.ohlc(S.day, DS.cut); if (X) for (const q of [X.doba, X.rth]) if (q) OH.push(q); }   // v2.5: OHLC z DS
+        if (OH.length) { const pc_ = p.pc, at_ = p.atr, pct = v => at_ ? Math.round(v / at_ * 100) + '% ATR' : '';
+          h += `<table class="zgt plt"><tr><th>ruch ceny</th><th>O</th><th>H</th><th>L</th><th>C</th><th>zmiana od PDC</th><th>H od PDC</th><th>L od PDC</th><th>zakres</th></tr>` + OH.map(q => { const ch = pc_ != null ? q.c - pc_ : null, col = q.c >= q.o ? 'var(--buy)' : 'var(--sell)';
+            return `<tr><td><b style="color:${col}">${q.nm}</b><br><span class="mut">${q.t0}–${q.t1} PL</span></td><td>${fx(q.o)}</td><td>${fx(q.h)}</td><td>${fx(q.l)}</td><td><b style="color:${col}">${fx(q.c)}</b></td>`
+              + `<td>${ch == null ? '–' : `<b style="color:${ch >= 0 ? 'var(--buy)' : 'var(--sell)'}">${ch > 0 ? '+' : ''}${fx(ch)}</b><br><span class="mut">${pct(Math.abs(ch))}</span>`}</td>`
+              + `<td>${pc_ == null ? '–' : `${q.h - pc_ > 0 ? '+' : ''}${fx(q.h - pc_)}<br><span class="mut">${pct(Math.max(0, q.h - pc_))}</span>`}</td><td>${pc_ == null ? '–' : `${fx(q.l - pc_)}<br><span class="mut">${pct(Math.max(0, pc_ - q.l))}</span>`}</td>`
+              + `<td>${fx(q.h - q.l)}<br><span class="mut">${pct(q.h - q.l)}</span></td></tr>`; }).join('') + `</table>`; }
+        // drabinka: pasy zakresów + rzeczywisty zakres sesji kasowej i cena (bieżąca sesja)
+        const vals = rows.flatMap(r => [r[2], r[3]]).concat(cur && hh != null ? [hh, ll] : []).concat(lpN != null ? [lpN] : []).concat(OH.flatMap(q => [q.h, q.l])), lo = Math.min(...vals), hi = Math.max(...vals), pd = (hi - lo) * .06, W = 760, H = 64 + rows.length * 26 + OH.length * 22, x0 = 20, x1 = W - 20;
+        const xs = v => x0 + (v - lo + pd) / (hi - lo + 2 * pd) * (x1 - x0); let g = '';
+        for (let t = 0; t <= 6; t++) { const v = lo - pd + (hi - lo + 2 * pd) * t / 6; g += `<line x1="${xs(v)}" x2="${xs(v)}" y1="14" y2="${H - 18}" stroke="var(--line)"/><text x="${xs(v)}" y="${H - 4}" text-anchor="middle" font-size="10" fill="var(--mut)">${f0(v)}</text>`; }
+        rows.forEach((r, q) => { const y = 22 + q * 26; g += `<rect x="${xs(r[2])}" y="${y}" width="${xs(r[3]) - xs(r[2])}" height="16" rx="3" fill="${r[5]}" opacity=".22"/><rect x="${xs(r[2])}" y="${y}" width="${xs(r[3]) - xs(r[2])}" height="16" rx="3" fill="none" stroke="${r[5]}"/><text x="${xs(r[2]) + 4}" y="${y + 12}" font-size="10.5" fill="var(--ink)">${r[0]}</text>` + (() => { const m = (r[2] + r[3]) / 2; return `<g><title>${r[0]} – środek ${fx(m)}${q === 0 && p.pc != null && /^ATR/.test(r[0]) ? ' (PDC)' : ''}</title><line x1="${xs(m)}" x2="${xs(m)}" y1="${y - 3}" y2="${y + 19}" stroke="${r[5]}" stroke-width="2.4"/><text x="${xs(m) + 4}" y="${y - 2}" font-size="9.5" font-weight="700" fill="${r[5]}">środek ${f0(m)}</text></g>`; })(); });
+        OH.forEach((q, k) => { const y = 22 + rows.length * 26 + k * 22, col = q.c >= q.o ? 'var(--buy)' : 'var(--sell)', bl = Math.min(q.o, q.c), bh = Math.max(q.o, q.c);
+          g += `<g><title>${q.nm}: O ${fx(q.o)} H ${fx(q.h)} L ${fx(q.l)} C ${fx(q.c)}</title><line x1="${xs(q.l)}" x2="${xs(q.h)}" y1="${y + 7}" y2="${y + 7}" stroke="${col}" stroke-width="1.6"/><line x1="${xs(q.l)}" x2="${xs(q.l)}" y1="${y + 3}" y2="${y + 11}" stroke="${col}" stroke-width="1.6"/><line x1="${xs(q.h)}" x2="${xs(q.h)}" y1="${y + 3}" y2="${y + 11}" stroke="${col}" stroke-width="1.6"/><rect x="${xs(bl)}" y="${y + 1}" width="${Math.max(2, xs(bh) - xs(bl))}" height="12" rx="2" fill="${col}" opacity=".85"/><text x="${xs(q.o)}" y="${y + 23}" text-anchor="middle" font-size="9" fill="var(--mut)">O</text><text x="${xs(q.c)}" y="${y + 23}" text-anchor="middle" font-size="9" font-weight="700" fill="${col}">C</text>${xs(q.h) > W - 170 ? `<text x="${xs(q.l) - 6}" y="${y + 11}" text-anchor="end" font-size="10.5" fill="var(--ink)">${q.nm} (OHLC)</text>` : `<text x="${xs(q.h) + 5}" y="${y + 11}" font-size="10.5" fill="var(--ink)">${q.nm} (OHLC)</text>`}</g>`; });
+        if (cur && hh != null) { const y = 22 + rows.length * 26 + OH.length * 22; if (!OH.length) g += `<rect x="${xs(ll)}" y="${y}" width="${Math.max(1, xs(hh) - xs(ll))}" height="12" rx="2" fill="var(--ink)" opacity=".75"/><text x="${xs(hh) + 4}" y="${y + 10}" font-size="10.5" fill="var(--ink)">zakres sesji kasowej</text>`;
+          if (lp != null) g += `<line x1="${xs(lp)}" x2="${xs(lp)}" y1="14" y2="${H - 18}" stroke="var(--hot, #d97706)" stroke-width="1.5"/><text x="${xs(lp)}" y="11" text-anchor="middle" font-size="10" font-weight="700" fill="var(--hot, #d97706)">${fx(lp)}</text>`; }
+        if (lpN != null) g += `<line x1="${xs(lpN)}" x2="${xs(lpN)}" y1="14" y2="${H - 18}" stroke="var(--hot, #d97706)" stroke-width="1.5" stroke-dasharray="4 2"/><text x="${xs(lpN)}" y="11" text-anchor="middle" font-size="10" font-weight="700" fill="var(--hot, #d97706)">${fx(lpN)} (${LB[0]})</text>`;
+        h += `<svg viewBox="0 0 ${W} ${H}" width="100%" style="display:block;margin:4px 0 10px;cursor:crosshair"${xhA({x0, x1, y0: 14, y1: H - 18, xa: lo - pd, xb: hi + pd, xf: 'p'})}>${g}</svg></div>`; });
+      h += `<p class="note">ATR 5 dni = średni zakres sesji kasowej z 5 sesji (z luką od zamknięcia). EM = straddle ATM opcji SPX ze zrzutu po zamknięciu poprzedniej sesji, przeliczony na US500 (środek = SPX z parytetu + baza); EM tylko dla US500. Opis oczekiwanego zakresu, nie sygnał.</p>`;
+      $('plWinPx').innerHTML = `${INST} · ${dd(S.day)}`; $('plWinB').innerHTML = h; } } }
   const O_ = DATA[S.day].opt; let optTxt = '';
   const _orec = optRec(S.day);
   if (_orec && _orec.status && _orec.status !== 'ok') { if (INST === 'US500') optTxt = `<span>Opcje DN: brak łańcucha SPX — ${_orec.reason || 'brak danych'}</span>`; }
@@ -983,6 +1366,53 @@ function render(keep) {
   const POOL = LEV.filter(L => !/^ATR5/.test(L[3])).map(L => ({v: +L[0], lab: L[3].replace(/ → test.*$/, ''), g: grp(L[3])}));
   if (S.va && lcN.vah != null) POOL.push({v: lcN.vah, lab: 'VAH dzienna', g: 'VA'}, {v: lcN.poc, lab: 'POC dzienny', g: 'VA'}, {v: lcN.val, lab: 'VAL dzienna', g: 'VA'});
   const WGT = v => { const nb = POOL.filter(q => Math.abs(q.v - v) <= TOLW); const gs = new Set(nb.map(q => q.g)); return {w: gs.size, nb}; };
+  // v2.5 siatka R: wejście, SL, 1R / 1,6R / 2R / 3R; przy każdej linii najbliższy poziom z puli (poziomy dnia, naked, opcje, VA dzienna) i koszt spreadu w R
+  { const box = $('rgWin'); box.hidden = !S.rgw;
+    if (S.rgw) { const R = rgS(), e = R.e, sl = R.sl, out = $('rgOut');
+      if (e == null || sl == null || e === sl) { out.innerHTML = `<p class="note">Wpisz wejście i SL albo użyj „klik” i kliknij cenę na wykresie${RGPICK ? ` – <b>teraz kliknij ${RGPICK === 'e' ? 'wejście' : 'SL'}</b>` : ''}. Kierunek ustawia się sam z położenia SL.</p>`; $('rgWinPx').textContent = ''; }
+      else { const dir = sl < e ? 1 : -1, r1 = Math.abs(e - sl), cst = R.c || 0, lcp = cols[cols.length - 1].C, now = (lcp - e) * dir / r1;
+        if (R.dir !== dir) R.dir = dir;
+        const lv = [['SL', sl, -1], ['wejście', e, 0], ['1R', e + dir * r1, 1], ['1,6R', e + dir * 1.6 * r1, 1.6], ['2R', e + dir * 2 * r1, 2], ['3R', e + dir * 3 * r1, 3]];
+        const pool = POOL.concat(S.va ? [] : (lcN.vah != null ? [{v: lcN.vah, lab: 'VAH dzienna'}, {v: lcN.poc, lab: 'POC dzienny'}, {v: lcN.val, lab: 'VAL dzienna'}] : []));
+        const near = v => { let b = null; for (const q of pool) if (Number.isFinite(q.v) && (!b || Math.abs(q.v - v) < Math.abs(b.v - v))) b = q; return b; };
+        const rows = lv.map(([n, v, k]) => { const q = near(v), d = q ? q.v - v : null, inR = d != null ? Math.abs(d) / r1 : null;
+          if (v >= lo && v <= hi) { const col = k < 0 ? C.sell : k === 0 ? C.ink : C.buy;
+            ov.push(`<g><title>${n}: ${PXF(v)}${q ? ` · najbliższy poziom: ${q.lab} ${PXF(q.v)} (${d > 0 ? '+' : ''}${PXF(d)} pkt)` : ''}</title><line x1="0" x2="${W}" y1="${y(v)}" y2="${y(v)}" stroke="${col}" stroke-width="${k === 0 ? 2 : 1.6}" stroke-dasharray="${k > 0 ? '6 3' : k < 0 ? '2 2' : ''}" opacity=".95"/></g>`);
+            olab.push(`<text x="${W - 6}" y="${y(v) - 3}" text-anchor="end" font-size="10.5" font-weight="800" fill="${col}" paint-order="stroke" stroke="${css('--panel')}" stroke-width="3">${n} ${PXF(v)}${q && inR <= .35 ? ` ≈ ${q.lab}` : ''}</text>`); }
+          return `<tr><td>${n}</td><td>${PXF(v)}</td><td style="font-family:inherit;text-align:left">${q ? q.lab : '–'}</td><td>${q ? PXF(q.v) : ''}</td><td>${d != null ? (d > 0 ? '+' : '') + PXF(d) : ''}</td><td>${inR != null ? (inR <= .35 ? '<b>' : '') + inR.toFixed(2).replace('.', ',') + 'R' + (inR <= .35 ? '</b>' : '') : ''}</td></tr>`; }).join('');
+        $('rgWinPx').textContent = `${dir > 0 ? 'long' : 'short'} · 1R = ${PXF(r1)} pkt · teraz ${now >= 0 ? '+' : ''}${now.toFixed(2).replace('.', ',')}R`;
+        out.innerHTML = `<table><tr><th>linia</th><th>cena</th><th>najbliższy poziom</th><th>poziom</th><th>różnica</th><th>w R</th></tr>${rows}</table>` +
+          `<p class="note">Koszt spreadu ${cst ? PXF(cst) + ' pkt = <b>' + (cst / r1).toFixed(3).replace('.', ',') + 'R</b> na transakcji' : '– wpisz spread'}; próg opłacalności (bez innych kosztów): TP 2R ≥ ${((1 + cst / r1) / 3 * 100).toFixed(0)}% trafień, 3R ≥ ${((1 + cst / r1) / 4 * 100).toFixed(0)}%. Pogrubione: poziom w ±0,35R od linii. Teraz = zamknięcie ostatniej świecy w widoku (${PXF(lcp)}). Pomiar, nie rekomendacja.</p>`; } } }
+  // v2.5 linie trendu (research/trendy/linie.py): punkty zwrotne = fraktal n/n (M1 5, M5 3, wyżej 2); linia przez dwa szczyty (drugi niższy) albo dwa dołki (drugi wyższy),
+  // ważna do pierwszego ZAMKNIĘCIA za linią; dotknięcie = punkt zwrotny w ±0,15 × mediana zakresu świecy; główna = aktywna z największą liczbą dotknięć, lokalna = z punktów ostatnich ~3 h.
+  // Test 20.11 (11 indeksów, M1–H1): po dotknięciu trzymają o 2–8 pp rzadziej niż pozioma linia na tej cenie; przebicie z wolumenem ≥ 1,5× średniej kontynuuje rzadziej (43% vs 51% kontrola, M5) – obserwacja.
+  if (S.tln && cols.length > 12) {
+    const n = {M1: 5, M5: 3}[S.tf] || 2, rec = {M1: 150, M5: 36, M15: 12, M30: 6}[S.tf] || null, N = cols.length;
+    const Hh = cols.map(c => c.H), Ll = cols.map(c => c.L), Cc = cols.map(c => c.C), rs = cols.map(c => c.H - c.L).sort((a, b) => a - b), tolT = .15 * rs[Math.floor(rs.length / 2)];
+    const piv = hi => { const v = hi ? Hh : Ll, P = []; for (let i = n; i < N - n; i++) { let ok = true; for (let k = i - n; k <= i + n && ok; k++) { if (k === i) continue; if (hi ? (k < i ? v[k] >= v[i] : v[k] > v[i]) : (k < i ? v[k] <= v[i] : v[k] < v[i])) ok = false; } if (ok) P.push(i); } return P; };
+    const find = (hi, recent) => { const P = piv(hi), v = hi ? Hh : Ll; let best = null, last = null;
+      for (let a = 0; a < P.length; a++) for (let b = a + 1; b < P.length; b++) { const i = P[a], j = P[b]; if (recent && i < N - recent) continue; if (hi ? !(v[j] < v[i]) : !(v[j] > v[i])) continue;
+        const sl = (v[j] - v[i]) / (j - i); let brk = null; for (let k = i; k < N; k++) { const L = v[i] + sl * (k - i); if (hi ? Cc[k] > L + 1e-9 : Cc[k] < L - 1e-9) { brk = k; break; } }
+        if (brk != null && brk <= j) continue; const end = brk ?? N - 1; let t = 0; for (const p of P) if (p >= i && p <= end && Math.abs(v[p] - (v[i] + sl * (p - i))) <= tolT) t++;
+        const r = {i, j, sl, v0: v[i], brk, t, span: end - i};
+        if (brk == null) { if (!best || t > best.t || (t === best.t && r.span > best.span)) best = r; } else if (t >= 3 && (!last || brk > last.brk || (brk === last.brk && t > last.t))) last = r; }
+      return {best, last}; };
+    const xc = i => i * CW + CW / 2, vavg = k => { const a = cols.slice(Math.max(0, k - 12), k).map(c => c.v || 0); return a.length ? a.reduce((p, q) => p + q, 0) / a.length : 0; };
+    for (const hi of [true, false]) { const col = hi ? C.buy : C.sell, nm = hi ? 'spadkowa' : 'wzrostowa', {best, last} = find(hi, null), loc = rec ? find(hi, rec).best : null;
+      const ln = (r, kind) => { const e = kind === 'brk' ? r.brk : N - 1, y0 = r.v0, y1 = r.v0 + r.sl * (e - r.i), dash = kind === 'main' ? '' : kind === 'loc' ? '6 3' : '3 3';
+        let extra = '', tip = `${kind === 'main' ? 'Główna' : kind === 'loc' ? 'Lokalna' : 'Ostatnia przebita'} linia ${nm}: ${r.t} dotkn., od ${cols[r.i].t} (${PXF(r.v0)}), teraz ${PXF(y1)}`;
+        if (kind === 'brk') { const c = cols[r.brk], vr = vavg(r.brk) ? (c.v || 0) / vavg(r.brk) : null, dp = c.v ? c.d / c.v * 100 * (hi ? 1 : -1) : null;
+          const fade = vr != null && vr >= 1.5; extra = `<path d="M${xc(e) - 5} ${y(y1) - 5}l10 10m0 -10l-10 10" stroke="${col}" stroke-width="2"/><text x="${xc(e) + 7}" y="${y(y1) + (hi ? -6 : 14)}" font-size="9.5" font-weight="700" fill="${fade ? C.hot : col}" paint-order="stroke" stroke="${css('--panel')}" stroke-width="3">✕ ${c.t}${vr != null ? ` · wol ×${vr.toFixed(1).replace('.', ',')}` : ''}${dp != null ? ` · Δ ${dp > 0 ? '+' : ''}${dp.toFixed(0)}% w stronę` : ''}${fade ? ' · wysoki wol.: częściej cofa' : ''}</text>`;
+          tip += ` · przebita ${c.t}: wolumen ×${vr != null ? vr.toFixed(2) : '–'} średniej 12 świec, delta ${dp != null ? dp.toFixed(0) + '%' : '–'} w kierunku przebicia. Test 20.11: przebicie z wolumenem ≥ 1,5× kontynuuje rzadziej (M5 43% vs 51% losowo, M15 44% vs 53%); delta zgodna nic nie dodaje – obserwacja.`; }
+        ov.push(`<g opacity="${kind === 'brk' ? .8 : 1}"><title>${tip}. Status: bez przewagi jako opór/wsparcie (trzyma o 2–8 pp rzadziej niż poziom poziomy).</title><line x1="${xc(r.i)}" x2="${xc(e)}" y1="${y(y0)}" y2="${y(y1)}" stroke="${col}" stroke-width="${kind === 'main' ? 2.4 : 1.6}" ${dash ? `stroke-dasharray="${dash}"` : ''}/>${extra}${kind !== 'brk' ? `<text x="${xc(e) - 4}" y="${y(y1) + (hi ? -5 : 13)}" text-anchor="end" font-size="9.5" font-weight="700" fill="${col}" paint-order="stroke" stroke="${css('--panel')}" stroke-width="3">${kind === 'loc' ? 'lokalna ' : ''}${nm} · ${r.t} dotkn.</text>` : ''}</g>`); };
+      if (best) ln(best, 'main'); if (loc && !(best && loc.i === best.i && loc.j === best.j)) ln(loc, 'loc'); if (last) ln(last, 'brk'); } }
+  // v2.5 powrót nad VAL dnia (Europa 08:00–15:30 PL, M5): zamknięcie pod rozwijającym się VAL, potem zamknięcie nad VAL z poprzedniej świecy – pierwszy sygnał w sesji (research/partia1/setup_tomek_2011b.py)
+  if (S.vlr) { const B = D.boxes; let below = false, sig = null;
+    for (let k = 1; k < B.length && k <= (cols[cols.length - 1].last ?? 1e9); k++) { const b = B[k], vp = B[k - 1] && B[k - 1][7]; if (!b || vp == null) continue;
+      if (b[4] < vp) { below = true; continue; } const st = mmS(b[0]); if (below && b[4] > vp && st >= 540 && st < 990) { sig = {k, val: vp, t: b[0], c: b[4]}; break; } }
+    if (sig) { const ci = cols.findIndex(c => c.idx === sig.k || (c.parts && c.parts.some(p => p.idx === sig.k)) || (c.last >= sig.k && (c.idx ?? c.last) <= sig.k));
+      if (ci >= 0) { const x = ci * CW + CW / 2, yy = y(cols[ci].L) + 14;
+        ov.push(`<g><title>Powrót nad VAL dnia ${sig.t} PL: zamknięcie ${PXF(sig.c)} nad VAL ${PXF(sig.val)} po wcześniejszym zamknięciu pod VAL. Test 20.11 (limit long na VAL, SL 0,06 × zakres 5 sesji, okno Europa): indeksy +0,16…+0,42R zależnie od TP (n 97, 20 sesji), kontrola −0,04…−0,36; US500 n 8. Status: obserwacja. Opis, nie sygnał.</title><path d="M${x} ${yy - 9}l6 9h-12z" fill="${C.buy}"/><line x1="${Math.max(0, x - 3 * CW)}" x2="${Math.min(W, x + 8 * CW)}" y1="${y(sig.val)}" y2="${y(sig.val)}" stroke="${C.buy}" stroke-width="1.4" stroke-dasharray="3 2"/><text x="${x + 8}" y="${yy}" font-size="9.5" font-weight="700" fill="${C.buy}" paint-order="stroke" stroke="${css('--panel')}" stroke-width="3">VAL ↑ ${PXF(sig.val)} · obserwacja</text></g>`); } } }
   for (const [v, col, dash, lab, side, endX] of LEV) {
     if (v < lo || v > hi) continue; const xe = endX ?? W;
     const wg = /^ATR5/.test(lab) ? {w: 1, nb: []} : WGT(+v), sw = wg.w >= 3 ? 3.4 : wg.w === 2 ? 2.4 : 1.5;
@@ -1064,7 +1494,7 @@ function render(keep) {
           while (ac < .7 * tot && (a0 > 0 || a1 < ks.length - 1)) { const up = a1 < ks.length - 1 ? vs[a1 + 1] : -1, dn = a0 > 0 ? vs[a0 - 1] : -1; if (up >= dn) ac += vs[++a1]; else ac += vs[--a0]; }
           LV.push(['D-1 VA', ks[a1] + TK, 0], ['D-1 VA', ks[pi] + TK / 2, 0], ['D-1 VA', ks[a0], 0]); } } }
     if (fr) { LV.push(['noc', Math.max(...B.slice(0, fr).map(b => b[2])), fr], ['noc', Math.min(...B.slice(0, fr).map(b => b[3])), fr]); }
-    if (rth.length >= 12) { const ib = rth.slice(0, 12); LV.push(['IB', Math.max(...ib.map(i => B[i][2])), ib[11] + 1], ['IB', Math.min(...ib.map(i => B[i][3])), ib[11] + 1]); }
+    { const ib = ibIdx(B, Infinity); if (ib) LV.push(['IB', Math.max(...ib.map(i => B[i][2])), ib[ib.length - 1] + 1], ['IB', Math.min(...ib.map(i => B[i][3])), ib[ib.length - 1] + 1]); }
     const vw = new Float64Array(n).fill(NaN); if (fr != null) { let a = 0, b = 0; for (let i = fr; i < n; i++) { a += pv[i]; b += vo[i]; vw[i] = b > 0 ? a / b : NaN; } }
     const grpAt = i => { const tol = .25 * atrM[i], x0 = B[i][4], g = new Map(); for (const [nm, x, st] of LV) if (i >= st && Math.abs(x - x0) <= tol) g.set(nm, x);
       for (const x of [B[i][5], B[i][6], B[i][7]]) if (x != null && Math.abs(x - x0) <= tol) g.set('VA dzienna', x);
@@ -1215,6 +1645,7 @@ function render(keep) {
   // delta w stronę wybicia ≥ 10% wolumenu interwału i wolumen ≥ 1,2 × średnia tej pory dnia z 5 sesji (suma średnich świec M5 interwału)
   const BV = new Array(D.boxes.length).fill(0), BD = new Array(D.boxes.length).fill(0);
   for (const c of D.cells) { BV[c[0]] += c[2] + c[3]; BD[c[0]] += c[3] - c[2]; }
+  D.boxes.forEach((b, i) => { if (b && b[16] != null && b[17] != null) { BD[i] = b[16]; BV[i] = b[17]; } });   // v2.6 sumy z DA, gdy są
   const IVS = [5, 15, 30, 60];
   const confirm = (i, dir) => { const c = cols[i], e = c.parts ? c.parts[c.parts.length - 1].idx : (c.last ?? c.idx);
     if (e == null || c.m1) return '✖ brak danych M5 do oceny';
@@ -1242,7 +1673,7 @@ function render(keep) {
   { const ci = c => c.parts ? c.parts[c.parts.length - 1].idx : (c.last ?? c.idx), L_ = [];
     const NO_ = nightOf(DATA, S.day), on = NO_ ? NO_.boxes : [], sR = cols.findIndex(c => ci(c) >= firstR_ && firstR_ >= 0);
     if (on.length && sR >= 0) L_.push([Math.max(...on.map(b => b[2])), 'ONH', sR], [Math.min(...on.map(b => b[3])), 'ONL', sR]);
-    if (rthB.length >= 12) { const ib = rthB.slice(0, 12), sI = cols.findIndex(c => ci(c) > firstR_ + 11); if (sI >= 0) L_.push([Math.max(...ib.map(b => b[2])), 'IBH', sI], [Math.min(...ib.map(b => b[3])), 'IBL', sI]); }
+    const IBj_ = ibIdx(D.boxes, Infinity); if (IBj_) { const ib = IBj_.map(i => D.boxes[i]), sI = cols.findIndex(c => ci(c) > IBj_[IBj_.length - 1]); if (sI >= 0) L_.push([Math.max(...ib.map(b => b[2])), 'IBH', sI], [Math.min(...ib.map(b => b[3])), 'IBL', sI]); }
     if (PDd) { const pr = PDd.boxes.filter(b => b[9]), lab = `${PDk.slice(8)}.${PDk.slice(5, 7)}`;
       if (pr.length) { L_.push([Math.max(...pr.map(b => b[2])), `PDH ${lab}`, 0], [Math.min(...pr.map(b => b[3])), `PDL ${lab}`, 0]);
         const S_ = new Set(PDd.boxes.map((b, i) => b[9] ? i : -1).filter(i => i >= 0)), m = new Map(); for (const [i, p, bd, ak] of PDd.cells) if (S_.has(i)) { const k = Q(Math.floor(p / TK + 1e-9) * TK); m.set(k, (m.get(k) || 0) + bd + ak); }
@@ -1251,8 +1682,10 @@ function render(keep) {
           L_.push([ks[a1] + TK, `VAH D-1 kas. ${lab}`, 0], [ks[pi] + TK / 2, `POC D-1 kas. ${lab}`, 0], [ks[a0], `VAL D-1 kas. ${lab}`, 0]); } } }
     for (const [lvl, nm, st] of L_) for (let i = Math.max(1, st); i < cols.length; i++) { const pc = cols[i - 1].C, cc = cols[i].C, fl = v => (+v).toFixed(DEC);
       for (const dir of [1, -1]) if (dir > 0 ? (pc <= lvl && cc > lvl) : (pc >= lvl && cc < lvl)) { const a = aggr(i, lvl, dir);
-        ev(i, 'Wybicie poziomu', dir, `wybicie w ${dir > 0 ? 'górę' : 'dół'} ${nm} ${fl(lvl)} (zamkn. ${cc}) · ${confirm(i, dir)}${agTxt(a)}${follow(i, lvl, dir)}`, lvl);
-        if (EV.length && EV[EV.length - 1].i === i) EV[EV.length - 1].ag = a ? (a.m1 || a.m2) : null; } } }
+        // v2.3 delta przebicia (test poza próbą 19.11, 36 rynków: zgodna → kontynuacja ≥ 0,25 ATR w 2 h 26% vs przeciwna 15%, +10,6 pp; obserwacja): delta świecy wybicia, w M5 + następnej świecy, w stronę wybicia
+        const dz = (cols[i].d || 0) * dir + (S.tf === 'M5' && cols[i + 1] ? (cols[i + 1].d || 0) * dir : 0), dzT = ` · Δ przebicia ${fmt(dz, 1)} ${dz > 0 ? 'zgodna ✚' : dz < 0 ? 'przeciwna ✖' : 'zero'}${S.tf === 'M5' && !cols[i + 1] ? ' (bez następnej świecy)' : ''}`;
+        ev(i, 'Wybicie poziomu', dir, `wybicie w ${dir > 0 ? 'górę' : 'dół'} ${nm} ${fl(lvl)} (zamkn. ${cc}) · ${confirm(i, dir)}${agTxt(a)}${dzT}${follow(i, lvl, dir)}`, lvl);
+        if (EV.length && EV[EV.length - 1].i === i) { EV[EV.length - 1].ag = a ? (a.m1 || a.m2) : null; EV[EV.length - 1].dz = dz; } } } }
   // VWAP i pasma: zamknięcie po drugiej stronie linii (wartość VWAP z końca każdej świecy)
   if (VWP) for (const [k, nm] of [[0, 'VWAP'], [1, '+1σ'], [-1, '−1σ'], [2, '+2σ'], [-2, '−2σ']]) for (let i = 1; i < cols.length; i++) { const a = VWP[i - 1], b = VWP[i]; if (!a || !b) continue;
     const la = a[0] + k * a[1], lb = b[0] + k * b[1], pc = cols[i - 1].C, cc = cols[i].C, lab = k ? `pasmo VWAP ${nm}` : 'VWAP';
@@ -1338,13 +1771,18 @@ function render(keep) {
   // okno opcji SPX jak w DN v1.9.2 – strona opcje_dn.html (kod okna z DN bez zmian) w ramce; przekazujemy dzień, cenę i godzinę ostatniej świecy widoku oraz motyw
   { const box = $('opWin'); box.hidden = !S.opw;
     if (S.opw) { const lc_ = cols[cols.length - 1], th = document.documentElement.getAttribute('data-theme') || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
-      if (S.inst !== 'US500') { $('opWinB').innerHTML = '<p class="note" style="padding:8px 4px">Opcje SPX są tylko dla US500.</p>'; $('opWinPx').innerHTML = ''; }
+      const OPG = S.inst === 'VIX' ? 'opcje_vix.html' : 'opcje_dn.html'; $('opWinH').querySelector('b').textContent = S.inst === 'VIX' ? 'Opcje VIX · Barchart (układ DN 1.9.2)' : 'Opcje SPX · jak w DN 1.9.2';   // v2.6: VIX z Capital ↔ opcje VIX
+      if (S.inst !== 'US500' && S.inst !== 'VIX') { $('opWinB').innerHTML = '<p class="note" style="padding:8px 4px">Opcje są dla US500 (SPX) i VIX.</p>'; $('opWinPx').innerHTML = ''; }
       else { // strona okna DN wczytywana jako tekst i osadzana przez srcdoc (ramka z adresem bywa blokowana w podglądzie artefaktu); stan przekazujemy wprost do jej boot()
-        const st = {day: S.day, p: lc_.C, t: lc_.t2 || lc_.t, theme: th}, key = JSON.stringify(st); let fr = $('opFrame');
+        // v2.5: profil wolumenu DA dnia do ostatniej świecy widoku (cena, wolumen, delta) – do panelu „Wolumen DA · dziś” w Expected Move (zamiast footprintu H1 z DN)
+        const liP = DS.cut, pv = {};   // v2.5: koniec widoku i OHLC z DS
+        for (const c of (D.cells || [])) { if (c[0] > liP) continue; const q = pv[c[1]] || (pv[c[1]] = [c[1], 0, 0]); q[1] += c[2] + c[3]; q[2] += c[3] - c[2]; }
+        const ohlc = (DS.ohlc(S.day, liP) || {}).doba || null;
+        const emX = S.inst === 'US500' ? DS.em(S.day) : null, st = {day: S.day, p: lc_.C, t: lc_.t2 || lc_.t, theme: th, ohlc, em1: emX ? {em: emX.em, ctr: emX.ctr, src: emX.src, exp: emX.e1.exp, od: DS.prev(S.day)} : null, prof: Object.values(pv).sort((a, b) => b[0] - a[0])}, key = JSON.stringify([S.day, lc_.C, st.t, th, liP]); let fr = $('opFrame'); if (fr && fr.dataset.page !== OPG) { fr = null; }
         const push = () => { try { const w = fr.contentWindow; if (w && w.boot) { w.DAF = st; w.boot(); fr.dataset.k = key; } } catch (e) { console.warn('okno opcji', e); } };
-        if (!fr) { $('opWinB').innerHTML = '<iframe id="opFrame" title="Opcje SPX (DN)"></iframe>'; fr = $('opFrame'); fr.dataset.k = '';
+        if (!fr) { $('opWinB').innerHTML = '<iframe id="opFrame" title="Opcje"></iframe>'; fr = $('opFrame'); fr.dataset.k = ''; fr.dataset.page = OPG;
           $('opWinB').insertAdjacentHTML('afterbegin', '<p class="note" id="opLoad" style="padding:8px 12px">Wczytywanie okna opcji…</p>');
-          fetch('opcje_dn.html').then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.text(); }).then(txt => {
+          fetch(OPG).then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.text(); }).then(txt => {
             fr.addEventListener('load', () => { const l = $('opLoad'); if (l) l.remove(); fr.dataset.ready = '1'; push(); }, {once: true});
             fr.srcdoc = txt.replace('<head>', '<head><script>window.DAF=' + JSON.stringify(st) + '<\/script>'); })
           .catch(e => { const l = $('opLoad'); if (l) l.textContent = 'Nie udało się wczytać okna opcji (' + e.message + ').'; }); }
@@ -1434,7 +1872,7 @@ function render(keep) {
   // v1.3 pakiet dla agenta: stan sesji świeca po świecy + zdarzenia + poziomy, każdy element ze statusem z testów (tools/agent_export.js zapisuje go do JSON)
   try { const ST = {'Absorpcja': 'bez przewagi (sama); przy poziomie ★★ obserwacja: +0,40 ATR/30 min, n 113; permutacja p 0,11', 'Wyczerpanie': 'bez przewagi', 'Uwięzieni traderzy': 'bez przewagi',
       'Odwrócona strefa': 'bez przewagi', 'Order Block': 'M15: zbieranie danych; M5: bez przewagi', 'VA → POC': 'W1 z klatką LVN: obserwacja; bez klatki: opis; P1 z agresją: zbieranie danych', 'FVG': 'bez przewagi', 'Strefa imbalansów': 'obserwacja', 'Strefa z poprzednich sesji': 'opis', 'Dywergencja': 'bez przewagi (po dywergencji ruch częściej idzie dalej)',
-      'Wybicie poziomu': 'PDH/PDL ze stopem za poziomem: przewaga +0,23 R (n 117); IB i inne: bez przewagi', 'Naked POC / VA': 'bez przewagi (magnes)', 'Opcje': 'zbieranie danych',
+      'Wybicie poziomu': 'PDH/PDL ze stopem za poziomem: przewaga +0,23 R (n 117; w teście poza próbą 19.11 same poziomy bez przewagi); delta przebicia zgodna: obserwacja (+10,6 pp kontynuacji); IB i inne: bez przewagi', 'Naked POC / VA': 'bez przewagi (magnes)', 'Opcje': 'zbieranie danych',
       'VA dzienna': 'opis (powrót do POC tylko w równowadze)', 'VWAP': 'opis', 'DVMZ': 'opis', 'Niedokończona aukcja': 'opis (powrót do słabych high/low: brak dowodu, test 14.11)', 'HVN / LVN': 'opis', 'Delta acc': 'opis', 'Sesja': 'opis'};
     const r2 = v => v == null ? null : Math.round(v * 100) / 100, LPa = cols.length ? cols[cols.length - 1].C : null;
     window.__AGENT = {inst: INST, day: S.day, tf: S.tf, range: S.rng, gen: new Date().toISOString(),
@@ -1516,7 +1954,7 @@ function render(keep) {
   { const st = document.getElementById('liveSt'); if (st) { const net = navigator.onLine; st.innerHTML = `<i class="dot ${net ? 'off' : 'down'}"></i>${net ? 'offline – dane z eksportu DA' : 'brak sieci'}`; st.title = 'Strona nie ma bieżącego zasilania danymi: pokazuje wbudowane eksporty flex/M1 z Delta Analyzera. Ostatnia świeca: ' + LT; } }
   o.push(`<line x1="0" x2="${W}" y1="${y(LP)}" y2="${y(LP)}" stroke="${C.ink}" stroke-width="1" stroke-dasharray="2 3" opacity=".8"/>`);
   const clip = `<clipPath id="plotclip"><rect x="0" y="${HEAD}" width="${W}" height="${H}"/></clipPath>`;
-  const GX = (S.gxm !== false && INST === 'US500' && optRec(S.day) && optRec(S.day).status === 'ok') ? gexHeatSVG(y, lo, hi, W) : {heat: [], curve: []};
+  const GX = (S.gxh !== false && INST === 'US500' && optRec(S.day) && optRec(S.day).status === 'ok') ? gexHeatSVG(y, lo, hi, W) : {heat: [], curve: []};
   o.unshift(defs, clip, '<g clip-path="url(#plotclip)" shape-rendering="crispEdges">', ...GX.heat, ...ou, ...on, '</g>'); o.push('<g clip-path="url(#plotclip)">', ...ov, ...GX.curve, '</g>');
   try { drawOptSig(); } catch (e) { const el = $('optSig'); if (el) { el.hidden = false; el.innerHTML = '<div class="osmiss">Pasek Signals nie narysował się.</div>'; } }
   o.push(`<g id="lvlab">${olab.join('')}</g>`);
@@ -1786,7 +2224,7 @@ function render(keep) {
   { const box = $('dlWin'); box.hidden = !S.dlw;
     if (S.dlw) {
       const ds = Object.keys(DATA).sort(), j = ds.indexOf(S.day), use = ds.slice(Math.max(0, j - 9), j + 1);
-      const dd = use.map(k => { let a = 0, b = 0; const cur = k === S.day; for (const c of DATA[k].cells) { if (cur && c[0] > RLd) continue; b += c[2]; a += c[3]; } const bx = DATA[k].boxes.filter((q, i) => q && !(cur && i > RLd)); return {k, lab: `${k.slice(8)}.${k.slice(5, 7)}`, dl: a - b, vol: a + b, cur, o: bx.length ? bx[0][1] : null, h: bx.length ? Math.max(...bx.map(q => q[2])) : null, l: bx.length ? Math.min(...bx.map(q => q[3])) : null, c: bx.length ? bx[bx.length - 1][4] : null}; });
+      const dd = use.map(k => { let a = 0, b = 0; const cur = k === S.day, BX = DATA[k].boxes, sm = new Set(); BX.forEach((q, i) => { if (q && q[16] != null && q[17] != null && !(cur && i > RLd)) { sm.add(i); a += (q[17] + q[16]) / 2; b += (q[17] - q[16]) / 2; } }); for (const c of DATA[k].cells) { if (cur && c[0] > RLd || sm.has(c[0])) continue; b += c[2]; a += c[3]; } const bx = DATA[k].boxes.filter((q, i) => q && !(cur && i > RLd)); return {k, lab: `${k.slice(8)}.${k.slice(5, 7)}`, dl: a - b, vol: a + b, cur, o: bx.length ? bx[0][1] : null, h: bx.length ? Math.max(...bx.map(q => q[2])) : null, l: bx.length ? Math.min(...bx.map(q => q[3])) : null, c: bx.length ? bx[bx.length - 1][4] : null}; });
       let cum = 0; dd.forEach(x => { cum += x.dl; x.cum = cum; }); relVol(dd);
       { // v1.7 MA10 / MA20 zamknięć dziennych: dni z DA Flow (zamknięcie ostatniej świecy doby), starsza historia z eksportu M1 (data/dclose.json); bieżąca sesja – cena do świecy w widoku
         let DCL = {}; try { DCL = JSON.parse(document.getElementById('dclose').textContent)[INST] || {}; } catch (e) { DCL = {}; }
@@ -1867,6 +2305,1530 @@ function render(keep) {
       box.querySelectorAll('#krTf button').forEach(b => b.onclick = () => { S.krTf = b.dataset.v; save(); render(true); });
       box.querySelectorAll('#krN button').forEach(b => b.onclick = () => { S.krN = +b.dataset.v; save(); render(true); });
       box.querySelectorAll('tr[data-krp]').forEach(tr => tr.onclick = () => { S.krP = tr.dataset.krp; save(); render(true); }); } } }
+
+  // v2.0 okno „Drabina interwałów”: M1 / W1 / D1 / H4 / H1 / M30 / M15 (v2.5: + M5 i struktura LR/HR) dla wybranego instrumentu. Doba DA (23:00–23:00 PL) = świeca D1; W1 = tydzień od poniedziałku, M1 = miesiąc kalendarzowy;
+  // H4 / H1 / M30 / M15 z świec M5 w obrębie doby (kubełki od 23:00). Dni w DA Flow z M5, starsze z historii DN (data/dhist.json). Bieżąca świeca ucięta do świecy w widoku (odtwarzanie).
+  // Stan świecy wobec poprzedniej: wewnętrzna / zewnętrzna / wybicie górą / wybicie dołem. OTF: ostatnia zamknięta świeca ma wyższy szczyt i wyższy dołek (↑) albo niższy i niższy (↓) niż poprzednia, inaczej rotacja (·);
+  // liczba = ile kolejnych zamkniętych świec trzyma ten układ. Pozycja = zamknięcie bieżące w zakresie poprzedniej świecy (0% = dołek, 100% = szczyt; zielona powyżej połowy, czerwona poniżej). ATR = średni true range 5 zamkniętych świec interwału. Opis, nie sygnał.
+  { const box = $('ldWin'); if (box) { box.hidden = !S.ldw;
+    if (S.ldw) {
+      if (!window.DHIST) { try { window.DHIST = JSON.parse(document.getElementById('dhist').textContent); } catch (e) { window.DHIST = {}; } }
+      const lc = cols[cols.length - 1], tCut = Number.isFinite(RL) ? mmS(D.boxes[lc.parts ? lc.parts.slice(-1)[0].idx : (lc.last ?? lc.idx)][0]) : Infinity;
+      const daDays = Object.keys(DATA).filter(k => k <= S.day).sort(), daSet = new Set(daDays);
+      const m5 = []; for (const k of daDays) { const P = DATA[k]; if (!P || !P.boxes) continue; for (const b of P.boxes) { if (!b) continue; const t = mmS(b[0]); if (k === S.day && t > tCut) continue; m5.push({k, t, o: b[1], h: b[2], l: b[3], c: b[4]}); } }
+      const agg = (items, key) => { const out = []; for (const x of items) { const q = key(x), L = out[out.length - 1];
+        if (L && L.key === q) { L.h = Math.max(L.h, x.h); L.l = Math.min(L.l, x.l); L.c = x.c; } else out.push({key: q, lab: x.lab ?? q, o: x.o, h: x.h, l: x.l, c: x.c}); } return out; };
+      const dd = agg(m5, x => x.k).map(b => ({...b, k: b.key}));
+      const old = (DHIST[INST] || []).filter(r => r[0] < (daDays[0] || '9') && !daSet.has(r[0])).map(r => ({key: r[0], k: r[0], o: r[1], h: r[2], l: r[3], c: r[4]}));
+      const D1 = [...old, ...dd];
+      const wk = k => { const d = new Date(k + 'T12:00:00Z'), w = (d.getUTCDay() + 6) % 7; d.setUTCDate(d.getUTCDate() - w); return d.toISOString().slice(0, 10); };
+      const hh = m => { const v = (m + 23 * 60) % 1440; return `${String(Math.floor(v / 60)).padStart(2, '0')}:${String(v % 60).padStart(2, '0')}`; };
+      const fd = k => k.slice(8) + '.' + k.slice(5, 7);
+      const intr = K => agg(m5.map(x => ({...x, lab: `${fd(x.k)} ${hh(Math.floor(x.t / K) * K)}`})), x => x.k + '|' + Math.floor(x.t / K));   // etykieta boksu ≈ początek świecy (sprawdzone 20.11 z flex)
+      const TFS = [['M1', agg(D1.map(x => ({...x, lab: x.k.slice(5, 7) + '.' + x.k.slice(0, 4)})), x => x.k.slice(0, 7))],
+        ['W1', agg(D1.map(x => ({...x, lab: 'od ' + fd(wk(x.k))})), x => wk(x.k))], ['D1', D1.map(x => ({...x, lab: fd(x.k)}))],
+        ['H4', intr(240)], ['H1', intr(60)], ['M30', intr(30)], ['M15', intr(15)], ['M5', intr(5)]];   // v2.5: M5 (filtr dla wejść M1 – test research/lr_hr)
+      const ana = bars => { const n = bars.length; if (n < 2) return {n};
+        const c = bars[n - 1], p = bars[n - 2], st = c.h > p.h && c.l < p.l ? 'zewnętrzna' : c.h > p.h ? 'wybicie górą' : c.l < p.l ? 'wybicie dołem' : 'wewnętrzna';
+        const rel = i => bars[i].h > bars[i - 1].h && bars[i].l > bars[i - 1].l ? 1 : bars[i].h < bars[i - 1].h && bars[i].l < bars[i - 1].l ? -1 : 0;
+        let otf = n >= 3 ? rel(n - 2) : null, run = 0; if (otf) for (let i = n - 2; i >= 1 && rel(i) === otf; i--) run++;
+        const tr = []; for (let i = Math.max(1, n - 6); i <= n - 2; i++) tr.push(Math.max(bars[i].h - bars[i].l, Math.abs(bars[i].h - bars[i - 1].c), Math.abs(bars[i].l - bars[i - 1].c)));
+        const atr = tr.length >= 5 ? tr.reduce((a, b) => a + b, 0) / tr.length : null, rg = p.h - p.l;
+        return {n, c, p, st, otf, run, pos: rg > 0 ? (c.c - p.l) / rg * 100 : null, atr, du: atr ? (p.h - c.c) / atr : null, dl: atr ? (c.c - p.l) / atr : null}; };
+      // v2.5 struktura LR/HR (jak pasek trendu): ostatnia formacja – ≥ 2 świece w jednym kolorze po świecy przeciwnej, zamknięcie za jej open; zwraca kierunek i ile świec temu
+      const strk = bars => { let cur = 0, at = null, rc = 0, rl = 0, used = false; for (let i = 0; i < bars.length; i++) { const b = bars[i], cc = Math.sign(b.c - b.o);
+          if (cc !== 0 && cc === rc) rl++; else { rc = cc; rl = cc !== 0 ? 1 : 0; used = false; }
+          const q = i - rl; if (rl >= 2 && !used && q >= 0 && Math.sign(bars[q].c - bars[q].o) === -cc && (cc === 1 ? b.c > bars[q].o : b.c < bars[q].o)) { cur = cc; at = i; used = true; } }
+        return {dir: cur, ago: at == null ? null : bars.length - 1 - at}; };
+      const TFM = {M1: null, W1: null, D1: null, H4: 240, H1: 60, M30: 30, M15: 15, M5: 5};
+      const R = TFS.map(([tf, bars]) => ({tf, bars, ...ana(bars), sk: tf === 'M5' ? DS.trend(5, S.day, DS.cut) : tf === 'M15' ? DS.trend(15, S.day, DS.cut) : strk(bars)}));   // v2.5: M5/M15 z DS (jak pasek trendu)
+      const f2 = v => v == null ? '–' : v.toFixed(2).replace('.', ',');
+      const mini = (bars, A) => { const B = bars.slice(-10), W = 190, H = 46, x0 = 6, x1 = W - 6, y0 = 3, y1 = H - 3; if (B.length < 1) return '';
+        const lo = Math.min(...B.map(b => b.l)), hi = Math.max(...B.map(b => b.h)), pd = (hi - lo) * .04 || 1, v0 = lo - pd, v1 = hi + pd, ys = v => y1 - (v - v0) / (v1 - v0) * (y1 - y0), n = B.length, cw = Math.min(12, (x1 - x0) / n * .62), xs = i => x0 + (n > 1 ? i * (x1 - x0) / (n - 1) : (x1 - x0) / 2);
+        let g = ''; if (A.p) g += `<line x1="${x0}" x2="${x1}" y1="${ys(A.p.h)}" y2="${ys(A.p.h)}" stroke="var(--mut)" stroke-dasharray="2 2" stroke-width=".8"/><line x1="${x0}" x2="${x1}" y1="${ys(A.p.l)}" y2="${ys(A.p.l)}" stroke="var(--mut)" stroke-dasharray="2 2" stroke-width=".8"/>`;
+        B.forEach((b, i) => { const col = b.c >= b.o ? 'var(--buy)' : 'var(--sell)', last = i === n - 1;
+          g += `<line x1="${xs(i)}" x2="${xs(i)}" y1="${ys(b.h)}" y2="${ys(b.l)}" stroke="${col}" stroke-width="1.2"/><rect x="${xs(i) - cw / 2}" y="${Math.min(ys(b.o), ys(b.c))}" width="${cw}" height="${Math.max(1, Math.abs(ys(b.o) - ys(b.c)))}" rx="1.5" fill="${col}" opacity="${last ? 1 : .75}"${last ? ' stroke="var(--ink)" stroke-width=".8"' : ''}/>`; });
+        return `<svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" style="display:block;cursor:crosshair"${xhA({x0, x1, y0, y1, v0, v1, xm: 'p', xl: B.map(b => b.lab).join('|')})}>${g}</svg>`; };
+      const arrow = A => A.otf == null ? '<span class="mut">–</span>' : A.otf > 0 ? `<b class="buy">↑ ${A.run}</b>` : A.otf < 0 ? `<b class="sell">↓ ${A.run}</b>` : '<span class="mut">· rotacja</span>';
+      const stc = s => s === 'wybicie górą' ? 'buy' : s === 'wybicie dołem' ? 'sell' : '';
+      const R7 = R.filter(a => a.tf !== 'M5'), up = R7.filter(a => a.otf > 0).length, dn = R7.filter(a => a.otf < 0).length, ok = R7.filter(a => a.otf != null).length;
+      let h = `<div class="dls"><b>${INST}</b> · OTF w górę <b class="buy">${up}</b> · w dół <b class="sell">${dn}</b> · rotacja ${ok - up - dn} · z ${ok} interwałów`
+        + ` · ${up >= 5 ? '<b class="buy">przewaga układu wzrostowego</b>' : dn >= 5 ? '<b class="sell">przewaga układu spadkowego</b>' : 'brak zgodności (≥ 5 / 7)'} <span class="mut">(bez M5)</span></div>`;
+      { const a5 = R.find(a => a.tf === 'M5'), a15 = R.find(a => a.tf === 'M15'), d5 = a5 && a5.sk.dir, d15 = a15 && a15.sk.dir, ag = d5 && d15 && d5 === d15;
+        h += `<div class="dls" title="Test 20.11 (research/lr_hr/lr_hr_trend2.py, US500 24 sesje M1, US30/DE40 11): wejścia LR/HR na M1 zgodne ze strukturą M5 i M15: US500 +0,01R, US30+DE40 +0,16R; oba przeciw −0,20…−0,24R; przewagi po kosztach jeszcze brak – obserwacja.">Struktura LR/HR <b>M5</b> ${d5 > 0 ? '<b class="buy">▲</b>' : d5 < 0 ? '<b class="sell">▼</b>' : '·'} · <b>M15</b> ${d15 > 0 ? '<b class="buy">▲</b>' : d15 < 0 ? '<b class="sell">▼</b>' : '·'} → ${ag ? `<b class="${d5 > 0 ? 'buy' : 'sell'}">zgodne ${d5 > 0 ? 'w górę' : 'w dół'}</b>` : '<b>niezgodne</b>'} <span class="st sto stmini">obserwacja</span> <span class="mut">(filtr dla wejść M1)</span></div>`; }
+      h += `<table class="zgt ldt"><tr><th>interwał</th><th>ostatnie 10 świec<br><span class="mut">przerywane: H / L poprz.</span></th><th>bieżąca świeca</th><th>OTF</th><th>struktura LR/HR</th><th>pozycja w poprz.</th><th>do H poprz.</th><th>do L poprz.</th><th>świec</th></tr>`
+        + R.map(a => a.n < 2 ? `<tr><td><b>${a.tf}</b></td><td colspan="8" class="mut">za mało danych (${a.n || 0})</td></tr>` :
+          `<tr><td><b>${a.tf}</b></td><td>${mini(a.bars, a)}</td><td><span class="${stc(a.st)}">${a.st}</span><br><span class="mut">${a.c.lab} · ${a.c.c >= a.c.o ? '<span class="buy">wzrostowa</span>' : '<span class="sell">spadkowa</span>'} ${PXF(a.c.c - a.c.o)}</span></td>`
+          + `<td>${arrow(a)}</td><td>${a.sk.dir ? `<b class="${a.sk.dir > 0 ? 'buy' : 'sell'}">${a.sk.dir > 0 ? '▲ LR' : '▼ HR'}</b><br><span class="mut">${a.sk.ago === 0 ? 'w bieżącej świecy' : a.sk.ago + ' św. temu'}${TFM[a.tf] && a.sk.ago ? ' (' + (a.sk.ago * TFM[a.tf] >= 60 ? (a.sk.ago * TFM[a.tf] / 60).toFixed(1).replace('.', ',') + ' h' : a.sk.ago * TFM[a.tf] + ' min') + ')' : ''}</span>` : '<span class="mut">–</span>'}</td><td>${a.pos == null ? '–' : (() => { const pc = Math.max(0, Math.min(100, a.pos)), cl = a.pos > 50 ? 'buy' : a.pos < 50 ? 'sell' : 'mut', L = Math.min(pc, 50), W = Math.abs(pc - 50);
+            return `<span class="krb" style="width:80px" title="${a.pos > 50 ? 'powyżej' : a.pos < 50 ? 'poniżej' : 'w'} połowy zakresu poprzedniej świecy"><i style="left:${L}%;width:${Math.max(W, 1)}%;background:var(--${cl});opacity:.55"></i><i style="left:${pc}%;width:3px;background:var(--${cl})"></i></span><b class="${cl}">${Math.round(a.pos)}%</b>`; })()}</td>`
+          + `<td>${a.atr ? f2(a.du) + ' ATR' : '<span class="mut">–</span>'}<br><span class="mut">${PXF(a.p.h)}</span></td><td>${a.atr ? f2(a.dl) + ' ATR' : '<span class="mut">–</span>'}<br><span class="mut">${PXF(a.p.l)}</span></td>`
+          + `<td class="${a.n < 6 ? 'sell' : 'mut'}">${a.n}${a.n < 6 ? ' – mało' : ''}</td></tr>`).join('') + '</table>';
+      h += `<p class="note">Doba DA 23:00–23:00 PL = D1; W1 od poniedziałku; M1 = miesiąc kalendarzowy; H4–M15 z świec M5 od 23:00 (etykieta świecy = jej początek); M5 = świece M5 (ostatnia może być w trakcie). Struktura LR/HR: ostatnia formacja (≥ 2 świece w jednym kolorze po świecy przeciwnej, zamknięcie za jej open) i ile świec temu – ta sama co w pasku trendu. Historia: ${D1.length} dób (${old.length} z archiwum DN, reszta z DA Flow), więc M1 i W1 mają mało świec. `
+        + `OTF ↑ / ↓: ostatnia zamknięta świeca ma wyższy (niższy) szczyt i dołek niż poprzednia; liczba = ile kolejnych świec trzyma układ. Pozycja: zielona = zamknięcie powyżej połowy zakresu poprzedniej świecy, czerwona = poniżej (pasek od połowy). ATR = średni true range 5 zamkniętych świec interwału. Status: <b>opis</b> – test „drabina jako filtr W1 / W2” w research/va_poc/drabina_test.md. Analiza rynku, nie rekomendacja.</p>`;
+      $('ldWinPx').innerHTML = `${INST} · ${fd(S.day)}${Number.isFinite(RL) ? ' · do ' + LT : ''}`;
+      $('ldWinB').innerHTML = h; } } }
+
+  // v2.3 okno „Skaner instrumentów” (wzór: raport godzinowy silnika): wszystkie rynki na jednej liście, sortowanie kliknięciem nagłówka, klik w wiersz = przejście na rynek.
+  // Dla każdego rynku sesja = wybrana albo ostatnia wcześniejsza w jego danych; w odtwarzaniu dane ucięte do godziny świecy w widoku. Opis, nie sygnał.
+  { const box = $('scWin'); if (box) { box.hidden = !S.scw;
+    if (S.scw) {
+      const NM = Object.keys(INSTS).filter(n => n !== 'VIX'), Jn = n => n === INST ? DATA : CACHE[n], wait = NM.filter(n => !Jn(n)); wait.forEach(needInst);
+      const lc = cols[cols.length - 1], tCut = Number.isFinite(RL) ? mmS(D.boxes[lc.parts ? lc.parts.slice(-1)[0].idx : (lc.last ?? lc.idx)][0]) : Infinity;
+      const va70 = (P, rthOnly) => { const m = new Map(); for (const [i, p, bd, ak] of P.cells || []) { const b = P.boxes[i]; if (!b || (rthOnly && !b[9])) continue; m.set(p, (m.get(p) || 0) + bd + ak); }
+        const ks = [...m.keys()].sort((a, b) => a - b), vs = ks.map(k => m.get(k)), tot = vs.reduce((a, b) => a + b, 0); if (!ks.length) return null;
+        let pi = vs.indexOf(Math.max(...vs)), a0 = pi, a1 = pi, ac = vs[pi]; while (ac < .7 * tot && (a0 > 0 || a1 < ks.length - 1)) { const up = a1 < ks.length - 1 ? vs[a1 + 1] : -1, dn = a0 > 0 ? vs[a0 - 1] : -1; if (up >= dn) ac += vs[++a1]; else ac += vs[--a0]; }
+        return {vah: ks[a1], poc: ks[pi], val: ks[a0]}; };
+      const rows = NM.map(n => { const J = Jn(n); if (!J) return {n, load: 1}; const ds = Object.keys(J).filter(k => k <= S.day).sort(); if (ds.length < 7) return {n, none: 1};
+        const d = ds[ds.length - 1], P = J[d], pd = J[ds[ds.length - 2]], cut = d === S.day ? tCut : Infinity, B = (P.boxes || []).map((b, i) => [b, i]).filter(([b]) => b && mmS(b[0]) <= cut);
+        if (!B.length) return {n, none: 1};
+        const R_ = B.filter(([b]) => b[9]), use = R_.length ? R_ : B, last = B[B.length - 1][0], px = last[4];
+        const rth = k => { const b = (J[k].boxes || []).filter(x => x && x[9]); return b.length ? {H: Math.max(...b.map(x => x[2])), L: Math.min(...b.map(x => x[3])), C: b[b.length - 1][4]} : null; };
+        const rr = ds.slice(-7, -1).map(rth).filter(Boolean); let atr = null; if (rr.length >= 6) { const tr = []; for (let q = 1; q < rr.length; q++) tr.push(Math.max(rr[q].H - rr[q].L, Math.abs(rr[q].H - rr[q - 1].C), Math.abs(rr[q].L - rr[q - 1].C))); atr = tr.reduce((a, b) => a + b, 0) / tr.length; }
+        const PD = rth(ds[ds.length - 2]), H = Math.max(...use.map(([b]) => b[2])), L = Math.min(...use.map(([b]) => b[3]));
+        const va = va70(pd, true), pos = !va ? '–' : px > va.vah ? 'nad VA' : px < va.val ? 'pod VA' : 'w VA';
+        const bset = new Set(B.map(([, i]) => i)); let dl = 0, vl = 0; for (const [i, , bd, ak] of P.cells || []) if (bset.has(i)) { dl += ak - bd; vl += ak + bd; }
+        let brk = null; if (PD && R_.length) for (let q = 1; q < R_.length && !brk; q++) { const [b, i] = R_[q], pc = R_[q - 1][0][4];
+          for (const [lv, nm, dir] of [[PD.H, 'PDH', 1], [PD.L, 'PDL', -1]]) if (dir > 0 ? (pc <= lv && b[4] > lv) : (pc >= lv && b[4] < lv)) { let dz = 0; for (const [ii, , bd, ak] of P.cells || []) if (ii === i || (R_[q + 1] && ii === R_[q + 1][1])) dz += (ak - bd) * dir; brk = {nm, t: b[0].slice(0, 5), dir, dz}; break; } }
+        return {n, d, px, chg: PD ? (px - PD.C) / PD.C * 100 : null, chgA: PD && atr ? (px - PD.C) / atr : null, atrU: atr ? (H - L) / atr * 100 : null, rth: !!R_.length, pos, dl, dp: vl ? dl / vl * 100 : null, brk, dec: (INSTS[n] || [1, 1])[1]}; });
+      const SK = {n: r => r.n, chg: r => r.chg, chgA: r => r.chgA, atrU: r => r.atrU, pos: r => r.pos, dp: r => r.dp, brk: r => r.brk ? r.brk.dir * (r.brk.dz > 0 ? 2 : 1) : 0}, key = SK[S.scK] ? S.scK : 'atrU', dirS = S.scD === 1 ? 1 : -1;
+      const ok = rows.filter(r => !r.load && !r.none).sort((a, b) => { const x = SK[key](a), y = SK[key](b); if (x == null) return 1; if (y == null) return -1; return (x > y ? 1 : x < y ? -1 : 0) * dirS; });
+      const f1 = (v, dg = 1) => v == null ? '–' : (v > 0 ? '+' : '') + v.toFixed(dg).replace('.', ','), cl = v => v == null ? '' : v > 0 ? 'buy' : v < 0 ? 'sell' : '';
+      const th = (k, t, tip) => `<th data-sck="${k}" title="${tip || ''}" style="cursor:pointer">${t}${key === k ? (dirS > 0 ? ' ▲' : ' ▼') : ''}</th>`;
+      let h = `<div class="dls">${ok.length} rynków${wait.length ? ` · wczytywanie: ${wait.length}…` : ''} · klik w nagłówek = sortowanie, w wiersz = przejście na rynek</div><table class="zgt sct"><tr>${th('n', 'rynek')}<th>cena</th>${th('chg', 'zmiana % od PDC', 'zamknięcie sesji kasowej D-1')}${th('chgA', 'w ATR')}${th('atrU', 'zużyty ATR5', 'zakres sesji kasowej (przed nią: doby) / ATR5 sesji kasowych')}${th('pos', 'wobec VA D-1')}${th('dp', 'delta % wolumenu', 'delta doby do teraz / wolumen')}${th('brk', 'pierwsze wybicie PDH/PDL', 'zamknięcie M5 za poziomem w sesji kasowej; Δ = delta świecy wybicia i następnej w stronę wybicia (zgodna: obserwacja)')}</tr>`
+        + ok.map(r => `<tr data-scn="${r.n}" class="${r.n === INST ? 'on' : ''}" style="cursor:pointer"><td><b>${r.n}</b>${r.d !== S.day ? ` <span class="mut">${r.d.slice(8)}.${r.d.slice(5, 7)}</span>` : ''}</td><td>${(+r.px).toFixed(r.dec)}</td><td class="${cl(r.chg)}">${f1(r.chg, 2)}%</td><td class="${cl(r.chgA)}">${f1(r.chgA, 2)}</td>`
+          + `<td>${r.atrU == null ? '–' : `<span class="krb" style="width:70px"><i style="left:0;width:${Math.min(100, r.atrU)}%;background:var(--${r.atrU >= 100 ? 'sell' : r.atrU >= 75 ? 'hot' : 'va'})"></i></span> ${Math.round(r.atrU)}%${r.rth ? '' : ' <span class="mut">(doba)</span>'}`}</td>`
+          + `<td class="${r.pos === 'nad VA' ? 'buy' : r.pos === 'pod VA' ? 'sell' : ''}">${r.pos}</td><td class="${cl(r.dp)}">${f1(r.dp, 1)}%</td>`
+          + `<td>${r.brk ? `<span class="${r.brk.dir > 0 ? 'buy' : 'sell'}">${r.brk.dir > 0 ? '↑' : '↓'} ${r.brk.nm} ${r.brk.t}</span> · Δ ${r.brk.dz > 0 ? '<b class="buy">zgodna</b>' : '<span class="sell">przeciwna</span>'}` : '<span class="mut">–</span>'}</td></tr>`).join('') + '</table>';
+      h += `<p class="note">Zmiana i ATR liczone z sesji kasowych instrumentu (ATR5 = średni true range 5 poprzednich sesji kasowych). Pasek ATR: niebieski < 75%, pomarańczowy 75–100%, czerwony ≥ 100%. VA D-1 = 70% wolumenu sesji kasowej poprzedniego dnia. Delta z flex (rekonstrukcja). Status: <b>opis</b>; Δ przebicia zgodna – obserwacja (test poza próbą 19.11). Analiza rynku, nie rekomendacja.</p>`;
+      $('scWinPx').innerHTML = `${S.day.slice(8)}.${S.day.slice(5, 7)}${Number.isFinite(RL) ? ' · do ' + LT : ''}`; $('scWinB').innerHTML = h;
+      box.querySelectorAll('th[data-sck]').forEach(t => t.onclick = () => { const k = t.dataset.sck; if (S.scK === k) S.scD = S.scD === 1 ? -1 : 1; else { S.scK = k; S.scD = k === 'n' || k === 'pos' ? 1 : -1; } save(); render(true); });
+      box.querySelectorAll('tr[data-scn]').forEach(tr => tr.onclick = () => { const n = tr.dataset.scn; if (n === INST) return; $('inst').value = n; $('inst').dispatchEvent(new Event('change')); }); } } }
+
+  // v2.5 okno „Migracja EM / ATR”: dla każdej sesji – świeca doby (O = pierwsza świeca od 23:00, H/L doby, C = zamknięcie sesji kasowej; bieżąca do świecy widoku),
+  // pas ATR5 od PDC (średni true range 5 sesji kasowych) i pas EM 1 DTE z Option Edge (straddle ATM ze zrzutu 22:00 D-1; środek = zamknięcie kasowe US500 D-1);
+  // pod spodem EM / ATR; statystyka: zamknięcie w pasie, dotknięcie krawędzi, ½ pasa, zakres doby / szerokość pasa (US500)
+  { const box = $('emgWin'); if (box) { box.hidden = !S.emg;
+    if (S.emg) { if (INST !== 'US500') { $('emgWinB').innerHTML = '<p class="note" style="padding:8px 10px">EM z opcji SPX jest tylko dla US500 – przełącz instrument.</p>'; $('emgWinPx').textContent = ''; }
+      else { 
+        const rth = k => DS.rth(k);   // v2.5: PDC, ATR5, EM i OHLC z DS – te same liczby co w planie sesji i oknie opcji
+        const iS = ds_.indexOf(S.day), liB = DS.cut, R = [];
+        for (let j = Math.max(6, iS - 29); j <= iS; j++) { const k = ds_[j], P = DATA[k]; if (!P) continue; const pc = rth(ds_[j - 1]); if (!pc) continue;
+          const A5 = DS.atr5(k), atr = A5 ? A5.atr : null; const bx = P.boxes.slice(0, k === S.day ? liB + 1 : 1e9).filter(Boolean); if (!bx.length || !atr) continue;
+          const rb = bx.filter(x => x[9]), cur = k === S.day && (P.niepelna || liB < P.boxes.length - 1), E = DS.em(k);
+          R.push({k, o: bx[0][1], h: Math.max(...bx.map(x => x[2])), l: Math.min(...bx.map(x => x[3])), c: (rb.length ? rb : bx)[(rb.length ? rb : bx).length - 1][4], pc: pc.C, atr, em: E ? E.em : null, ec: E ? E.ctr : null, esrc: E ? E.src : '', cur}); }
+        if (!R.length) { $('emgWinB').innerHTML = '<p class="note" style="padding:8px 10px">Za mało sesji.</p>'; }
+        else { const W = 1060, Hc = 330, Hr = 70, pl = 54, pr = 10, n = R.length, cw = (W - pl - pr) / n, lo = Math.min(...R.map(r => Math.min(r.l, r.pc - r.atr, r.em ? r.ec - r.em : 1e9))), hi = Math.max(...R.map(r => Math.max(r.h, r.pc + r.atr, r.em ? r.ec + r.em : -1e9)));
+          const pd = (hi - lo) * .04, yv = v => 10 + (hi + pd - v) / (hi - lo + 2 * pd) * (Hc - 20), x = i => pl + i * cw;
+          let g = ''; const step = (hi - lo) > 600 ? 100 : 50; for (let v = Math.ceil(lo / step) * step; v <= hi; v += step) g += `<line x1="${pl}" x2="${W - pr}" y1="${yv(v)}" y2="${yv(v)}" stroke="var(--line)" stroke-width=".6"/><text x="${pl - 5}" y="${yv(v) + 3.5}" text-anchor="end" font-size="10" fill="var(--mut)">${v}</text>`;
+          R.forEach((r, i) => { const x0 = x(i), xm = x0 + cw / 2, up = r.c >= r.o, cc = up ? 'var(--buy)' : 'var(--sell)';
+            g += `<rect x="${x0 + 1}" y="${yv(r.pc + r.atr)}" width="${cw - 2}" height="${yv(r.pc - r.atr) - yv(r.pc + r.atr)}" fill="var(--atr, #1e9e4a)" fill-opacity=".10" stroke="var(--atr, #1e9e4a)" stroke-opacity=".45" stroke-width=".8"><title>${r.k.slice(8)}.${r.k.slice(5, 7)} ATR5 ${PXF(r.atr)}: ${PXF(r.pc - r.atr)}–${PXF(r.pc + r.atr)} (od PDC ${PXF(r.pc)})</title></rect>`;
+            if (r.em) g += `<rect x="${x0 + cw * .18}" y="${yv(r.ec + r.em)}" width="${cw * .64}" height="${yv(r.ec - r.em) - yv(r.ec + r.em)}" fill="#0e7490" fill-opacity=".16" stroke="#0e7490" stroke-width="1.1"><title>${r.k.slice(8)}.${r.k.slice(5, 7)} EM 1 DTE ±${PXF(r.em)}: ${PXF(r.ec - r.em)}–${PXF(r.ec + r.em)} · środek ${PXF(r.ec)} · ${r.esrc}</title></rect>`;
+            g += `<line x1="${x0 + 2}" x2="${x0 + cw - 2}" y1="${yv(r.pc)}" y2="${yv(r.pc)}" stroke="var(--ink)" stroke-width="1" stroke-dasharray="2 2" opacity=".6"/>`;
+            g += `<g><title>${r.k.slice(8)}.${r.k.slice(5, 7)}${r.cur ? ' (w trakcie)' : ''}: O ${PXF(r.o)} H ${PXF(r.h)} L ${PXF(r.l)} C ${PXF(r.c)} · zakres ${PXF(r.h - r.l)} = ${(100 * (r.h - r.l) / r.atr).toFixed(0)}% ATR${r.em ? ' = ' + ((r.h - r.l) / r.em).toFixed(2).replace('.', ',') + '× EM' : ''}</title><line x1="${xm}" x2="${xm}" y1="${yv(r.h)}" y2="${yv(r.l)}" stroke="${cc}" stroke-width="1.6"/><rect x="${xm - cw * .14}" y="${yv(Math.max(r.o, r.c))}" width="${cw * .28}" height="${Math.max(1.5, yv(Math.min(r.o, r.c)) - yv(Math.max(r.o, r.c)))}" fill="${cc}" ${r.cur ? 'fill-opacity=".45" stroke-dasharray="2 1" stroke="' + cc + '"' : ''}/></g>`;
+            if (i % Math.ceil(n / 15) === 0 || i === n - 1) g += `<text x="${xm}" y="${Hc + 12}" text-anchor="middle" font-size="9.5" fill="var(--mut)">${r.k.slice(8)}.${r.k.slice(5, 7)}</text>`;
+            // v2.5 rozszerzanie / zwężanie pasów d/d: ▲ szerszy, ▼ węższy (EM niebieski, ATR zielony)
+            const pv_ = R[i - 1], ar = (a, b) => a == null || b == null ? '' : a > b * 1.03 ? '▲' : a < b * .97 ? '▼' : '•', arc = (a, b) => a == null || b == null ? 'var(--mut)' : a > b * 1.03 ? 'var(--buy)' : a < b * .97 ? 'var(--sell)' : 'var(--mut)';
+            if (pv_) g += `<g><title>${r.k.slice(8)}.${r.k.slice(5, 7)}: EM ${r.em != null && pv_.em != null ? (r.em - pv_.em >= 0 ? '+' : '') + PXF(r.em - pv_.em) + ' pkt d/d' : '–'} · ATR5 ${(r.atr - pv_.atr >= 0 ? '+' : '') + PXF(r.atr - pv_.atr)} pkt d/d (▲ szerszy o &gt; 3%, ▼ węższy, • bez zmian)</title><text x="${xm - Math.min(9, cw * .22)}" y="${Hc + 29}" text-anchor="middle" font-size="14" font-weight="700" fill="${arc(r.em, pv_.em)}">${ar(r.em, pv_.em)}</text><text x="${xm + Math.min(9, cw * .22)}" y="${Hc + 29}" text-anchor="middle" font-size="14" font-weight="700" fill="${arc(r.atr, pv_.atr)}">${ar(r.atr, pv_.atr)}</text></g>`; });
+          // EM / ATR
+          const y2 = Hc + 38; g += `<text x="${pl - 5}" y="${y2 + 10}" text-anchor="end" font-size="9.5" fill="var(--mut)">EM/ATR</text><line x1="${pl}" x2="${W - pr}" y1="${y2 + Hr}" y2="${y2 + Hr}" stroke="var(--line)"/>`;
+          const rmax = Math.max(1.2, ...R.filter(r => r.em).map(r => r.em / r.atr)); g += `<line x1="${pl}" x2="${W - pr}" y1="${y2 + Hr - Hr / rmax}" y2="${y2 + Hr - Hr / rmax}" stroke="var(--mut)" stroke-dasharray="3 3"/><text x="${W - pr}" y="${y2 + Hr - Hr / rmax - 3}" text-anchor="end" font-size="9" fill="var(--mut)">1,0</text>`;
+          R.forEach((r, i) => { if (!r.em) return; const q = r.em / r.atr, hh = q / rmax * Hr; g += `<rect x="${x(i) + cw * .25}" y="${y2 + Hr - hh}" width="${cw * .5}" height="${hh}" fill="#0e7490" fill-opacity=".7"><title>${r.k.slice(8)}.${r.k.slice(5, 7)}: EM ${PXF(r.em)} / ATR5 ${PXF(r.atr)} = ${q.toFixed(2).replace('.', ',')}</title></rect>`; });
+          // statystyka (sesje zamknięte)
+          const Z = R.filter(r => !r.cur), st = (w, nm, cf) => { const A = Z.filter(r => w(r)); if (!A.length) return `<tr><td>${nm}</td><td colspan="6" class="mut">brak</td></tr>`;
+              const pc = f => Math.round(A.filter(f).length / A.length * 100) + '%', med = v => { const s_ = [...v].sort((a, b) => a - b); return s_[Math.floor(s_.length / 2)]; };
+              return `<tr><td style="text-align:left"><b>${nm}</b></td><td>${A.length}</td><td>${pc(r => Math.abs(r.c - cf(r)) <= w(r))}</td><td>${pc(r => r.h >= cf(r) + w(r) || r.l <= cf(r) - w(r))} <span class="mut">(↑ ${pc(r => r.h >= cf(r) + w(r))} · ↓ ${pc(r => r.l <= cf(r) - w(r))})</span></td><td>${pc(r => r.h >= cf(r) + w(r) / 2 || r.l <= cf(r) - w(r) / 2)}</td><td>${med(A.map(r => (r.h - r.l) / w(r))).toFixed(2).replace('.', ',')}</td></tr>`; };
+          const last = R[R.length - 1];
+          $('emgWinB').innerHTML = `<svg viewBox="0 0 ${W} ${Hc + 38 + Hr + 6}" style="width:100%;height:auto;display:block">${g}</svg>`
+            + `<div class="note" style="display:flex;flex-wrap:wrap;gap:4px 16px;padding:2px 10px"><span><i style="display:inline-block;width:12px;height:9px;border-radius:2px;margin-right:4px;background:#1e9e4a;opacity:.35"></i>ATR5 od PDC</span><span><i style="display:inline-block;width:12px;height:9px;border-radius:2px;margin-right:4px;background:#0e7490;opacity:.55"></i>EM 1 DTE (Option Edge, zrzut 22:00 D-1)</span><span>– – PDC = środek obu pasów</span><span>świeca: O doby, H/L doby, C sesji kasowej; bieżąca blada</span><span>pod datą: lewa strzałka EM, prawa ATR5 – <b style="color:var(--buy)">▲</b> pas szerszy, <b style="color:var(--sell)">▼</b> węższy niż dzień wcześniej (o &gt; 3%), • bez zmian</span></div>`
+            + `<table class="zgt" style="margin:6px 10px;width:calc(100% - 20px)"><tr><th style="text-align:left">pas</th><th>sesji</th><th>zamknięcie w pasie</th><th>dotknięta krawędź</th><th>½ pasa</th><th>zakres doby / szer. ± (mediana)</th></tr>${st(r => r.atr, 'ATR5 od PDC', r => r.pc)}${st(r => r.em, 'EM 1 DTE', r => r.ec)}</table>`
+            + `<p class="note" style="padding:0 10px 8px">EM to oczekiwany ruch zamknięcie→zamknięcie (straddle ≈ 0,8 odchylenia), nie zakres doby – krawędzie EM cena w ciągu dnia osiąga często. EM/ATR &lt; 1: opcje wyceniają spokojniej niż ostatnie 5 sesji. Sesje zamknięte; bieżąca bez statystyki. Pomiar, nie sygnał.</p>`;
+          const tr_ = (key, m) => { const v = R.slice(-(m + 1)).map(r => r[key]).filter(x => x != null); if (v.length < 2) return null; const d1 = v[v.length - 1] - v[v.length - 2], dm = v[v.length - 1] - v[0], rel = dm / v[0];
+              return {d1, dm, lab: rel > .05 ? 'rozszerza się' : rel < -.05 ? 'zwęża się' : 'bez wyraźnej zmiany', col: rel > .05 ? 'var(--buy)' : rel < -.05 ? 'var(--sell)' : 'var(--mut)'}; };
+          const tE = tr_('em', 3), tA = tr_('atr', 3), fmtT = (nm, t) => t ? `<b>${nm}</b> <b style="color:${t.col}">${t.lab}</b> <span class="mut">(d/d ${t.d1 >= 0 ? '+' : ''}${PXF(t.d1)} pkt · 3 sesje ${t.dm >= 0 ? '+' : ''}${PXF(t.dm)} pkt)</span>` : `<b>${nm}</b> –`;
+          $('emgWinB').insertAdjacentHTML('afterbegin', `<div class="note" style="font-size:12.5px;padding:6px 10px;border-bottom:1px solid var(--line)" title="Zmiana szerokości pasa w ostatnich 3 sesjach: > +5% rozszerza się, < −5% zwęża się. Test 20.11 (19 sesji): wzrost EM% d/d szedł w parze z szerszymi kolejnymi 3 sesjami (rho +0,48) – obserwacja; o kierunku nic nie mówi.">${fmtT('EM 1 DTE', tE)} · ${fmtT('ATR5', tA)}${tE && tA && tE.lab !== tA.lab ? ' · <span class="mut">pasy idą w różne strony</span>' : ''}</div>`);
+          $('emgWinPx').textContent = `${n} sesji · ${last.k.slice(8)}.${last.k.slice(5, 7)}: ATR5 ±${PXF(last.atr)}${last.em ? ` · EM ±${PXF(last.em)} · EM/ATR ${(last.em / last.atr).toFixed(2).replace('.', ',')}` : ''}${tE ? ' · EM ' + tE.lab : ''}`; } } } } }
+
+  // v2.6 okna migracji GEX i gamma×delta: OE 1 DTE, odczyt D-1 21:00Z (24 strike wokół ceny), dzienne świece US500 z DS; strzałki d/d; korelacje rangowe na sesjach zamkniętych
+  for (const W_ of [{id: 'gxm', on: S.gxm, nm: 'GEX', a: 'gc', b: 'gp', ka: 'cw', kb: 'pw', la: 'GEX call', lb: 'GEX put', u: ' mld', wa: 'ściana call', wb: 'ściana put'},
+                    {id: 'gdm', on: S.gdm, nm: 'gamma×delta', a: 'dc', b: 'dp', ka: 'dcw', kb: 'dpw', la: 'Γ·Δ call', lb: 'Γ·Δ put', u: '', wa: 'szczyt Γ·Δ call', wb: 'szczyt Γ·Δ put'}]) {
+    const box = $(W_.id + 'Win'); if (!box) continue; box.hidden = !W_.on; if (!W_.on) continue;
+    const B = $(W_.id + 'WinB'), PX = $(W_.id + 'WinPx');
+    if (INST !== 'US500') { B.innerHTML = '<p class="note" style="padding:8px 10px">Dane opcji SPX są tylko dla US500 – przełącz instrument.</p>'; PX.textContent = ''; continue; }
+    const iS = ds_.indexOf(S.day), liB = DS.cut, R = [];
+    for (let j = Math.max(1, iS - 29); j <= iS; j++) { const k = ds_[j], P = DATA[k], G = DS.gexh(k); if (!P || !G) continue; const pc = DS.rth(ds_[j - 1]);
+      const bx = P.boxes.slice(0, k === S.day ? liB + 1 : 1e9).filter(Boolean); if (!bx.length) continue; const rb = bx.filter(x => x[9]), A5 = DS.atr5(k);
+      R.push({k, G, o: bx[0][1], h: Math.max(...bx.map(x => x[2])), l: Math.min(...bx.map(x => x[3])), c: (rb.length ? rb : bx)[(rb.length ? rb : bx).length - 1][4], pc: pc ? pc.C : null, atr: A5 ? A5.atr : null,
+        net: G[W_.a] + G[W_.b], cur: k === S.day && (P.niepelna || liB < P.boxes.length - 1)}); }
+    if (R.length < 2) { B.innerHTML = '<p class="note" style="padding:8px 10px">Brak danych ' + W_.nm + ' dla tych sesji (OE 1 DTE od 14.10).</p>'; PX.textContent = ''; continue; }
+    const W = 1060, Hc = 300, Hr = 110, pl = 54, pr = 10, n = R.length, cw = (W - pl - pr) / n, dd = k => k.slice(8) + '.' + k.slice(5, 7), f2 = v => (Math.round(v * 10) / 10).toFixed(1).replace('.', ',');
+    const lo = Math.min(...R.map(r => Math.min(r.l, r.G.kmin))), hi = Math.max(...R.map(r => Math.max(r.h, r.G.kmax))), pd = (hi - lo) * .04, yv = v => 10 + (hi + pd - v) / (hi - lo + 2 * pd) * (Hc - 20), x = i => pl + i * cw;
+    let g = ''; const step = (hi - lo) > 600 ? 100 : 50; for (let v = Math.ceil(lo / step) * step; v <= hi; v += step) g += `<line x1="${pl}" x2="${W - pr}" y1="${yv(v)}" y2="${yv(v)}" stroke="var(--line)" stroke-width=".6"/><text x="${pl - 5}" y="${yv(v) + 3.5}" text-anchor="end" font-size="10" fill="var(--mut)">${v}</text>`;
+    R.forEach((r, i) => { const x0 = x(i), xm = x0 + cw / 2, up = r.c >= r.o, cc = up ? 'var(--buy)' : 'var(--sell)', G = r.G;
+      g += `<rect x="${x0 + 1}" y="${yv(G.kmax)}" width="${cw - 2}" height="${yv(G.kmin) - yv(G.kmax)}" fill="var(--mut)" fill-opacity=".07"><title>${dd(r.k)}: siatka OE ${G.kmin}–${G.kmax} (${G.n} strike)</title></rect>`;
+      const wl = (k_, col, t) => `<line x1="${x0 + 2}" x2="${x0 + cw - 2}" y1="${yv(k_)}" y2="${yv(k_)}" stroke="${col}" stroke-width="2.6"><title>${dd(r.k)} ${t} ${k_}</title></line>`;
+      if (G[W_.ka] != null) g += wl(G[W_.ka], 'var(--buy)', W_.wa); if (G[W_.kb] != null) g += wl(G[W_.kb], 'var(--sell)', W_.wb);
+      if (W_.id === 'gxm' && G.flip != null) g += `<circle cx="${xm}" cy="${yv(G.flip)}" r="3.5" fill="#d4a017"><title>${dd(r.k)} zmiana znaku skumulowanego GEX: ${G.flip}</title></circle>`;
+      g += `<g><title>${dd(r.k)}${r.cur ? ' (w trakcie)' : ''}: O ${PXF(r.o)} H ${PXF(r.h)} L ${PXF(r.l)} C ${PXF(r.c)}</title><line x1="${xm}" x2="${xm}" y1="${yv(r.h)}" y2="${yv(r.l)}" stroke="${cc}" stroke-width="1.6"/><rect x="${xm - cw * .14}" y="${yv(Math.max(r.o, r.c))}" width="${cw * .28}" height="${Math.max(1.5, yv(Math.min(r.o, r.c)) - yv(Math.max(r.o, r.c)))}" fill="${cc}" ${r.cur ? 'fill-opacity=".45"' : ''}/></g>`;
+      if (i % Math.ceil(n / 15) === 0 || i === n - 1) g += `<text x="${xm}" y="${Hc + 12}" text-anchor="middle" font-size="9.5" fill="var(--mut)">${dd(r.k)}</text>`;
+      const pv = R[i - 1]; if (pv) { const d = r.net - pv.net, th = Math.max(.03 * Math.abs(pv.net), W_.id === 'gxm' ? .2 : 2), a = d > th ? '▲' : d < -th ? '▼' : '•', col = d > th ? 'var(--buy)' : d < -th ? 'var(--sell)' : 'var(--mut)';
+        g += `<text x="${xm}" y="${Hc + 29}" text-anchor="middle" font-size="14" font-weight="700" fill="${col}"><title>${dd(r.k)}: netto ${W_.nm} ${f2(r.net)}${W_.u} (d/d ${d >= 0 ? '+' : ''}${f2(d)}) – ▲ rośnie, ▼ maleje</title>${a}</text>`; } });
+    // słupki call (w górę) / put (w dół) + linia netto
+    const y2 = Hc + 38, mx = Math.max(...R.map(r => Math.max(Math.abs(r.G[W_.a]), Math.abs(r.G[W_.b])))) || 1, y0 = y2 + Hr / 2, sc = v => v / mx * (Hr / 2 - 4);
+    g += `<line x1="${pl}" x2="${W - pr}" y1="${y0}" y2="${y0}" stroke="var(--line)"/><text x="${pl - 5}" y="${y2 + 10}" text-anchor="end" font-size="9.5" fill="var(--mut)">${W_.la}</text><text x="${pl - 5}" y="${y2 + Hr - 2}" text-anchor="end" font-size="9.5" fill="var(--mut)">${W_.lb}</text>`;
+    let pth = ''; R.forEach((r, i) => { const G = r.G, xa = x(i) + cw * .2, ww = cw * .6;
+      g += `<rect x="${xa}" y="${y0 - sc(G[W_.a])}" width="${ww}" height="${Math.max(.5, sc(G[W_.a]))}" fill="var(--buy)" fill-opacity=".7"><title>${dd(r.k)} ${W_.la}: ${f2(G[W_.a])}${W_.u}</title></rect><rect x="${xa}" y="${y0}" width="${ww}" height="${Math.max(.5, sc(-G[W_.b]))}" fill="var(--sell)" fill-opacity=".7"><title>${dd(r.k)} ${W_.lb}: ${f2(G[W_.b])}${W_.u}</title></rect>`;
+      pth += (i ? 'L' : 'M') + (x(i) + cw / 2) + ' ' + (y0 - sc(r.net)); });
+    g += `<path d="${pth}" fill="none" stroke="var(--ink)" stroke-width="1.4"/>` + R.map((r, i) => `<circle cx="${x(i) + cw / 2}" cy="${y0 - sc(r.net)}" r="2.4" fill="var(--ink)"><title>${dd(r.k)} netto ${f2(r.net)}${W_.u}</title></circle>`).join('');
+    // pomiar: rho (Spearman) na sesjach zamkniętych
+    const Z = R.filter(r => !r.cur && r.atr && r.pc != null), rk = v => { const o = v.map((x_, i) => [x_, i]).sort((a, b) => a[0] - b[0]), q = Array(v.length); o.forEach((e, j) => q[e[1]] = j); return q; },
+      rho = (a, b) => { const n_ = a.length; if (n_ < 8) return null; const ra = rk(a), rb = rk(b), m = (n_ - 1) / 2; let s1 = 0, s2 = 0, s3 = 0; for (let i = 0; i < n_; i++) { s1 += (ra[i] - m) * (rb[i] - m); s2 += (ra[i] - m) ** 2; s3 += (rb[i] - m) ** 2; } return s1 / Math.sqrt(s2 * s3); },
+      fr = v => v == null ? '–' : (v >= 0 ? '+' : '') + v.toFixed(2).replace('.', ',');
+    const rr = rho(Z.map(r => r.net), Z.map(r => (r.h - r.l) / r.atr)), rc = rho(Z.map(r => r.net), Z.map(r => (r.c - r.pc) / r.atr)), rb_ = rho(Z.map(r => r.G[W_.b]), Z.map(r => (r.h - r.l) / r.atr));
+    const inW = Z.filter(r => r.G[W_.kb] != null), tP = inW.filter(r => r.l <= r.G[W_.kb]).length, tC = Z.filter(r => r.G[W_.ka] != null && r.h >= r.G[W_.ka]).length;
+    const last = R[R.length - 1], t3 = R.length > 3 ? last.net - R[R.length - 4].net : null, lab = t3 == null ? '' : t3 > 0 ? '<b style="color:var(--buy)">rośnie</b>' : '<b style="color:var(--sell)">maleje</b>';
+    B.innerHTML = `<div class="note" style="font-size:12.5px;padding:6px 10px;border-bottom:1px solid var(--line)"><b>Netto ${W_.nm}</b> ${f2(last.net)}${W_.u} · 3 sesje: ${lab} <span class="mut">(${t3 == null ? '–' : (t3 >= 0 ? '+' : '') + f2(t3)})</span> · ${W_.wa} ${last.G[W_.ka] ?? '–'} · ${W_.wb} ${last.G[W_.kb] ?? '–'}${W_.id === 'gxm' ? ' · zmiana znaku ' + (last.G.flip ?? 'brak (cała siatka ujemna)') : ''}</div>`
+      + `<svg viewBox="0 0 ${W} ${y2 + Hr + 6}" style="width:100%;height:auto;display:block">${g}</svg>`
+      + `<div class="note" style="display:flex;flex-wrap:wrap;gap:4px 16px;padding:2px 10px"><span><b style="color:var(--buy)">━</b> ${W_.wa}</span><span><b style="color:var(--sell)">━</b> ${W_.wb}</span>${W_.id === 'gxm' ? '<span><b style="color:#d4a017">●</b> zmiana znaku skumulowanego GEX</span>' : ''}<span>szare tło – zakres siatki OE (24 strike)</span><span>pod datą: <b style="color:var(--buy)">▲</b> netto rośnie, <b style="color:var(--sell)">▼</b> maleje d/d</span><span>słupki: call w górę, put w dół; linia – netto</span></div>`
+      + `<table class="zgt" style="margin:6px 10px;width:calc(100% - 20px)"><tr><th style="text-align:left">pomiar (sesje zamknięte, n ${Z.length})</th><th>rho</th></tr><tr><td style="text-align:left">netto ${W_.nm} z wieczora D-1 → zakres doby / ATR5</td><td>${fr(rr)}</td></tr><tr><td style="text-align:left">${W_.lb} → zakres doby / ATR5</td><td>${fr(rb_)}</td></tr><tr><td style="text-align:left">netto ${W_.nm} → (C − PDC) / ATR5</td><td>${fr(rc)}</td></tr><tr><td style="text-align:left">cena doszła do: ${W_.wb} / ${W_.wa}</td><td>${inW.length ? Math.round(100 * tP / inW.length) + '% / ' + Math.round(100 * tC / Z.length) + '%' : '–'}</td></tr></table>`
+      + `<p class="note" style="padding:0 10px 8px">Źródło: Option Edge, opcje SPX 1 DTE, odczyt o 21:00 UTC dnia poprzedniego; siatka ma tylko 24 strike (~115 pkt), więc ściany dalej od ceny nie są widoczne. ${W_.id === 'gxm' ? 'GEX = suma calcGamma OE (call +, put −) w mld.' : 'Γ·Δ = Σ gamma × delta × OI (call +, put −).'} n &lt; 30 – rho to obserwacja, nie sygnał.</p>`;
+    PX.textContent = `${n} sesji · ${dd(last.k)}: netto ${f2(last.net)}${W_.u}`; }
+
+  // v2.6 okno PCR / PCR OI z kolejnych sesji: 0DTE na zamknięciu sesji D i 1 DTE z wieczora D-1 (OE, 24 strike); skala log; strzałki d/d; korelacje rangowe na sesjach zamkniętych
+  { const box = $('pcrWin'); if (box) { box.hidden = !S.pcr; if (S.pcr) { const B = $('pcrWinB'), PX = $('pcrWinPx');
+    if (INST !== 'US500') { B.innerHTML = '<p class="note" style="padding:8px 10px">Dane opcji SPX są tylko dla US500 – przełącz instrument.</p>'; PX.textContent = ''; }
+    else { const iS = ds_.indexOf(S.day), liB = DS.cut, R = [], q = (a, i, j) => a && a[j] > 0 ? a[i] / a[j] : null;
+      for (let j = Math.max(1, iS - 29); j <= iS; j++) { const k = ds_[j], P = DATA[k], G = DS.pcrh(k); if (!P || !G) continue; const pc = DS.rth(ds_[j - 1]), bx = P.boxes.slice(0, k === S.day ? liB + 1 : 1e9).filter(Boolean); if (!bx.length) continue;
+        const rb = bx.filter(x => x[9]), A5 = DS.atr5(k), nx = ds_[j + 1] && DATA[ds_[j + 1]] ? DS.rth(ds_[j + 1]) : null, rc = DS.rth(k);
+        R.push({k, o: bx[0][1], h: Math.max(...bx.map(x => x[2])), l: Math.min(...bx.map(x => x[3])), c: (rb.length ? rb : bx)[(rb.length ? rb : bx).length - 1][4], pc: pc ? pc.C : null, atr: A5 ? A5.atr : null,
+          v0: q(G.d0, 1, 0), o0: q(G.d0, 3, 2), v1: q(G.d1, 1, 0), o1: q(G.d1, 3, 2), n0: G.d0n || '', cn: rc && nx ? nx.C - rc.C : null, cur: k === S.day && (P.niepelna || liB < P.boxes.length - 1)}); }
+      if (R.length < 2) { B.innerHTML = '<p class="note" style="padding:8px 10px">Brak danych PCR dla tych sesji (od 14.10).</p>'; PX.textContent = ''; }
+      else { const W = 1060, Hc = 250, Hp = 120, gap = 34, pl = 54, pr = 10, n = R.length, cw = (W - pl - pr) / n, dd = k => k.slice(8) + '.' + k.slice(5, 7), f2 = v => v == null ? '–' : v.toFixed(2).replace('.', ','), x = i => pl + i * cw;
+        const lo = Math.min(...R.map(r => r.l)), hi = Math.max(...R.map(r => r.h)), pd = (hi - lo) * .05, yv = v => 8 + (hi + pd - v) / (hi - lo + 2 * pd) * (Hc - 16);
+        let g = ''; const step = (hi - lo) > 600 ? 100 : 50; for (let v = Math.ceil(lo / step) * step; v <= hi; v += step) g += `<line x1="${pl}" x2="${W - pr}" y1="${yv(v)}" y2="${yv(v)}" stroke="var(--line)" stroke-width=".6"/><text x="${pl - 5}" y="${yv(v) + 3.5}" text-anchor="end" font-size="10" fill="var(--mut)">${v}</text>`;
+        const ar = (a, b) => a == null || b == null ? ['•', 'var(--mut)'] : a > b * 1.1 ? ['▲', 'var(--buy)'] : a < b / 1.1 ? ['▼', 'var(--sell)'] : ['•', 'var(--mut)'];
+        R.forEach((r, i) => { const xm = x(i) + cw / 2, cc = r.c >= r.o ? 'var(--buy)' : 'var(--sell)';
+          g += `<g><title>${dd(r.k)}${r.cur ? ' (w trakcie)' : ''}: O ${PXF(r.o)} H ${PXF(r.h)} L ${PXF(r.l)} C ${PXF(r.c)} · PCR 0DTE ${f2(r.v0)} / OI ${f2(r.o0)}${r.n0 ? ' (odczyt ' + r.n0 + ')' : ''} · PCR 1 DTE z wieczora ${f2(r.v1)} / OI ${f2(r.o1)}</title><line x1="${xm}" x2="${xm}" y1="${yv(r.h)}" y2="${yv(r.l)}" stroke="${cc}" stroke-width="1.6"/><rect x="${xm - cw * .14}" y="${yv(Math.max(r.o, r.c))}" width="${cw * .28}" height="${Math.max(1.5, yv(Math.min(r.o, r.c)) - yv(Math.max(r.o, r.c)))}" fill="${cc}" ${r.cur ? 'fill-opacity=".45"' : ''}/></g>`;
+          if (i % Math.ceil(n / 15) === 0 || i === n - 1) g += `<text x="${xm}" y="${Hc + 12}" text-anchor="middle" font-size="9.5" fill="var(--mut)">${dd(r.k)}</text>`;
+          const pv = R[i - 1]; if (pv) { const [a1, c1] = ar(r.v1, pv.v1), [a0, c0] = ar(r.v0, pv.v0);
+            g += `<g><title>${dd(r.k)}: PCR 1 DTE ${f2(pv.v1)} → ${f2(r.v1)} · PCR 0DTE ${f2(pv.v0)} → ${f2(r.v0)} (▲ rośnie o &gt; 10%, ▼ maleje, • bez zmian)</title><text x="${xm - Math.min(9, cw * .22)}" y="${Hc + 29}" text-anchor="middle" font-size="14" font-weight="700" fill="${c1}">${a1}</text><text x="${xm + Math.min(9, cw * .22)}" y="${Hc + 29}" text-anchor="middle" font-size="14" font-weight="700" fill="${c0}">${a0}</text></g>`; } });
+        // dwa panele: PCR wolumenu i PCR OI, skala logarytmiczna, linia 1,0
+        const panel = (y0, nm, k1, k0) => { const vals = R.flatMap(r => [r[k1], r[k0]]).filter(v => v > 0), lmin = Math.log(Math.min(.4, ...vals)), lmax = Math.log(Math.max(2.5, ...vals)), yy = v => y0 + 6 + (lmax - Math.log(v)) / (lmax - lmin) * (Hp - 12);
+          let s_ = `<text x="${pl - 5}" y="${y0 + 10}" text-anchor="end" font-size="9.5" fill="var(--mut)">${nm}</text>`;
+          for (const t of (lmax - lmin > 4 ? [.5, 1, 5, 20, 100] : [.5, 1, 2, 5, 10, 20])) if (Math.log(t) > lmin && Math.log(t) < lmax) s_ += `<line x1="${pl}" x2="${W - pr}" y1="${yy(t)}" y2="${yy(t)}" stroke="${t === 1 ? 'var(--ink)' : 'var(--line)'}" stroke-width="${t === 1 ? 2 : .6}" ${t === 1 ? 'stroke-dasharray="7 4" opacity=".75"' : ''}/><text x="${pl - 5}" y="${yy(t) + 3.5}" text-anchor="end" font-size="9.5" fill="var(--mut)">${String(t).replace('.', ',')}</text>`;
+          const ln = (key, col, dash, lab) => { let d = ''; R.forEach((r, i) => { if (r[key] > 0) d += (d ? 'L' : 'M') + (x(i) + cw / 2) + ' ' + yy(r[key]); });
+            return `<path d="${d}" fill="none" stroke="${col}" stroke-width="1.8" ${dash ? 'stroke-dasharray="5 3"' : ''}/>` + R.map((r, i) => r[key] > 0 ? `<circle cx="${x(i) + cw / 2}" cy="${yy(r[key])}" r="2.8" fill="${col}"><title>${dd(r.k)} ${lab}: ${f2(r[key])}</title></circle>` : '').join(''); };
+          return s_ + ln(k1, '#0e7490', true, nm + ' 1 DTE (wieczór D-1)') + ln(k0, '#b45309', false, nm + ' 0DTE (sesja D)'); };
+        const yA = Hc + 38, yB = yA + Hp + gap; g += panel(yA, 'PCR wol.', 'v1', 'v0') + panel(yB, 'PCR OI', 'o1', 'o0');
+        // pomiar
+        const rk = v => { const o = v.map((x_, i) => [x_, i]).sort((a, b) => a[0] - b[0]), qq = Array(v.length); o.forEach((e, j) => qq[e[1]] = j); return qq; },
+          rho = (a, b) => { const n_ = a.length; if (n_ < 8) return null; const ra = rk(a), rb = rk(b), m = (n_ - 1) / 2; let s1 = 0, s2 = 0, s3 = 0; for (let i = 0; i < n_; i++) { s1 += (ra[i] - m) * (rb[i] - m); s2 += (ra[i] - m) ** 2; s3 += (rb[i] - m) ** 2; } return s1 / Math.sqrt(s2 * s3); },
+          fr = v => v == null ? '–' : (v >= 0 ? '+' : '') + v.toFixed(2).replace('.', ','), Z = R.filter(r => !r.cur && r.atr && r.pc != null), Zn = R.filter(r => !r.cur && r.atr && r.cn != null),
+          row = (t, a, b, m) => `<tr><td style="text-align:left">${t}</td><td>${fr(rho(a, b))}</td><td>${m}</td></tr>`;
+        const tb = `<table class="zgt" style="margin:6px 10px;width:calc(100% - 20px)"><tr><th style="text-align:left">pomiar (sesje zamknięte)</th><th>rho</th><th>n</th></tr>`
+          + row('PCR wol. 1 DTE z wieczora D-1 → (C − PDC) / ATR5 sesji D', Z.map(r => Math.log(r.v1)), Z.map(r => (r.c - r.pc) / r.atr), Z.length)
+          + row('PCR OI 1 DTE z wieczora D-1 → (C − PDC) / ATR5 sesji D', Z.map(r => Math.log(r.o1)), Z.map(r => (r.c - r.pc) / r.atr), Z.length)
+          + row('PCR wol. 1 DTE z wieczora D-1 → zakres doby / ATR5', Z.map(r => Math.log(r.v1)), Z.map(r => (r.h - r.l) / r.atr), Z.length)
+          + row('PCR wol. 0DTE sesji D → ten sam dzień (C − PDC) / ATR5', Z.map(r => Math.log(r.v0)), Z.map(r => (r.c - r.pc) / r.atr), Z.length)
+          + row('PCR wol. 0DTE sesji D → następna sesja (C − C) / ATR5', Zn.map(r => Math.log(r.v0)), Zn.map(r => r.cn / r.atr), Zn.length) + '</table>';
+        const last = R[R.length - 1], med = a => { const s_ = a.filter(v => v > 0).sort((p, q_) => p - q_); return s_.length ? s_[Math.floor(s_.length / 2)] : null; };
+        B.innerHTML = `<div class="note" style="font-size:12.5px;padding:6px 10px;border-bottom:1px solid var(--line)"><b>${dd(last.k)}</b> · PCR 1 DTE z wieczora <b>${f2(last.v1)}</b> / OI ${f2(last.o1)} <span class="mut">(mediana ${f2(med(R.map(r => r.v1)))} / ${f2(med(R.map(r => r.o1)))})</span> · PCR 0DTE <b>${f2(last.v0)}</b> / OI ${f2(last.o0)}${last.n0 ? ' <span class="mut">(odczyt ' + last.n0 + ', sesja w toku)</span>' : ''} <span class="mut">(mediana ${f2(med(R.map(r => r.v0)))} / ${f2(med(R.map(r => r.o0)))})</span></div>`
+          + `<svg viewBox="0 0 ${W} ${yB + Hp + 6}" style="width:100%;height:auto;display:block">${g}</svg>`
+          + `<div class="note" style="display:flex;flex-wrap:wrap;gap:4px 16px;padding:2px 10px"><span><b style="color:#0e7490">- - -</b> 1 DTE z wieczora D-1 (stan przed sesją)</span><span><b style="color:#b45309">━</b> 0DTE na zamknięciu sesji D</span><span>skala logarytmiczna; przerywana 1,0 = tyle samo putów co calli</span><span>pod datą: lewa strzałka 1 DTE, prawa 0DTE – <b style="color:var(--buy)">▲</b> PCR rośnie (więcej putów), <b style="color:var(--sell)">▼</b> maleje, o &gt; 10% d/d</span></div>`
+          + tb + `<p class="note" style="padding:0 10px 8px">Źródło: Option Edge, opcje SPX, 24 strike wokół ceny – PCR liczony z tej siatki, nie z całego łańcucha. PCR OI 0DTE bywa skrajny (np. 22,8), bo OI calli wygasającego dnia jest małe. n &lt; 30 – rho to obserwacja, nie sygnał.</p>`;
+        PX.textContent = `${n} sesji · ${dd(last.k)}: PCR 1 DTE ${f2(last.v1)} · 0DTE ${f2(last.v0)}`; } } } } }
+
+  // v2.6 okna migracji intraday (0DTE, Option Edge): GEX, PCR, gamma×delta; świece M5 z DA tego dnia; ściany jako linie schodkowe w czasie; strzałki co 30 min; pomiar wyprzedzania 10 min (wszystkie dni z odczytami)
+  for (const W_ of [{id: 'gxi', on: S.gxi, nm: 'GEX', a: 1, b: 2, wa: 3, wb: 4, la: 'GEX call', lb: 'GEX put', u: ' mld', ta: 'ściana call', tb: 'ściana put'},
+                    {id: 'gdi', on: S.gdi, nm: 'gamma×delta', a: 8, b: 9, wa: 10, wb: 11, la: 'Γ·Δ call', lb: 'Γ·Δ put', u: '', ta: 'szczyt Γ·Δ call', tb: 'szczyt Γ·Δ put'},
+                    {id: 'pci', on: S.pci, nm: 'PCR', pcr: true}]) {
+    const box = $(W_.id + 'Win'); if (!box) continue; box.hidden = !W_.on; if (!W_.on) continue; const B = $(W_.id + 'WinB'), PX = $(W_.id + 'WinPx');
+    if (INST !== 'US500') { B.innerHTML = '<p class="note" style="padding:8px 10px">Dane opcji SPX są tylko dla US500 – przełącz instrument.</p>'; PX.textContent = ''; continue; }
+    const I = DS.intra(S.day), dd = k => k.slice(8) + '.' + k.slice(5, 7), dni = Object.keys(DS.oflow().intra || {}).sort();
+    if (!I || !I.length) { B.innerHTML = `<p class="note" style="padding:8px 10px">Brak odczytów 0DTE w trakcie sesji ${dd(S.day)}. Dni z danymi: ${dni.map(dd).join(', ') || '–'}.</p>`; PX.textContent = ''; continue; }
+    const P = DATA[S.day], pl_ = h => { const m = Math.floor(h / 100) * 60 + h % 100 + 60; return String(Math.floor(m / 60) % 24).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0'); };   // UTC → PL (zima)
+    const mm = t => +t.slice(0, 2) * 60 + +t.slice(3, 5), bx = P.boxes.slice(0, DS.cut + 1).filter(b => b && mm(b[0]) >= 15 * 60 + 30 && mm(b[0]) < 22 * 60);
+    const t0 = 15 * 60 + 30, t1 = 22 * 60, W = 1060, Hc = 300, Hp = 120, pl = 54, pr = 10, xt = m => pl + (m - t0) / (t1 - t0) * (W - pl - pr), f2 = v => v == null ? '–' : (Math.round(v * 100) / 100).toFixed(2).replace('.', ',');
+    const R = I.map(r => ({t: pl_(r[0]), m: mm(pl_(r[0])), r})).filter(o => o.m >= t0 - 15 && o.m <= t1);
+    const kv = W_.pcr ? [] : R.flatMap(o => [o.r[W_.wa], o.r[W_.wb]]).filter(v => v != null), lo = Math.min(...bx.map(b => b[3]), ...kv), hi = Math.max(...bx.map(b => b[2]), ...kv), pd = (hi - lo) * .05, yv = v => 8 + (hi + pd - v) / (hi - lo + 2 * pd) * (Hc - 16);
+    let g = ''; const step = (hi - lo) > 300 ? 50 : (hi - lo) > 120 ? 25 : 10; for (let v = Math.ceil(lo / step) * step; v <= hi; v += step) g += `<line x1="${pl}" x2="${W - pr}" y1="${yv(v)}" y2="${yv(v)}" stroke="var(--line)" stroke-width=".6"/><text x="${pl - 5}" y="${yv(v) + 3.5}" text-anchor="end" font-size="10" fill="var(--mut)">${v}</text>`;
+    for (let m = 16 * 60; m < t1; m += 60) g += `<line x1="${xt(m)}" x2="${xt(m)}" y1="4" y2="${Hc}" stroke="var(--line)" stroke-width=".5"/><text x="${xt(m)}" y="${Hc + 12}" text-anchor="middle" font-size="9.5" fill="var(--mut)">${m / 60}:00</text>`;
+    const cw = (W - pl - pr) / ((t1 - t0) / 5);
+    bx.forEach(b => { const xm = xt(mm(b[0]) + 2.5), cc = b[4] >= b[1] ? 'var(--buy)' : 'var(--sell)'; g += `<g><title>${b[0]}: O ${PXF(b[1])} H ${PXF(b[2])} L ${PXF(b[3])} C ${PXF(b[4])}</title><line x1="${xm}" x2="${xm}" y1="${yv(b[2])}" y2="${yv(b[3])}" stroke="${cc}" stroke-width="1"/><rect x="${xm - cw * .32}" y="${yv(Math.max(b[1], b[4]))}" width="${cw * .64}" height="${Math.max(1, yv(Math.min(b[1], b[4])) - yv(Math.max(b[1], b[4])))}" fill="${cc}"/></g>`; });
+    if (!W_.pcr) { const stp = (j, col, lab) => { let d = '', pv = null; R.forEach((o, i) => { const v = o.r[j]; if (v == null) { pv = null; return; } const xa = xt(Math.max(t0, o.m)), xb = xt(Math.min(t1, R[i + 1] ? R[i + 1].m : o.m + 5));
+          d += (pv == null ? `M${xa} ${yv(v)}` : `L${xa} ${yv(pv)}L${xa} ${yv(v)}`) + `L${xb} ${yv(v)}`; pv = v; }); return `<path d="${d}" fill="none" stroke="${col}" stroke-width="2.4" opacity=".85"><title>${lab}</title></path>`; };
+      g += stp(W_.wa, 'var(--buy)', W_.ta) + stp(W_.wb, 'var(--sell)', W_.tb);
+      if (W_.id === 'gxi') R.forEach(o => { if (o.r[5] != null) g += `<circle cx="${xt(o.m)}" cy="${yv(o.r[5])}" r="3.2" fill="#d4a017"><title>${o.t} zmiana znaku GEX ${o.r[5]}</title></circle>`; }); }
+    // strzałki co 30 min (netto lub PCR wol.)
+    const val = o => W_.pcr ? o.r[6] : o.r[W_.a] + o.r[W_.b]; let prevA = null;
+    for (let m = t0 + 30; m <= t1; m += 30) { const o = [...R].reverse().find(q => q.m <= m && q.m > m - 30); if (!o) continue; const v = val(o);
+      if (prevA != null) { const th = W_.pcr ? .1 * prevA : Math.max(.05 * Math.abs(prevA), W_.id === 'gxi' ? .2 : 2), up = v - prevA > th, dn = v - prevA < -th;
+        g += `<text x="${xt(m)}" y="${Hc + 29}" text-anchor="middle" font-size="14" font-weight="700" fill="${up ? 'var(--buy)' : dn ? 'var(--sell)' : 'var(--mut)'}"><title>${o.t}: ${W_.pcr ? 'PCR wol.' : 'netto ' + W_.nm} ${f2(prevA)} → ${f2(v)} w 30 min</title>${up ? '▲' : dn ? '▼' : '•'}</text>`; }
+      prevA = v; }
+    const y2 = Hc + 38; let pth = '';
+    if (W_.pcr) { const vals = R.flatMap(o => [o.r[6], o.r[7]]).filter(v => v > 0), lmin = Math.log(Math.min(.4, ...vals)), lmax = Math.log(Math.max(2.5, ...vals)), yy = v => y2 + 6 + (lmax - Math.log(v)) / (lmax - lmin) * (Hp - 12);
+      for (const t of (lmax - lmin > 4 ? [.5, 1, 5, 20, 100] : [.5, 1, 2, 5, 10, 20])) if (Math.log(t) > lmin && Math.log(t) < lmax) g += `<line x1="${pl}" x2="${W - pr}" y1="${yy(t)}" y2="${yy(t)}" stroke="${t === 1 ? 'var(--ink)' : 'var(--line)'}" stroke-width="${t === 1 ? 2 : .6}" ${t === 1 ? 'stroke-dasharray="7 4" opacity=".75"' : ''}/><text x="${pl - 5}" y="${yy(t) + 3.5}" text-anchor="end" font-size="9.5" fill="var(--mut)">${String(t).replace('.', ',')}</text>` + (t === 1 ? `<text x="${W - pr - 4}" y="${yy(1) - 4}" text-anchor="end" font-size="10.5" font-weight="700" fill="var(--ink)">1,0 · put = call</text>` : '');
+      for (const [j, col, lab] of [[6, '#b45309', 'PCR wolumenu'], [7, '#7c3aed', 'PCR OI']]) { let d = ''; R.forEach(o => { if (o.r[j] > 0) d += (d ? 'L' : 'M') + xt(o.m) + ' ' + yy(o.r[j]); }); g += `<path d="${d}" fill="none" stroke="${col}" stroke-width="1.8"/>` + R.map(o => o.r[j] > 0 ? `<circle cx="${xt(o.m)}" cy="${yy(o.r[j])}" r="2" fill="${col}"><title>${o.t} ${lab} ${f2(o.r[j])}</title></circle>` : '').join(''); } }
+    else { const mx = Math.max(...R.map(o => Math.max(Math.abs(o.r[W_.a]), Math.abs(o.r[W_.b])))) || 1, y0 = y2 + Hp / 2, sc = v => v / mx * (Hp / 2 - 4), bw = Math.max(2, (W - pl - pr) / ((t1 - t0) / 5) * .7);
+      g += `<line x1="${pl}" x2="${W - pr}" y1="${y0}" y2="${y0}" stroke="var(--line)"/><text x="${pl - 5}" y="${y2 + 10}" text-anchor="end" font-size="9.5" fill="var(--mut)">${W_.la}</text><text x="${pl - 5}" y="${y2 + Hp - 2}" text-anchor="end" font-size="9.5" fill="var(--mut)">${W_.lb}</text>`;
+      R.forEach((o, i) => { const xm = xt(o.m); g += `<rect x="${xm - bw / 2}" y="${y0 - sc(o.r[W_.a])}" width="${bw}" height="${Math.max(.5, sc(o.r[W_.a]))}" fill="var(--buy)" fill-opacity=".65"><title>${o.t} ${W_.la} ${f2(o.r[W_.a])}${W_.u}</title></rect><rect x="${xm - bw / 2}" y="${y0}" width="${bw}" height="${Math.max(.5, sc(-o.r[W_.b]))}" fill="var(--sell)" fill-opacity=".65"><title>${o.t} ${W_.lb} ${f2(o.r[W_.b])}${W_.u}</title></rect>`; pth += (i ? 'L' : 'M') + xm + ' ' + (y0 - sc(o.r[W_.a] + o.r[W_.b])); });
+      g += `<path d="${pth}" fill="none" stroke="var(--ink)" stroke-width="1.3"/>`; }
+    // pomiar: zmiana metryki w 10 min vs zmiana ceny w tych samych / następnych 10 min (wszystkie dni z odczytami, siatka 10 min)
+    const rk = v => { const o = v.map((x_, i) => [x_, i]).sort((a, b) => a[0] - b[0]), q = Array(v.length); o.forEach((e, j) => q[e[1]] = j); return q; },
+      rho = (a, b) => { const n_ = a.length; if (n_ < 15) return null; const ra = rk(a), rb = rk(b), m = (n_ - 1) / 2; let s1 = 0, s2 = 0, s3 = 0; for (let i = 0; i < n_; i++) { s1 += (ra[i] - m) * (rb[i] - m); s2 += (ra[i] - m) ** 2; s3 += (rb[i] - m) ** 2; } return s1 / Math.sqrt(s2 * s3); },
+      fr = v => v == null ? '–' : (v >= 0 ? '+' : '') + v.toFixed(2).replace('.', ',');
+    const A = [], Bs = [], Cn = [];
+    for (const dk of dni) { const Pd = DATA[dk]; if (!Pd) continue; const cl = Pd.boxes.filter(Boolean).map(b => { let m_ = mm(b[0]); if (m_ >= 22 * 60) m_ -= 1440; return [m_, b[4]]; }).sort((a, b) => a[0] - b[0]); const px = t => { const m_ = mm(t); let c_ = null; for (const q of cl) { if (q[0] < m_) c_ = q[1]; else break; } return cl.length && cl[cl.length - 1][0] >= m_ - 5 ? c_ : null; }, rows = DS.intra(dk).filter(r => r[0] % 10 === 5).map(r => ({t: pl_(r[0]), v: W_.pcr ? Math.log(r[6]) : r[W_.a] + r[W_.b]}));
+      for (let i = 1; i < rows.length - 1; i++) { const p0 = px(rows[i - 1].t), p1 = px(rows[i].t), p2 = px(rows[i + 1].t); if (p0 == null || p1 == null || p2 == null) continue; A.push(rows[i].v - rows[i - 1].v); Bs.push(p1 - p0); Cn.push(p2 - p1); } }
+    const last = R[R.length - 1], first = R.find(o => o.m >= t0) || R[0];
+    const head = W_.pcr ? `PCR wol. <b>${f2(last.r[6])}</b> (od ${first.t}: ${f2(first.r[6])}) · PCR OI <b>${f2(last.r[7])}</b> (${f2(first.r[7])})`
+      : `netto ${W_.nm} <b>${f2(last.r[W_.a] + last.r[W_.b])}${W_.u}</b> (od ${first.t}: ${f2(first.r[W_.a] + first.r[W_.b])}) · ${W_.ta} <b>${last.r[W_.wa] ?? '–'}</b> (${first.r[W_.wa] ?? '–'}) · ${W_.tb} <b>${last.r[W_.wb] ?? '–'}</b> (${first.r[W_.wb] ?? '–'})`;
+    B.innerHTML = `<div class="note" style="font-size:12.5px;padding:6px 10px;border-bottom:1px solid var(--line)"><b>${dd(S.day)} · ${last.t} PL</b> · ${head}</div><svg viewBox="0 0 ${W} ${y2 + Hp + 6}" style="width:100%;height:auto;display:block">${g}</svg>`
+      + `<div class="note" style="display:flex;flex-wrap:wrap;gap:4px 16px;padding:2px 10px">${W_.pcr ? '<span><b style="color:#b45309">━</b> PCR wolumenu</span><span><b style="color:#7c3aed">━</b> PCR OI</span><span>skala log; przerywana 1,0</span>' : `<span><b style="color:var(--buy)">━</b> ${W_.ta}</span><span><b style="color:var(--sell)">━</b> ${W_.tb}</span>${W_.id === 'gxi' ? '<span><b style="color:#d4a017">●</b> zmiana znaku GEX</span>' : ''}<span>słupki: call w górę, put w dół; linia – netto</span>`}<span>strzałki co 30 min: <b style="color:var(--buy)">▲</b> ${W_.pcr ? 'PCR rośnie' : 'netto rośnie'}, <b style="color:var(--sell)">▼</b> maleje</span><span>dni z odczytami: ${dni.map(dd).join(', ')}</span></div>`
+      + `<table class="zgt" style="margin:6px 10px;width:calc(100% - 20px)"><tr><th style="text-align:left">pomiar co 10 min, wszystkie dni z odczytami (n ${A.length})</th><th>rho</th></tr><tr><td style="text-align:left">zmiana ${W_.pcr ? 'log PCR wol.' : 'netto ' + W_.nm} ↔ zmiana ceny w tych samych 10 min</td><td>${fr(rho(A, Bs))}</td></tr><tr><td style="text-align:left">zmiana ${W_.pcr ? 'log PCR wol.' : 'netto ' + W_.nm} → zmiana ceny w następnych 10 min</td><td>${fr(rho(A, Cn))}</td></tr></table>`
+      + `<p class="note" style="padding:0 10px 8px">Źródło: Option Edge, SPX 0DTE, 24 strike wokół ceny; odczyty od 15:45 PL (wcześniejsze to stan poprzedniej sesji). Czas PL = UTC + 1. ${dni.length} dni – pomiar to obserwacja, nie sygnał.</p>`;
+    PX.textContent = `${dd(S.day)} · ${R.length} odczytów do ${last.t}`; }
+
+  // v2.6 okno opcji VIX (Barchart) przy instrumencie VIX z Capital: profil OI / wolumenu po strike'ach przesunięty o bazę (Capital − forward serii grudniowej), pas EM wybranej serii, struktura terminowa
+  { const box = $('vxoWin'); if (box) { box.hidden = !S.vxo; if (S.vxo) { const B = $('vxoWinB'), PX = $('vxoWinPx'), V = DS.vixopt(S.day);
+    if (INST !== 'VIX') { B.innerHTML = '<p class="note" style="padding:8px 10px">Opcje na VIX są przypięte do instrumentu VIX – przełącz instrument na VIX.</p>'; PX.textContent = ''; }
+    else if (!V) { B.innerHTML = '<p class="note" style="padding:8px 10px">Brak odczytu opcji VIX dla tego dnia (zbierane od 20.11).</p>'; PX.textContent = ''; }
+    else { const E = Object.keys(V.exp).sort(); if (!S.vxoE || !V.exp[S.vxoE]) S.vxoE = E.find(e => V.exp[e].rows.length > 40 && /-16$|-20$|-17$|-21$/.test(e)) || E[0];
+      const X = V.exp[S.vxoE], refE = E.find(e => +e.slice(8) >= 15 && +e.slice(8) <= 22) || E[0], off = V.capital != null ? V.capital - V.exp[refE].F : 0, mode = S.vxoM || 'oi', ki = mode === 'oi' ? [3, 4] : [1, 2];
+      const P = DATA[S.day], bx = P ? P.boxes.slice(0, DS.cut + 1).filter(Boolean) : [], dd = k => k.slice(8) + '.' + k.slice(5, 7), f2 = v => v == null ? '–' : (+v).toFixed(2).replace('.', ',');
+      const ctr = X.F + off, lo0 = Math.min(ctr - 2.2 * X.em, ...bx.map(b => b[3])), hi0 = Math.max(ctr + 2.2 * X.em, ...bx.map(b => b[2])), rows = X.rows.filter(r => r[0] + off >= lo0 - 1 && r[0] + off <= hi0 + 1);
+      const lo = Math.min(lo0, ...rows.map(r => r[0] + off)) - .5, hi = Math.max(hi0, ...rows.map(r => r[0] + off)) + .5, W = 1060, H = 470, pl = 46, xc0 = 60, xc1 = 520, xm = 790, xr = W - 10, yv = v => 10 + (hi - v) / (hi - lo) * (H - 20);
+      let g = ''; for (let v = Math.ceil(lo); v <= hi; v += (hi - lo) > 30 ? 5 : (hi - lo) > 12 ? 2 : 1) g += `<line x1="${xc0}" x2="${xr}" y1="${yv(v)}" y2="${yv(v)}" stroke="var(--line)" stroke-width=".6"/><text x="${xc0 - 5}" y="${yv(v) + 3.5}" text-anchor="end" font-size="10" fill="var(--mut)">${v}</text>`;
+      // pas EM serii (na całą szerokość) + środek
+      g += `<rect x="${xc0}" y="${yv(ctr + X.em)}" width="${xr - xc0}" height="${yv(ctr - X.em) - yv(ctr + X.em)}" fill="#0e7490" fill-opacity=".08" stroke="#0e7490" stroke-opacity=".5"><title>EM ${dd(S.vxoE)} ±${f2(X.em)}: ${f2(ctr - X.em)}–${f2(ctr + X.em)} (w cenie Capital)</title></rect><line x1="${xc0}" x2="${xr}" y1="${yv(ctr)}" y2="${yv(ctr)}" stroke="#0e7490" stroke-dasharray="5 3"/><text x="${xr - 2}" y="${yv(ctr + X.em) - 3}" text-anchor="end" font-size="10" fill="#0e7490">EM ±${f2(X.em)} · F ${f2(X.F)} → ${f2(ctr)} w Capital</text>`;
+      // świece M5 VIX (Capital) z dnia
+      if (bx.length) { const n = bx.length, cw = (xc1 - xc0) / n; bx.forEach((b, i) => { const x_ = xc0 + i * cw + cw / 2, cc = b[4] >= b[1] ? 'var(--buy)' : 'var(--sell)'; g += `<g><title>${b[0]} O ${b[1]} H ${b[2]} L ${b[3]} C ${b[4]}</title><line x1="${x_}" x2="${x_}" y1="${yv(b[2])}" y2="${yv(b[3])}" stroke="${cc}" stroke-width=".8"/><rect x="${x_ - cw * .35}" y="${yv(Math.max(b[1], b[4]))}" width="${cw * .7}" height="${Math.max(.8, yv(Math.min(b[1], b[4])) - yv(Math.max(b[1], b[4])))}" fill="${cc}"/></g>`; });
+        const lc = bx[bx.length - 1]; g += `<line x1="${xc0}" x2="${xr}" y1="${yv(lc[4])}" y2="${yv(lc[4])}" stroke="var(--hot, #d4a017)" stroke-width="1.2"/><text x="${xc1 + 4}" y="${yv(lc[4]) - 3}" font-size="10.5" font-weight="700" fill="var(--ink)">${lc[4]} (${lc[0]})</text>`;
+        g += `<text x="${xc0}" y="${H + 4}" font-size="9.5" fill="var(--mut)">${bx[0][0]}</text><text x="${xc1}" y="${H + 4}" text-anchor="end" font-size="9.5" fill="var(--mut)">${lc[0]}</text>`; }
+      // profil: puty w lewo od osi xm, calle w prawo
+      const mx = Math.max(1, ...rows.map(r => Math.max(r[ki[0]], r[ki[1]]))), bh = Math.max(2, Math.min(9, (yv(lo) - yv(lo + .5)) * .8)), sc = v => v / mx * (xm - xc1 - 30);
+      g += `<line x1="${xm}" x2="${xm}" y1="8" y2="${H - 8}" stroke="var(--mut)"/><text x="${xm - 6}" y="20" text-anchor="end" font-size="10" fill="var(--sell)">puty ${mode === 'oi' ? 'OI' : 'wolumen'}</text><text x="${xm + 6}" y="20" font-size="10" fill="var(--buy)">calle ${mode === 'oi' ? 'OI' : 'wolumen'}</text>`;
+      const topC = [...rows].sort((a, b) => b[ki[0]] - a[ki[0]]).slice(0, 3).map(r => r[0]), topP = [...rows].sort((a, b) => b[ki[1]] - a[ki[1]]).slice(0, 3).map(r => r[0]);
+      rows.forEach(r => { const y = yv(r[0] + off), c = r[ki[0]], p = r[ki[1]];
+        g += `<g><title>strike ${r[0]} (w Capital ${f2(r[0] + off)}): call OI ${r[3].toLocaleString('pl')} wol. ${r[1].toLocaleString('pl')} · put OI ${r[4].toLocaleString('pl')} wol. ${r[2].toLocaleString('pl')}</title><rect x="${xm - sc(p)}" y="${y - bh / 2}" width="${sc(p)}" height="${bh}" fill="var(--sell)" fill-opacity="${topP.includes(r[0]) ? .9 : .5}"/><rect x="${xm}" y="${y - bh / 2}" width="${sc(c)}" height="${bh}" fill="var(--buy)" fill-opacity="${topC.includes(r[0]) ? .9 : .5}"/></g>`;
+        if (topC.includes(r[0]) || topP.includes(r[0])) g += `<text x="${xr - 2}" y="${y + 3.5}" text-anchor="end" font-size="9.5" fill="var(--mut)">${r[0]}</text>`; });
+      const btn = (v, t, on) => `<button type="button" class="cbtn" data-${v}" style="${on ? 'background:var(--ink);color:var(--panel)' : ''}">${t}</button>`;
+      const ts = E.map(e => { const q = V.exp[e], dte = Math.max(1, Math.round((Date.parse(e) - Date.parse(V.dk)) / 864e5)); return `<tr${e === S.vxoE ? ' style="font-weight:700"' : ''}><td style="text-align:left">${dd(e)}${e.slice(2, 4) !== V.dk.slice(2, 4) ? '.' + e.slice(2, 4) : ''}</td><td>${dte}</td><td>${f2(q.F)}</td><td>±${f2(q.em)} <span class="mut">(${Math.round(100 * q.em / q.F)}%)</span></td><td>${f2(q.pcrV)}</td><td>${f2(q.pcrOI)}</td><td>${q.c25 ? q.c25[0] + ' · ' + q.c25[1] + '%' : '–'}</td></tr>`; }).join('');
+      B.innerHTML = `<div class="note" style="font-size:12.5px;padding:6px 10px;border-bottom:1px solid var(--line);display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center"><span><b>odczyt ${dd(V.dk)} ${V.odczyt}</b>${V.dk !== S.day ? ' <span class="mut">(ostatni dostępny)</span>' : ''}</span><span>indeks VIX <b>${f2(V.vix)}</b> · Capital <b>${f2(V.capital)}</b> · baza Capital − F ${dd(refE)} = ${off >= 0 ? '+' : ''}${f2(off)}</span><span>seria: ${E.map(e => btn('e="' + e, dd(e), e === S.vxoE)).join(' ')}</span><span>${btn('m="oi', 'OI', mode === 'oi')} ${btn('m="vol', 'wolumen dnia', mode === 'vol')}</span></div>`
+        + `<svg viewBox="0 0 ${W} ${H + 10}" style="width:100%;height:auto;display:block">${g}</svg>`
+        + `<table class="zgt" style="margin:6px 10px;width:calc(100% - 20px)"><tr><th style="text-align:left">seria</th><th>dni</th><th>F (forward)</th><th>EM (straddle)</th><th>PCR wol.</th><th>PCR OI</th><th>call Δ0,25: strike · IV</th></tr>${ts}</table>`
+        + `<p class="note" style="padding:0 10px 8px">Kontrakty VX: ${Object.entries(V.fut || {}).map(([k, v]) => k.slice(5) + '.' + k.slice(2, 4) + ' ' + f2(v)).join(' · ')}${V.vix > (V.fut ? Object.values(V.fut)[0] : 1e9) ? ' – <b>krzywa odwrócona</b> (indeks powyżej kontraktów)' : ''}. Opcje na VIX rozliczają się do kontraktu VX danej serii, nie do indeksu ani do Capital – strike'i przesunięte o bazę do ceny Capital. Źródło: Barchart, odczyt raz dziennie. Brak historii – pomiar po ~30 sesjach.</p>`;
+      B.querySelectorAll('button[data-e]').forEach(b_ => b_.onclick = () => { S.vxoE = b_.dataset.e; save(); render(true); });
+      B.querySelectorAll('button[data-m]').forEach(b_ => b_.onclick = () => { S.vxoM = b_.dataset.m; save(); render(true); });
+      PX.textContent = `seria ${dd(S.vxoE)} · F ${f2(X.F)} · EM ±${f2(X.em)}`; } } } }
+  // v2.5 okno „Setupy – wyniki z testów”: ten sam stan co baza (arkusz „Baza stref i setupów”) – R po kosztach, przedział 90% (bootstrap po sesjach), kontrola = losowe wejście z tym samym SL/TP
+  { const box = $('stWin'); if (box) { box.hidden = !S.stw;
+    if (S.stw) { const T = [
+        ['Powrót nad VAL dnia, Europa 08–15:30', 'M5; zamknięcie pod rozwijającym się VAL, potem nad; limit long na VAL, SL 0,06 × zakres 5 sesji', 'indeksy: 2R +0,26 (+0,03…+0,52), POC dnia +0,40, 3R +0,42; kontrola −0,04…−0,36; US500 n 8', '97', 'obserwacja', '20.11'],
+        ['Powrót nad VAL 60 min z wolumenem i deltą', 'M5; dołek pod VAL 60 min, zamknięcie nad; wolumen > 1,5 × średnia i delta > 0; SL 0,06 × zakres', 'indeksy Europa 1,6R +0,07 (n 15); bez filtra −0,16 (n 725)', '15 / 725', 'bez przewagi', '20.11'],
+        ['Jak wyżej, SL pod dołkiem, TP POC dnia / 5,8R', 'SL pod dołkiem świecy sygnału', 'US500 z filtrem 5,8R +1,51 (+0,12…+2,77, n 13); indeksy ≈ 0', '13', 'obserwacja (mała próba)', '20.11'],
+        ['Wybicie poprzedniego szczytu / dołka', 'fraktal 2/2, stop na szczycie, SL na dołku, TP 2R / 3R; M5–H4, SPX D1 / W1', 'long −0,1…−0,5 na wszystkich interwałach; short dodatni tylko w spadkowym listopadzie (kontrola tyle samo)', '≈ 15 tys.', 'bez przewagi', '20.11'],
+        ['LR / HR na M1 (ZO, SL 1 pkt za zakresem, TP 2R)', 'seria ≥ 2 świec po świecy przeciwnej, zamknięcie za jej korpusem; OCO', 'US500 −0,10 (n 470), US30+DE40 −0,11; przed kosztami ≈ 0; interwały 2–90 min bez przewagi', '917', 'bez przewagi', '20.11'],
+        ['LR / HR M1 + struktura M5 i M15 zgodne', 'jak wyżej, tylko gdy ostatnia formacja M5 i M15 w kierunku wejścia', 'US500 +0,01 (n 139); US30+DE40 +0,16 (−0,01…+0,33, n 148); przeciw −0,20…−0,24', '287', 'obserwacja', '20.11'],
+        ['Przepływ 0DTE (Option Edge) ≤ −30', 'poziom przepływu instytucjonalnego, odczyty co 5 min', 'opis dnia: korelacja z ruchem od otwarcia 0,71, znak końca = kierunek dnia 18 / 25; nie wyprzedza ceny (w dniu +3,9 pkt lepiej niż średnia dnia)', '25 sesji', 'opis, nie timing', '20.11'],
+        ['Limit z VAL wczoraj (Azja), TP 3,2R', 'limit long na VAL D-1, SL 0,22 ATR', 'indeksy −0,20R; TP 12%, SL 71%', '76', 'bez przewagi', '20.11'],
+        ['Setup S, H1, okno USA 15:30–17:30', 'dopasowanie sygnału do sesji (partia 1)', '+0,60R poza próbą', '40', 'obserwacja', '20.11'],
+        ['Wybicie PDH / PDL ze stopem za poziomem', 'zamknięcie za poziomem w sesji kasowej', '+0,23R (n 117) w próbie; poza próbą 19.11 bez przewagi', '117', 'przewaga w próbie, poza próbą brak', '19.11']];
+      const cl = t => /^bez/.test(t) ? 'stb' : /^przewaga/.test(t) ? 'stp' : /^opis/.test(t) ? 'stk' : 'sto';
+      $('stWinB').innerHTML = `<table><tr><th>setup</th><th>reguły (zamrożone przed testem)</th><th>wynik (R po kosztach)</th><th>n</th><th>status</th><th>test</th></tr>${T.map(r => `<tr><td style="text-align:left">${r[0]}</td><td style="text-align:left;font-family:inherit;font-size:11.5px">${r[1]}</td><td style="text-align:left;font-family:inherit;font-size:11.5px">${r[2]}</td><td>${r[3]}</td><td style="text-align:left"><span class="st ${cl(r[4])}">${r[4]}</span></td><td>${r[5]}</td></tr>`).join('')}</table><p class="note">Dane: DA Flow 16.10–19.11.2026 (20–25 sesji), M1 US500 24 sesje, US30/DE40 11; SPX dziennie. Przewaga = przedział 90% powyżej zera i powyżej kontroli w obu połówkach. Skrypty: research/partia1, research/lr_hr, research/przeplyw. Pomiar, nie rekomendacja.</p>`;
+      $('stWinPx').textContent = `${T.length} setupów`; } } }
+  // v2.4 okno „Przepływ instytucjonalny · opcje SPX 0DTE” (Option Edge, 24 strike'y wokół ceny): 100·(Σ wolumen calli·|delta| − Σ wolumen putów·|delta|)/suma, dzienny wolumen narastający,
+  // odczyt co 5 min w sesji kasowej. Pokazany w skali terminala Ignaca (0,47·nasz − 7,5; kalibracja 127 dni, korelacja 0,75–0,89 zależnie od godziny), progi ±30. Opis, nie sygnał.
+  { const box = $('ofWin'); if (box) { box.hidden = !S.ofw;
+    if (S.ofw) {
+      window.OFLOW = DS.oflow();   // v2.5: z DS
+      const F = (OFLOW.dni || {})[S.day], sc = (OFLOW.meta && OFLOW.meta.skala_ignaca) || [0.47, -7.5], SG = INST === 'VIX' ? -1 : 1;   // v2.7 VIX: przepływ SPX odwrócony (kupno calli SPX = presja w dół na VIX)
+      // v2.5 przed 15:30: jeden odczyt 1 DTE z sesji kasowej D-1 (ta sama seria, która od 15:30 jest 0 DTE) – stan z końca D-1, trzymany do otwarcia; dane: OFLOW.dte1[dzień] = {od, t, raw}
+      const P1 = (OFLOW.dte1 || {})[S.day], s1 = P1 ? Math.round(SG * (sc[0] * P1.raw + sc[1]) * 10) / 10 : null, z1 = v => v > 20 ? ['var(--buy)', 'przewaga kupujących'] : v < -20 ? ['var(--sell)', 'przewaga sprzedających'] : ['var(--mut)', 'strefa ±20'];
+      const pre1 = `<div class="note" style="font-size:12px;padding:6px 10px;border-bottom:1px solid var(--line)" title="Przed otwarciem sesji kasowej Option Edge nie ma odczytów. Pokazujemy jeden odczyt przepływu opcji 1 DTE z końca sesji kasowej poprzedniego dnia – to seria wygasająca dziś, która od 15:30 staje się 0 DTE. Stan z wczoraj, nie z bieżącego poranka; trzymany do 15:30.">Do 15:30: <b>1 DTE z ${P1 ? P1.od.slice(8) + '.' + P1.od.slice(5, 7) + ' ' + P1.t : 'D-1'}</b> (seria wygasająca ${S.day.slice(8)}.${S.day.slice(5, 7)}) → ${P1 ? `<b style="color:${z1(s1)[0]}">${s1}</b> · ${z1(s1)[1]} · surowy ${P1.raw}` : '<span class="mut">brak odczytu 1 DTE dla tej sesji – pobiorę z Option Edge przy podłączonej przeglądarce</span>'} <span class="mut">· stan z wczoraj, nie z rana</span></div>`;
+      if (!F) { $('ofWinB').innerHTML = pre1 + '<p class="note" style="padding:8px 4px">Brak odczytów 0 DTE dla tej sesji (Option Edge zapisuje tylko sesję kasową od 15:30; mamy 16.10–19.11). Przepływ dotyczy opcji SPX – najlepiej czytać go przy US500.</p>'; $('ofWinPx').innerHTML = P1 ? `${S.day.slice(8)}.${S.day.slice(5, 7)} · do 15:30: 1 DTE z D-1 = ${s1}` : ''; }
+      else {
+        const hm = m => String(Math.floor(m / 60) % 24).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0');
+        const pts = F.v.map((v, i) => ({t: hm(F.t0 + i * F.step), raw: SG * v, s: Math.round(SG * (sc[0] * v + sc[1]) * 10) / 10}));
+        const mm = s => { const [h, m] = s.split(':').map(Number); return h * 60 + m; }, bxs = (D.boxes || []).map(b => [mm(b[0]), b[4]]), px = pts.map(p => { const t = mm(p.t); let best = null, bd = 4; for (const [m, c] of bxs) { const dd = Math.abs(m - t); if (dd < bd) { bd = dd; best = c; } } return best; }), okPx = px.filter(Number.isFinite);
+        const W = 940, L = 52, R = 14, Hp = 150, Hf = 190, gap = 26, n = pts.length, xs = i => L + i * (W - L - R) / (n - 1);
+        let g = '';
+        // panel ceny (instrument z wykresu, zamknięcia M5)
+        if (okPx.length > 1) { const lo = Math.min(...okPx), hi = Math.max(...okPx), yp = v => 8 + (hi - v) / ((hi - lo) || 1) * (Hp - 16);
+          g += `<text x="${L}" y="12" font-size="10.5" fill="var(--ink)">Cena ${INST} (zamknięcia M5)</text><text x="4" y="${yp(hi) + 4}" font-size="10" fill="var(--mut)">${PXF(hi)}</text><text x="4" y="${yp(lo) + 4}" font-size="10" fill="var(--mut)">${PXF(lo)}</text>`;
+          let d = ''; px.forEach((v, i) => { if (Number.isFinite(v)) d += (d ? 'L' : 'M') + xs(i).toFixed(1) + ' ' + yp(v).toFixed(1); }); g += `<path d="${d}" fill="none" stroke="var(--ink)" stroke-width="1.5"/>`; }
+        else g += `<text x="${L}" y="40" font-size="10" fill="var(--mut)">Brak świec ${INST} w godzinach sesji kasowej</text>`;
+        // panel przepływu
+        const y0 = Hp + gap + 18, yf = v => y0 + (100 - v) / 200 * Hf;
+        g += `<rect x="${L}" y="${yf(20)}" width="${W - L - R}" height="${yf(-20) - yf(20)}" fill="var(--mut)" opacity=".08"/>`;
+        for (const lv of [100, 60, 30, 20, 0, -20, -30, -60, -100]) g += `<line x1="${L}" x2="${W - R}" y1="${yf(lv)}" y2="${yf(lv)}" stroke="var(--line)" ${Math.abs(lv) === 30 ? 'stroke-dasharray="4 3" stroke="var(--poc)"' : ''} stroke-width="1"/><text x="4" y="${yf(lv) + 4}" font-size="10" fill="var(--mut)">${lv}</text>`;
+        let dS = '', dR = ''; pts.forEach((p, i) => { dS += (i ? 'L' : 'M') + xs(i).toFixed(1) + ' ' + yf(Math.max(-100, Math.min(100, p.s))).toFixed(1); dR += (i ? 'L' : 'M') + xs(i).toFixed(1) + ' ' + yf(Math.max(-100, Math.min(100, p.raw))).toFixed(1); });
+        // kolor wg strefy: zielony powyżej +20, czerwony poniżej −20, szary w strefie ±20 (odcinki dzielone w punktach przejścia przez ±20)
+        const signPath = (key, w, dash, op) => { const P = {up: '', dn: '', mid: ''}, zone = v => v > 20 ? 'up' : v < -20 ? 'dn' : 'mid';
+          for (let i = 1; i < n; i++) { const a0 = Math.max(-100, Math.min(100, pts[i - 1][key])), a1 = Math.max(-100, Math.min(100, pts[i][key])), x0 = xs(i - 1), x1 = xs(i);
+            const cuts = [0, 1]; for (const T of [-20, 20]) if ((a0 - T) * (a1 - T) < 0) cuts.push((T - a0) / (a1 - a0)); cuts.sort((p, q) => p - q);
+            for (let k = 1; k < cuts.length; k++) { const fa = cuts[k - 1], fb = cuts[k], va = a0 + (a1 - a0) * fa, vb = a0 + (a1 - a0) * fb, xa = x0 + (x1 - x0) * fa, xb = x0 + (x1 - x0) * fb;
+              P[zone((va + vb) / 2)] += `M${xa.toFixed(1)} ${yf(va).toFixed(1)}L${xb.toFixed(1)} ${yf(vb).toFixed(1)}`; } }
+          const st = `fill="none" stroke-width="${w}" opacity="${op}" stroke-linecap="round"${dash ? ` stroke-dasharray="${dash}"` : ''}`;
+          return `<path d="${P.mid}" stroke="var(--mut)" ${st}/><path d="${P.up}" stroke="var(--buy)" ${st}/><path d="${P.dn}" stroke="var(--sell)" ${st}/>`; };
+        g += signPath('raw', 1.3, '5 3', .85) + signPath('s', 2.6, '', 1);
+        // legenda i podpisy linii
+        { const lx = L + 6, ly = y0 - 20; g += `<rect x="${lx - 4}" y="${ly - 2}" width="640" height="18" rx="3" fill="var(--panel)" opacity=".9"/>` +
+            `<line x1="${lx}" x2="${lx + 11}" y1="${ly + 7}" y2="${ly + 7}" stroke="var(--buy)" stroke-width="2.6"/><line x1="${lx + 11}" x2="${lx + 22}" y1="${ly + 7}" y2="${ly + 7}" stroke="var(--sell)" stroke-width="2.6"/><text x="${lx + 27}" y="${ly + 11}" font-size="10.5" fill="var(--ink)">Przepływ instytucjonalny (gruba)</text>` +
+            `<line x1="${lx + 360}" x2="${lx + 371}" y1="${ly + 7}" y2="${ly + 7}" stroke="var(--buy)" stroke-width="1.3" stroke-dasharray="5 3"/><line x1="${lx + 371}" x2="${lx + 382}" y1="${ly + 7}" y2="${ly + 7}" stroke="var(--sell)" stroke-width="1.3" stroke-dasharray="5 3"/><text x="${lx + 387}" y="${ly + 11}" font-size="10.5" fill="var(--ink)">Surowy wynik Option Edge (przerywana)</text>`;
+          const lp = pts[pts.length - 1], yl = v => yf(Math.max(-100, Math.min(100, v)));
+          g += `<text x="${W - R - 2}" y="${yl(lp.s) - 5}" text-anchor="end" font-size="10" font-weight="700" fill="${lp.s > 20 ? 'var(--buy)' : lp.s < -20 ? 'var(--sell)' : 'var(--mut)'}">instytucjonalny ${lp.s}</text><text x="${W - R - 2}" y="${yl(lp.raw) + 13}" text-anchor="end" font-size="10" fill="${lp.raw > 20 ? 'var(--buy)' : lp.raw < -20 ? 'var(--sell)' : 'var(--mut)'}">surowy ${lp.raw}</text>` +
+            `<text x="${L + 4}" y="${yf(30) - 3}" font-size="9.5" fill="var(--poc)">próg +30</text><text x="${L + 4}" y="${yf(-30) - 3}" font-size="9.5" fill="var(--poc)">próg −30</text>`; }
+        pts.forEach((p, i) => { if (i % 12 === 0) g += `<text x="${xs(i) - 14}" y="${y0 + Hf + 14}" font-size="10" fill="var(--mut)">${p.t}</text>`; });
+        g += `<rect x="${L}" y="0" width="${W - L - R}" height="${y0 + Hf}" fill="transparent" id="ofHit"/>` + `<line id="ofX" pointer-events="none" x1="0" x2="0" y1="0" y2="${y0 + Hf}" stroke="var(--ink)" stroke-width="1" opacity="0"/>`;
+        const last = pts[pts.length - 1], below = pts.filter(p => p.s <= -30).length, above = pts.filter(p => p.s >= 30).length;
+        // v2.5 reżim dnia: udział odczytów w strefach (od 15:50), średnia i miejsce wśród wszystkich sesji z danymi
+        const P20 = pts.slice(1), shr = f => P20.length ? Math.round(P20.filter(f).length / P20.length * 100) : 0, mean = P20.length ? P20.reduce((a, p) => a + p.s, 0) / P20.length : 0;
+        const allM = Object.entries(OFLOW.dni || {}).map(([d, f]) => { const v = f.v.slice(f.od1545 ? 1 : 4).map(x => SG * (sc[0] * x + sc[1])); return [d, v.length ? v.reduce((a, b) => a + b, 0) / v.length : 0]; }).sort((a, b) => a[1] - b[1]);
+        const rank = allM.findIndex(q => q[0] === S.day) + 1, regime = mean <= -20 ? ['dzień przewagi sprzedających', 'var(--sell)'] : mean >= 20 ? ['dzień przewagi kupujących', 'var(--buy)'] : ['dzień mieszany', 'var(--mut)'];
+        const regHtml = `<div class="note" style="font-size:12px;padding:6px 10px;border-bottom:1px solid var(--line)"><b style="color:${regime[1]}">${regime[0]}</b> · średni przepływ ${mean.toFixed(1).replace('.', ',')} (${rank}. od dołu z ${allM.length} sesji) · czas pod −30: <b>${shr(p => p.s <= -30)}%</b>, nad +30: <b>${shr(p => p.s >= 30)}%</b>, w ±20: ${shr(p => Math.abs(p.s) <= 20)}% <span title="Test 20.11 na 25 sesjach (research/przeplyw): poziom przepływu vs ruch od otwarcia – korelacja 0,71 (dodatnia w 24/25 dniach), znak na koniec = kierunek dnia w 18/25; zmiany przepływu nie wyprzedzają ceny (korelacja zmian 5 min ≈ 0), a po odczycie ≤ −30 cena w kolejnych 60 min wypada lepiej niż średnia tego dnia (+3,9 pkt)."> · <u>opis dnia, nie timing</u></span></div>`;
+        $('ofWinB').innerHTML = pre1 + (SG < 0 ? '<div class="note" style="font-size:12px;padding:6px 10px;border-bottom:1px solid var(--line)"><b>Widok VIX: przepływ opcji SPX odwrócony (× −1)</b> – przewaga kupujących SPX pokazana jako presja w dół na VIX (czerwony), przewaga sprzedających SPX jako presja w górę (zielony). Progi ±30 i ±20 bez zmian.</div>' : '') + regHtml + `<svg viewBox="0 0 ${W} ${y0 + Hf + 20}" width="100%" style="display:block">${g}</svg><div id="ofTip" class="note" style="min-height:1.4em"></div>` +
+          `<p class="note">Kolory: zielony powyżej +20, czerwony poniżej −20, szary w strefie ±20. Odczyty co 5 min, ${pts[0].t}–${last.t} PL. Pod −30: ${below} odczytów, nad +30: ${above}. Option Edge odświeża dane od 15:45 PL – wcześniejsze odczyty to jeszcze stan z poprzedniej sesji, więc ich nie pokazujemy; pierwsze odczyty po 15:45 mało wiarygodne (dzienny wolumen dopiero się zbiera). Źródło: Option Edge (ttechou.com). Opis, nie sygnał.</p>`;
+        $('ofWinPx').innerHTML = `${S.day.slice(8)}.${S.day.slice(5, 7)} · koniec ${last.s} · <span style="color:${regime[1]}">${regime[0]}</span>`;
+        const hit = $('ofHit'), xl = $('ofX'), tip = $('ofTip'), svg = hit && hit.ownerSVGElement;
+        if (hit) { hit.onmousemove = ev => { const r = svg.getBoundingClientRect(), x = (ev.clientX - r.left) / r.width * W, i = Math.max(0, Math.min(n - 1, Math.round((x - L) / ((W - L - R) / (n - 1))))), p = pts[i]; xl.setAttribute('x1', xs(i)); xl.setAttribute('x2', xs(i)); xl.setAttribute('opacity', .5); tip.textContent = `${p.t} PL · przepływ ${p.s} (surowy ${p.raw})` + (Number.isFinite(px[i]) ? ` · ${INST} ${PXF(px[i])}` : ''); }; hit.onmouseleave = () => { xl.setAttribute('opacity', 0); tip.textContent = ''; }; }
+      }
+    } } }
+  // v2.9 okno „Duzi gracze” (ES z NinjaTradera, ticki CME; definicje v1 zamrożone 21.11.2026 – hipoteza, bez testu przewagi):
+  // zlecenie agresywne = transakcje tej samej strony w tej samej milisekundzie; duże = ≥ N kontraktów (50 / 100 / 200).
+  // BTD = (kupno dużych − sprzedaż dużych) w oknie W min / cały wolumen okna · 100; z = względem tych samych minut z innych sesji w danych.
+  // Absorpcja: w minucie duzi sprzedali ≥ 2N netto, a cena (zamknięcie następnej minuty − otwarcie minuty) spadła o ≤ 2 ticki → ▲ (ktoś kupował pasywnie); lustrzanie ▼.
+  // Rozjazd: delta skumulowana dużych zleceń vs reszty transakcji (kontrakty, od 23:00).
+  const bgwDraw = () => { const box = $('bgwWin'); if (box) { box.hidden = !S.bgw;
+    if (S.bgw) { const B = $('bgwWinB'), PX = $('bgwWinPx');
+      if (!/^ESNT/.test(INST)) { B.innerHTML = '<p class="note" style="padding:10px">Okno działa na danych z ticków CME – wybierz instrument <b>ES · NinjaTrader ticki</b> (lub wersję z zegarem Capital). Dla US500 i ES z DA nie ma prawdziwych transakcji.</p>'; PX.textContent = ''; }
+      else if (window.BIGD === undefined) { window.BIGD = null; B.innerHTML = '<p class="note" style="padding:10px">Wczytywanie zleceń…</p>'; fetch('data/ESNT_big.json').then(r => r.json()).then(j => { window.BIGD = j; render(true); }).catch(() => { window.BIGD = {}; render(true); }); }
+      else if (!window.BIGD) B.innerHTML = '<p class="note" style="padding:10px">Wczytywanie zleceń…</p>';
+      else if (!window.BIGD[S.day]) { B.innerHTML = `<p class="note" style="padding:10px">Brak ticków ES dla sesji ${S.day} (mamy: ${Object.keys(window.BIGD).join(', ')}).</p>`; PX.textContent = ''; }
+      else { const BD = window.BIGD[S.day], N = +(S.bgN || 100), Wm = +(S.bgW || 30), ki = {50: 7, 100: 9, 200: 11}[N] || 9, SH = INST === 'ESNTC' ? -1 : 0;
+        const mm = s => { const [h, m] = s.split(':').map(Number); return ((h - 23 + 24) % 24) * 60 + m; };
+        const lc = cols[cols.length - 1], lastIdx = lc.parts ? lc.parts.slice(-1)[0].idx : (lc.last ?? lc.idx), lb = D.boxes[lastIdx], tCut = lb ? mm(lb[0]) + 4 - SH : 1e9;
+        let R = BD.m.map(r => ({t: r[0], k: mm(r[0]) + SH, O: r[1], H: r[2], L: r[3], C: r[4], ba: r[5], sa: r[6], bb: r[ki], sb: r[ki + 1]})).filter(r => r.k - SH <= tCut && (S.rng !== 'rth' || (r.k >= 990 && r.k < 1380)));
+        let O = BD.o.filter(o => o[2] >= N).map(o => ({t: o[0], k: mm(o[0].slice(0, 5)) + SH + (+o[0].slice(6)) / 60, p: o[1], v: o[2], s: o[3]})).filter(o => o.k - SH <= tCut + 1 && (S.rng !== 'rth' || (o.k >= 990 && o.k < 1380)));
+        if (R.length < 5) { B.innerHTML = '<p class="note" style="padding:10px">Za mało minut w widoku.</p>'; PX.textContent = ''; }
+        else { // normy BTD z innych sesji (te same minuty)
+          const btdOf = (rows, i) => { let bb = 0, sb = 0, vv = 0; for (let j = Math.max(0, i - Wm + 1); j <= i; j++) { bb += rows[j].bb; sb += rows[j].sb; vv += rows[j].ba + rows[j].sa; } return vv ? 100 * (bb - sb) / vv : 0; };
+          const norm = {}; for (const [dk, X] of Object.entries(window.BIGD)) { if (dk === S.day) continue; const rr = X.m.map(r => ({k: mm(r[0]), ba: r[5], sa: r[6], bb: r[ki], sb: r[ki + 1]})); rr.forEach((r, i) => { (norm[r.k] = norm[r.k] || []).push(btdOf(rr, i)); }); }
+          let cb = 0, cs = 0;
+          R.forEach((r, i) => { r.btd = btdOf(R, i); const nv = norm[r.k - SH] || []; if (nv.length >= 3) { const mu = nv.reduce((a, x) => a + x, 0) / nv.length, sd = Math.sqrt(nv.reduce((a, x) => a + (x - mu) ** 2, 0) / nv.length) || 1; r.z = (r.btd - mu) / sd; }
+            cb += r.bb - r.sb; cs += (r.ba - r.bb) - (r.sa - r.sb); r.cb = cb; r.cs = cs;
+            const nx = R[i + 1], dp = ((nx ? nx.C : r.C) - r.O) / 0.25, net = r.bb - r.sb; r.abs = net <= -2 * N && dp >= -2 ? 1 : net >= 2 * N && dp <= 2 ? -1 : 0; });
+          // v2.9 przybliżenie: kółko myszy (wokół kursora), przeciąganie = przesuwanie, dwuklik / „całość” = cały zakres
+          const zkey = S.day + INST + S.rng + N + Wm, RA = R, kA0 = R[0].k, kA1 = R[R.length - 1].k + 1; let Z = window.BGZ && window.BGZ.key === zkey ? window.BGZ : null;
+          if (Z) { const Rz = R.filter(r => r.k + 1 > Z.k0 && r.k < Z.k1); if (Rz.length >= 3) { R = Rz; O = O.filter(o => o.k >= Z.k0 && o.k <= Z.k1); } else Z = null; }
+          const W = 1000, L = 56, Rm = 96, n = R.length, x0 = Z ? Z.k0 : R[0].k, x1 = Z ? Z.k1 : R[n - 1].k + 1, xs = k => L + (k - x0) / ((x1 - x0) || 1) * (W - L - Rm), top = 16, Hp = 280;
+          const lo = Math.min(...R.map(r => r.L)), hi = Math.max(...R.map(r => r.H)), pad = (hi - lo) * .04 + .5, yp = v => top + (hi + pad - v) / ((hi - lo + 2 * pad) || 1) * Hp;
+          const vmax = Math.max(N * 4, ...O.map(o => o.v)), rad = v => 2 + 13 * Math.sqrt(v / vmax);
+          let g = '';
+          if (S.rng !== 'rth') { const a = xs(Math.max(990, x0)), b = xs(Math.min(1380, x1)); if (b > a) g += `<rect x="${a}" y="${top}" width="${b - a}" height="${Hp}" fill="var(--line)" opacity=".25"/>`; }
+          { let d = ''; R.forEach((r, i) => d += (i ? 'L' : 'M') + xs(r.k + .5).toFixed(1) + ' ' + yp(r.C).toFixed(1)); g += `<path d="${d}" fill="none" stroke="var(--ink)" stroke-width="1" opacity=".8"/>`; }
+          O.slice().sort((a, b) => b.v - a.v).forEach(o => g += `<circle cx="${xs(o.k).toFixed(1)}" cy="${yp(o.p).toFixed(1)}" r="${rad(o.v).toFixed(1)}" fill="${o.s > 0 ? 'var(--buy)' : 'var(--sell)'}" fill-opacity=".45" stroke="var(--bg)" stroke-width=".6"><title>${o.t} · ${o.s > 0 ? 'kupno po ask' : 'sprzedaż po bid'} ${o.v} kontr. · ${PXF(o.p)}</title></circle>`);
+          O.slice().sort((a, b) => b.v - a.v).slice(0, 6).forEach(o => g += `<text x="${xs(o.k) + rad(o.v) + 2}" y="${yp(o.p) + 3}" font-size="9.5" font-weight="700" fill="${o.s > 0 ? 'var(--buy)' : 'var(--sell)'}">${o.v}</text>`);
+          R.forEach(r => { if (r.abs > 0) g += `<text x="${xs(r.k + .5)}" y="${yp(r.L) + 13}" text-anchor="middle" font-size="11" fill="var(--buy)">▲</text>`; if (r.abs < 0) g += `<text x="${xs(r.k + .5)}" y="${yp(r.H) - 4}" text-anchor="middle" font-size="11" fill="var(--sell)">▼</text>`; });
+          const lb5 = D.boxes.filter(Boolean).slice(-1)[0]; if (lb5) for (const [v, lab, ds] of [[lb5[5], 'VAH', '6 4'], [lb5[6], 'POC', ''], [lb5[7], 'VAL', '6 4']]) if (v > lo - pad && v < hi + pad) g += `<line x1="${L}" x2="${W - Rm}" y1="${yp(v)}" y2="${yp(v)}" stroke="var(--poc)" stroke-width="1" stroke-dasharray="${ds}"/><text x="${W - Rm + 3}" y="${yp(v) + 3.5}" font-size="10" fill="var(--poc)">${lab} ${PXF(v)}</text>`;
+          for (const v of [hi, (hi + lo) / 2, lo]) g += `<text x="4" y="${yp(v) + 4}" font-size="10" fill="var(--mut)">${PXF(v)}</text>`;
+          // BTD
+          const y1 = top + Hp + 14, h1 = 84, bm = Math.max(3, ...R.map(r => Math.abs(r.btd))), yb = v => y1 + h1 / 2 - v / bm * h1 / 2;
+          g += `<line x1="${L}" x2="${W - Rm}" y1="${yb(0)}" y2="${yb(0)}" stroke="var(--line)"/>`;
+          { let dp_ = `M${xs(R[0].k + .5)} ${yb(0)}`; R.forEach(r => dp_ += `L${xs(r.k + .5).toFixed(1)} ${yb(r.btd).toFixed(1)}`); dp_ += `L${xs(R[n - 1].k + .5)} ${yb(0)}Z`;
+            g += `<clipPath id="bgcU"><rect x="0" y="0" width="${W}" height="${yb(0)}"/></clipPath><clipPath id="bgcD"><rect x="0" y="${yb(0)}" width="${W}" height="${h1}"/></clipPath><path d="${dp_}" fill="var(--buy)" opacity=".45" clip-path="url(#bgcU)"/><path d="${dp_}" fill="var(--sell)" opacity=".45" clip-path="url(#bgcD)"/>`; }
+          R.forEach(r => { if (r.z != null && Math.abs(r.z) >= 2) g += `<circle cx="${xs(r.k + .5)}" cy="${yb(r.btd)}" r="1.6" fill="var(--ink)"/>`; });
+          g += `<text x="${L - 4}" y="${y1 + 9}" text-anchor="end" font-size="9.5" fill="var(--mut)">BTD</text><text x="${W - Rm + 3}" y="${yb(bm) + 9}" font-size="9.5" fill="var(--mut)">+${bm.toFixed(0)}%</text><text x="${W - Rm + 3}" y="${yb(-bm)}" font-size="9.5" fill="var(--mut)">−${bm.toFixed(0)}%</text>`;
+          // rozjazd
+          const y2 = y1 + h1 + 14, h2 = 84, cmx = Math.max(10, ...R.flatMap(r => [Math.abs(r.cb), Math.abs(r.cs)])), yc = v => y2 + h2 / 2 - v / cmx * h2 / 2;
+          g += `<line x1="${L}" x2="${W - Rm}" y1="${yc(0)}" y2="${yc(0)}" stroke="var(--line)"/>`;
+          for (const [f, col, lab] of [[r => r.cb, 'var(--poc)', 'duzi'], [r => r.cs, 'var(--mut)', 'reszta']]) { let d = ''; R.forEach((r, i) => d += (i ? 'L' : 'M') + xs(r.k + .5).toFixed(1) + ' ' + yc(f(r)).toFixed(1)); g += `<path d="${d}" fill="none" stroke="${col}" stroke-width="${lab === 'duzi' ? 2 : 1.4}"/><text x="${W - Rm + 3}" y="${yc(f(R[n - 1])) + 3.5}" font-size="10" fill="${col}" font-weight="700">${lab} ${f(R[n - 1]) >= 0 ? '+' : ''}${f(R[n - 1]).toLocaleString('pl-PL')}</text>`; }
+          g += `<text x="${L - 4}" y="${y2 + 9}" text-anchor="end" font-size="9.5" fill="var(--mut)">CVD</text>`;
+          for (let h = Math.ceil(x0 / 60); h * 60 <= x1; h++) { const k = h * 60; if (k >= x0) { const lab = String((h + 23) % 24).padStart(2, '0') + ':00'; if ((x1 - x0) < 600 || h % 2 === 0) g += `<text x="${xs(k) - 12}" y="${y2 + h2 + 13}" font-size="10" fill="var(--mut)">${lab}</text>`; } }
+          g += `<rect id="bgHit" x="${L}" y="0" width="${W - L - Rm}" height="${y2 + h2}" fill="transparent"/><line id="bgX" pointer-events="none" x1="0" x2="0" y1="${top}" y2="${y2 + h2}" stroke="var(--ink)" opacity="0"/>`;
+          const last = R[n - 1], nb = O.filter(o => o.s > 0), ns = O.filter(o => o.s < 0), sum = a => a.reduce((x, o) => x + o.v, 0), nA = R.filter(r => r.abs).length;
+          const seg = (key, vals, cur) => `<span class="seg">${vals.map(v => `<button data-bg="${key}" data-v="${v}" aria-pressed="${String(v) === String(cur)}">${v}</button>`).join('')}</span>`;
+          const hm = k => { const m = Math.round(k - SH); return String((Math.floor(m / 60) + 23) % 24).padStart(2, '0') + ':' + String(((m % 60) + 60) % 60).padStart(2, '0'); };
+          B.innerHTML = `<div class="note" style="display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;padding:6px 10px">próg ${seg('bgN', [50, 100, 200], N)} kontr. · okno BTD ${seg('bgW', [15, 30, 60], Wm)} min · przybliżenie <span class="seg"><button data-bz="in" title="Przybliż (lub kółko myszy na wykresie)">+</button><button data-bz="out" title="Oddal">−</button><button data-bz="all" aria-pressed="${!Z}" title="Cały zakres (lub dwuklik na wykresie)">całość</button></span>${Z ? ` <b>${hm(x0)}–${hm(x1)}</b> <span class="mut">(przeciągnij, aby przesunąć)</span>` : ' <span class="mut">kółko myszy = przybliż, przeciągnij = przesuń</span>'}</div>`
+            + `<div class="note" style="font-size:12.5px;padding:2px 10px 6px;border-bottom:1px solid var(--line)"><b>${last.t}${SH ? ' (zegar Capital)' : ''}:</b> BTD ${last.btd >= 0 ? '+' : '−'}${Math.abs(last.btd).toFixed(1).replace('.', ',')}%${last.z != null ? ` (z ${last.z >= 0 ? '+' : '−'}${Math.abs(last.z).toFixed(1).replace('.', ',')})` : ''} · duże zlecenia w widoku: kupno <b style="color:var(--buy)">${nb.length} / ${sum(nb).toLocaleString('pl-PL')}</b>, sprzedaż <b style="color:var(--sell)">${ns.length} / ${sum(ns).toLocaleString('pl-PL')}</b> kontr. · delta skum. duzi ${last.cb >= 0 ? '+' : ''}${last.cb.toLocaleString('pl-PL')} / reszta ${last.cs >= 0 ? '+' : ''}${last.cs.toLocaleString('pl-PL')} · absorpcje ${nA}</div>`
+            + `<svg viewBox="0 0 ${W} ${y2 + h2 + 18}" width="100%" style="display:block">${g}</svg><div id="bgTip" class="note" style="min-height:1.4em;padding:0 10px"></div>`
+            + `<div class="note" style="display:flex;flex-wrap:wrap;gap:4px 14px;padding:2px 10px"><span><b style="color:var(--buy)">●</b> kupno po ask ≥ ${N}</span><span><b style="color:var(--sell)">●</b> sprzedaż po bid ≥ ${N}</span><span>▲▼ absorpcja (duzi naciskają, cena stoi)</span><span>BTD: saldo dużych w oknie ${Wm} min, % wolumenu; • |z| ≥ 2 vs te same minuty innych sesji</span><span>CVD: <b style="color:var(--poc)">duzi</b> vs <b>reszta</b></span></div>`
+            + `<p class="note" style="padding:4px 10px 8px"><b>Hipoteza, bez testu przewagi.</b> Definicje v1 (21.11.2026): zlecenie agresywne = transakcje tej samej strony w tej samej milisekundzie (strona z bid/ask przy transakcji); absorpcja = netto ≥ 2·${N} kontr. dużych w minucie przy ruchu ceny w ich stronę ≤ 2 ticki do końca następnej minuty. Zlecenia z limitem (pasywne) są niewidoczne – absorpcja to ślad po nich. Ticki ES 12-26 z NinjaTradera (dane CME tylko do użytku własnego), sesje ${Object.keys(window.BIGD).map(k => k.slice(8) + '.' + k.slice(5, 7)).join(', ')}. Normy z ${Object.keys(window.BIGD).length - 1} innych sesji – mało, z-score orientacyjny.</p>`;
+          PX.textContent = `próg ${N} · ${last.t} · BTD ${last.btd >= 0 ? '+' : '−'}${Math.abs(last.btd).toFixed(0)}%`;
+          B.querySelectorAll('[data-bg]').forEach(b => b.onclick = () => { S[b.dataset.bg] = +b.dataset.v; save(); render(true); });
+          // przerysowanie tylko tego okna, najwyżej raz na klatkę (kółko myszy wysyła wiele zdarzeń)
+          const sched = () => { if (window.BGW_RAF) return; window.BGW_RAF = requestAnimationFrame(() => { window.BGW_RAF = 0; (window.BGW_REDRAW || (() => render(true)))(); }); };
+          const curZ = () => window.BGZ && window.BGZ.key === zkey ? [window.BGZ.k0, window.BGZ.k1] : [kA0, kA1];
+          const setZ = (a0, a1) => { const w = Math.max(10, Math.min(kA1 - kA0, a1 - a0)); let s0 = Math.max(kA0, Math.min(a0, kA1 - w)); window.BGZ = (w >= kA1 - kA0 - .01) ? null : {key: zkey, k0: s0, k1: s0 + w}; sched(); };
+          B.querySelectorAll('[data-bz]').forEach(b => b.onclick = () => { const c = (x0 + x1) / 2, w = x1 - x0; if (b.dataset.bz === 'all') { window.BGZ = null; sched(); } else setZ(c - w * (b.dataset.bz === 'in' ? .3 : .8), c + w * (b.dataset.bz === 'in' ? .3 : .8)); });
+          const hit = $('bgHit'), xl = $('bgX'), tip = $('bgTip'), svg = hit && hit.ownerSVGElement;
+          if (hit) { hit.onmousemove = ev => { const rc = svg.getBoundingClientRect(), x = (ev.clientX - rc.left) / rc.width * W, k = x0 + (x - L) / (W - L - Rm) * (x1 - x0); let r = R[0]; for (const q of R) if (Math.abs(q.k + .5 - k) < Math.abs(r.k + .5 - k)) r = q;
+              xl.setAttribute('x1', xs(r.k + .5)); xl.setAttribute('x2', xs(r.k + .5)); xl.setAttribute('opacity', .45);
+              const near = O.filter(o => Math.abs(o.k - (r.k + .5)) <= .5); tip.textContent = `${r.t} · C ${PXF(r.C)} · wolumen ${(r.ba + r.sa).toLocaleString('pl-PL')} (delta ${(r.ba - r.sa).toLocaleString('pl-PL')}) · duzi: kupno ${r.bb}, sprzedaż ${r.sb} · BTD ${r.btd.toFixed(1)}%${r.z != null ? ' (z ' + r.z.toFixed(1) + ')' : ''}${r.abs ? ' · absorpcja ' + (r.abs > 0 ? 'sprzedaży ▲' : 'kupna ▼') : ''}${near.length ? ' · ' + near.map(o => (o.s > 0 ? 'K' : 'S') + o.v + '@' + PXF(o.p)).join(' ') : ''}`; };
+            hit.onmouseleave = () => xl.setAttribute('opacity', 0);
+            const kAt = ev => { const rc = svg.getBoundingClientRect(); return x0 + ((ev.clientX - rc.left) / rc.width * W - L) / (W - L - Rm) * (x1 - x0); };
+            hit.addEventListener('wheel', ev => { ev.preventDefault(); ev.stopPropagation(); const [c0, c1] = curZ(), rc = svg.getBoundingClientRect(), fx = Math.max(0, Math.min(1, ((ev.clientX - rc.left) / rc.width * W - L) / (W - L - Rm))), k = c0 + fx * (c1 - c0);
+              const dy = ev.deltaY * (ev.deltaMode === 1 ? 33 : ev.deltaMode === 2 ? 400 : 1), f = Math.exp(Math.max(-1.2, Math.min(1.2, dy * .003))); setZ(k - (k - c0) * f, k + (c1 - k) * f); }, {passive: false});
+            hit.ondblclick = () => { window.BGZ = null; sched(); };
+            // przeciąganie: przesuwanie na żywo (przerysowanie co klatkę), bez czekania na puszczenie przycisku
+            // stan przeciągania poza elementem (okno jest przerysowywane w trakcie), nasłuch na całym dokumencie
+            hit.style.cursor = window.BGZ ? 'grab' : 'crosshair';
+            hit.onpointerdown = ev => { ev.stopPropagation(); ev.preventDefault(); const [c0, c1] = curZ(); window.BGW_DRAG = {x: ev.clientX, a: c0, b: c1, w: svg.getBoundingClientRect().width}; };
+            window.BGW_DMOVE = ev => { const d = window.BGW_DRAG; if (!d || !window.BGZ) return; const dx = ev.clientX - d.x, dk = -dx / d.w * W / (W - L - Rm) * (d.b - d.a); setZ(d.a + dk, d.b + dk); };
+            if (!window.BGW_DL) { window.BGW_DL = 1; const doc = box.ownerDocument; const mv = ev => { if (window.BGW_DRAG) window.BGW_DMOVE(ev); }, up = ev => { if (window.BGW_DRAG) { window.BGW_DMOVE(ev); window.BGW_DRAG = null; } };
+              for (const t of [window, ...[...POPD].map(d => d.defaultView)]) { t.addEventListener('pointermove', mv); t.addEventListener('pointerup', up); } window.BGW_MV = mv; window.BGW_UP = up; }
+            if (box.ownerDocument !== document && !box.ownerDocument.BGW_L) { box.ownerDocument.BGW_L = 1; box.ownerDocument.defaultView.addEventListener('pointermove', window.BGW_MV); box.ownerDocument.defaultView.addEventListener('pointerup', window.BGW_UP); } }
+        } } } } }; bgwDraw(); window.BGW_REDRAW = bgwDraw;
+  // v2.11 okno „Opcje 3D · OI” (23.11.2026): łańcuchy SPX i VIX z Barcharta (data/oi3d.json), oś X = strike, oś Y = termin (kolejne serie, nie kalendarz), oś Z = OI.
+  // Widok 3D (obrót przeciąganiem, kółko = przybliżenie, podgląd po najechaniu) albo mapa cieplna. Miara: call w górę / put w dół, tylko call, tylko put, netto C−P.
+  // Skala: liczba kontraktów albo % OI danej serii (porównuje kształt rozkładu między krótkimi i długimi terminami).
+  { const box = $('o3wWin'); if (box) { box.hidden = !S.o3w;
+    if (S.o3w) { const B = $('o3wWinB'), PX = $('o3wWinPx');
+      if (window.O3D === undefined) { window.O3D = null; B.innerHTML = '<p class="note" style="padding:10px">Wczytywanie łańcuchów…</p>'; fetch('data/oi3d.json').then(r => r.json()).then(j => { window.O3D = j; render(true); }).catch(() => { window.O3D = {err: 1}; render(true); }); }
+      else if (!window.O3D) B.innerHTML = '<p class="note" style="padding:10px">Wczytywanie łańcuchów…</p>';
+      else if (window.O3D.err) B.innerHTML = '<p class="note" style="padding:10px">Brak pliku z łańcuchami opcji.</p>';
+      else { const O = window.O3D, ins = S.o3i || 'SPX', ms = S.o3m || 'cp', sc = S.o3s || 'abs', vw = S.o3v || '3d';
+        const R = window.O3R = window.O3R || {yaw: -0.65, pitch: 0.55, zoom: 1};
+        const dmy = d => d.slice(8) + '.' + d.slice(5, 7) + '.' + d.slice(2, 4), fmt = v => Math.round(v).toLocaleString('pl-PL');
+        const seg = (key, cur, opts) => '<span class="seg">' + opts.map(([v, l]) => `<button data-${key}="${v}" aria-pressed="${v === cur}">${l}</button>`).join('') + '</span>';
+        PX.textContent = `stan ${O.asof} · SPX ${O.spot.SPX.toFixed(2)} · VIX ${O.spot.VIX.toFixed(2)}`;
+        B.innerHTML = `<div class="o3f">${seg('o3i', ins, [['SPX', 'SPX'], ['VIX', 'VIX'], ['B', 'razem']])}${seg('o3v', vw, [['3d', '3D'], ['hm', 'mapa cieplna']])}${seg('o3m', ms, [['cp', 'call ↑ / put ↓'], ['c', 'call'], ['p', 'put'], ['net', 'netto C−P']])}${seg('o3s', sc, [['abs', 'kontrakty'], ['rel', '% serii']])}<button class="cbtn" id="o3Rst" title="Domyślny kąt i przybliżenie">reset widoku</button></div><div id="o3Box" style="position:relative"><canvas id="o3Cv" style="display:block;width:100%;cursor:grab;touch-action:none"></canvas><div id="o3Tip" class="o3tip" hidden></div></div><div id="o3Sum"></div><p class="note" style="padding:2px 12px 8px">OI z Barcharta (otwarte pozycje na koniec poprzedniej sesji, dzisiejsze zmiany pojawią się jutro). SPX zebrany w kubełki po 50 pkt, VIX po strike'ach. Oś terminów to kolejne serie, nie odstępy kalendarzowe. Linia przerywana = bieżąca cena.</p>`;
+        B.querySelectorAll('[data-o3i],[data-o3v],[data-o3m],[data-o3s]').forEach(b => b.onclick = () => { for (const k of ['o3i', 'o3v', 'o3m', 'o3s']) if (b.dataset[k] !== undefined) S[k] = b.dataset[k]; save(); render(true); });
+        $('o3Rst').onclick = () => { Object.assign(R, {yaw: -0.65, pitch: 0.55, zoom: 1}); window.O3_REDRAW && window.O3_REDRAW(); };
+        const cs = getComputedStyle(box), col = n => cs.getPropertyValue(n).trim() || '#888', CB = col('--buy'), CS = col('--sell'), INK = col('--ink'), MUT = col('--mut'), LINE = col('--line');
+        // dane: dla każdej serii wartości call/put (opcjonalnie % OI serii)
+        const prep = s => { const X = O[s], ne = X.exp.length, nk = X.k.length, val = [];
+          for (let i = 0; i < ne; i++) { const tc = X.c[i].reduce((a, b) => a + b, 0) || 1, tp = X.p[i].reduce((a, b) => a + b, 0) || 1, tt = tc + tp; val.push(X.k.map((k, j) => { const c = X.c[i][j], p = X.p[i][j], d = sc === 'rel' ? tt / 100 : 1;
+            return {c: c / d, p: p / d, rc: c, rp: p}; })); }
+          let mx = 0; val.forEach(r => r.forEach(v => { mx = Math.max(mx, ms === 'c' ? v.c : ms === 'p' ? v.p : ms === 'net' ? Math.abs(v.c - v.p) : Math.max(v.c, v.p)); }));
+          return {s, X, ne, nk, val, mx: mx || 1, spot: O.spot[s]}; };
+        const SETS = ins === 'B' ? [prep('SPX'), prep('VIX')] : [prep(ins)];
+        const cv = $('o3Cv'), tip = $('o3Tip'), dpr = (cv.ownerDocument.defaultView || window).devicePixelRatio || 1;
+        const kIdx = (D, x) => { const K = D.X.k; let j = 0; while (j < K.length - 1 && K[j + 1] <= x) j++; return j + (K[j + 1] ? (x - K[j]) / (K[j + 1] - K[j]) : 0); };
+        let PICK = [];
+        const draw = () => { const W = cv.clientWidth || 900, H = Math.round(Math.min(560, Math.max(380, W * 0.55))); cv.style.height = H + 'px'; cv.width = W * dpr; cv.height = H * dpr;
+          const g = cv.getContext('2d'); g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, W, H); g.font = '11px system-ui,sans-serif'; PICK = [];
+          const n = SETS.length, pw = W / n;
+          SETS.forEach((D, si) => { const ox = pw * si + pw / 2;
+            if (vw === 'hm') { // mapa cieplna: wiersze = serie, kolumny = strike
+              const L = 74, T = 26, Wd = pw - L - 14, Hd = H - T - 40, cw = Wd / D.nk, rh = Hd / D.ne, x0 = pw * si + L;
+              g.fillStyle = INK; g.fillText(D.s, x0, 16);
+              for (let i = 0; i < D.ne; i++) { g.fillStyle = MUT; g.textAlign = 'right'; g.fillText(dmy(D.X.exp[i]), x0 - 6, T + rh * (i + .5) + 4); g.textAlign = 'left';
+                for (let j = 0; j < D.nk; j++) { const v = D.val[i][j], z = ms === 'c' ? v.c : ms === 'p' ? v.p : ms === 'net' ? v.c - v.p : v.c - v.p, a = Math.min(1, Math.sqrt(Math.abs(z) / D.mx));
+                  const cc = ms === 'p' ? CS : ms === 'c' ? CB : z >= 0 ? CB : CS; g.globalAlpha = .06 + .94 * a; g.fillStyle = cc; g.fillRect(x0 + j * cw + .5, T + i * rh + .5, Math.max(1, cw - 1), Math.max(1, rh - 1)); g.globalAlpha = 1;
+                  PICK.push({x: x0 + (j + .5) * cw, y: T + (i + .5) * rh, r: Math.max(cw, rh) / 2 + 1, D, i, j}); } }
+              const step = Math.ceil(D.nk / Math.max(4, Wd / 46)); g.fillStyle = MUT; g.textAlign = 'center';
+              for (let j = 0; j < D.nk; j += step) g.fillText(String(D.X.k[j]), x0 + (j + .5) * cw, T + Hd + 14); g.textAlign = 'left';
+              const sx = x0 + (kIdx(D, D.spot) + .5) * cw; g.strokeStyle = INK; g.setLineDash([4, 3]); g.beginPath(); g.moveTo(sx, T - 4); g.lineTo(sx, T + Hd + 2); g.stroke(); g.setLineDash([]);
+              g.fillStyle = INK; g.textAlign = 'center'; g.fillText(D.s + ' ' + D.spot, sx, T + Hd + 28); g.textAlign = 'left';
+              return; }
+            // 3D: współrzędne świata x∈[-1,1] (strike), y∈[-1,1] (termin), z (OI)
+            const cy = Math.cos(R.yaw), sy = Math.sin(R.yaw), cp = Math.cos(R.pitch), sp = Math.sin(R.pitch), S0 = Math.min(pw, H) * 0.36 * R.zoom, oy = H * 0.55;
+            const P = (x, y, z) => { const X1 = x * cy - y * sy, Y1 = x * sy + y * cy; return [ox + S0 * X1, oy - S0 * (z * cp - Y1 * sp), Y1 * cp + z * sp]; };
+            const kx = j => -1 + 2 * j / Math.max(1, D.nk - 1), ey = i => -1 + 2 * i / Math.max(1, D.ne - 1), zs = 0.9 / D.mx;
+            // podłoga
+            g.strokeStyle = LINE; g.lineWidth = 1; for (let i = 0; i < D.ne; i++) { const a = P(-1, ey(i), 0), b = P(1, ey(i), 0); g.beginPath(); g.moveTo(a[0], a[1]); g.lineTo(b[0], b[1]); g.stroke(); }
+            { const a = P(-1, -1, 0), b = P(-1, 1, 0), c = P(1, -1, 0), d = P(1, 1, 0); g.beginPath(); g.moveTo(a[0], a[1]); g.lineTo(b[0], b[1]); g.moveTo(c[0], c[1]); g.lineTo(d[0], d[1]); g.stroke(); }
+            // linia ceny bieżącej
+            { const sx = kx(kIdx(D, D.spot)), a = P(sx, -1.05, 0), b = P(sx, 1.05, 0); g.strokeStyle = INK; g.setLineDash([5, 4]); g.lineWidth = 1.5; g.beginPath(); g.moveTo(a[0], a[1]); g.lineTo(b[0], b[1]); g.stroke(); g.setLineDash([]); g.lineWidth = 1;
+              g.fillStyle = INK; g.fillText(D.s + ' ' + D.spot, b[0] + 4, b[1] - 4); }
+            // słupki (malarz: od najdalszych)
+            const bars = []; const bw = Math.max(1.5, Math.min(9, S0 * 2 / D.nk * 0.7));
+            for (let i = 0; i < D.ne; i++) for (let j = 0; j < D.nk; j++) { const v = D.val[i][j], x = kx(j), y = ey(i);
+              const segs = ms === 'c' ? [[v.c, CB]] : ms === 'p' ? [[v.p, CS]] : ms === 'net' ? [[v.c - v.p, v.c >= v.p ? CB : CS]] : [[v.c, CB], [-v.p, CS]];
+              for (const [z, cc] of segs) { if (!z) continue; const a = P(x, y, 0), b = P(x, y, z * zs); bars.push({a, b, cc, d: a[2], i, j}); } }
+            bars.sort((p, q) => p.d - q.d); g.lineCap = 'butt'; g.lineWidth = bw;
+            for (const r of bars) { g.strokeStyle = r.cc; g.globalAlpha = .85; g.beginPath(); g.moveTo(r.a[0], r.a[1]); g.lineTo(r.b[0], r.b[1]); g.stroke(); PICK.push({x: r.b[0], y: r.b[1], r: 9, D, i: r.i, j: r.j}); }
+            g.globalAlpha = 1; g.lineWidth = 1;
+            // etykiety osi
+            g.fillStyle = MUT; const st = Math.ceil(D.nk / 7); for (let j = 0; j < D.nk; j += st) { const p = P(kx(j), 1.12, 0); g.textAlign = 'center'; g.fillText(String(D.X.k[j]), p[0], p[1] + 10); }
+            const se = Math.ceil(D.ne / 8); for (let i = 0; i < D.ne; i += se) { const p = P(1.1, ey(i), 0); g.textAlign = 'left'; g.fillText(dmy(D.X.exp[i]), p[0] + 2, p[1] + 3); }
+            g.textAlign = 'left'; g.fillStyle = INK; g.font = '600 12px system-ui,sans-serif'; g.fillText(D.s, pw * si + 10, 18); g.font = '11px system-ui,sans-serif';
+            g.fillStyle = MUT; g.fillText('najwyższy słupek: ' + (sc === 'rel' ? D.mx.toFixed(1) + '% serii' : fmt(D.mx) + ' kontr.'), pw * si + 10, 34); }); };
+        window.O3_REDRAW = draw; draw();
+        // podsumowanie: największe skupiska OI (call, put) w całym łańcuchu
+        { let h = '<div class="o3s">'; for (const D of SETS) { const agg = D.X.k.map((k, j) => ({k, c: D.X.c.reduce((a, r) => a + r[j], 0), p: D.X.p.reduce((a, r) => a + r[j], 0)}));
+            const top = (f) => agg.slice().sort((a, b) => b[f] - a[f]).slice(0, 4).map(a => `${a.k} (${fmt(a[f] / 1000)} tys.)`).join(', ');
+            const tc = agg.reduce((a, b) => a + b.c, 0), tp = agg.reduce((a, b) => a + b.p, 0);
+            h += `<div><b>${D.s}</b> · OI call ${fmt(tc / 1000)} tys., put ${fmt(tp / 1000)} tys. (put/call ${(tp / tc).toFixed(2)}) · największe call: ${top('c')} · największe put: ${top('p')}</div>`; }
+          $('o3Sum').innerHTML = h + '</div>'; }
+        // obrót, przybliżenie, podgląd
+        const doc = cv.ownerDocument;
+        cv.onpointerdown = e => { if (vw !== '3d') return; cv.setPointerCapture(e.pointerId); cv.style.cursor = 'grabbing'; window.O3_DRAG = {x: e.clientX, y: e.clientY, yaw: R.yaw, pitch: R.pitch}; tip.hidden = true; };
+        cv.onpointerup = cv.onpointercancel = () => { window.O3_DRAG = null; cv.style.cursor = 'grab'; };
+        let raf = 0; cv.onpointermove = e => { const dg = window.O3_DRAG;
+          if (dg) { R.yaw = dg.yaw + (e.clientX - dg.x) * 0.008; R.pitch = Math.max(0.05, Math.min(1.45, dg.pitch + (e.clientY - dg.y) * 0.006)); if (!raf) raf = (doc.defaultView || window).requestAnimationFrame(() => { raf = 0; draw(); }); return; }
+          const rc = cv.getBoundingClientRect(), mx = e.clientX - rc.left, my = e.clientY - rc.top; let best = null, bd = 1e9;
+          for (const p of PICK) { const d = Math.hypot(p.x - mx, p.y - my); if (d < p.r && d < bd) { bd = d; best = p; } }
+          if (!best) { tip.hidden = true; return; } const v = best.D.val[best.i][best.j], X = best.D.X;
+          tip.hidden = false; tip.textContent = `${best.D.s} · seria ${dmy(X.exp[best.i])} · strike ${X.k[best.j]} · call ${fmt(v.rc)} · put ${fmt(v.rp)} · netto ${fmt(v.rc - v.rp)}${sc === 'rel' ? ` · ${v.c.toFixed(1)}% / ${v.p.toFixed(1)}% serii` : ''}`;
+          tip.style.left = Math.min(rc.width - 260, mx + 12) + 'px'; tip.style.top = (my + 14) + 'px'; };
+        cv.onpointerleave = () => { tip.hidden = true; };
+        cv.onwheel = e => { if (vw !== '3d') return; e.preventDefault(); R.zoom = Math.max(0.5, Math.min(3, R.zoom * (e.deltaY < 0 ? 1.1 : 1 / 1.1))); if (!raf) raf = (doc.defaultView || window).requestAnimationFrame(() => { raf = 0; draw(); }); };
+      } } } }
+  // v2.10 okno „Strach i chciwość” (indeks ttechou v1, 21.11.2026; wzorowany na CNN Fear & Greed, liczony z danych Barchart od 2011):
+  // 8 składników = percentyl w oknie 504 sesji: momentum (SPX/MA125), zmienność (VIX/MA50, odwr.), put/call CBOE (MA5, odwr.), % S&P nad MA50, TRIN (MA10, odwr.),
+  // popyt na obligacje śmieciowe (HYG − IEF, 20 dni), bezpieczna przystań (SPY − TLT, 20 dni), struktura VIX/VIX3M (odwr.). Indeks = średnia. Test historyczny w oknie.
+  { const box = $('fgwWin'); if (box) { box.hidden = !S.fgw;
+    if (S.fgw) { const B = $('fgwWinB'), PX = $('fgwWinPx');
+      if (window.FGD === undefined) { window.FGD = null; B.innerHTML = '<p class="note" style="padding:10px">Wczytywanie indeksu…</p>'; fetch('data/fg.json').then(r => r.json()).then(j => { window.FGD = j; render(true); }).catch(() => { window.FGD = {rows: []}; render(true); }); }
+      else if (!window.FGD || !window.FGD.rows.length) B.innerHTML = '<p class="note" style="padding:10px">Wczytywanie indeksu…</p>';
+      else { const F = window.FGD, RW = F.rows, K = F.K, KN = {mom: 'Momentum (MA125)', vol: 'VIX od MA50', pc: 'Put/call 5 dni', str: '% S&P nad MA50', brd: 'TRIN 10 dni', junk: 'Junk vs skarbowe', safe: 'Akcje vs obligacje', term: 'VIX / VIX3M'};
+        let ix = RW.length - 1; while (ix > 0 && RW[ix][0] > S.day) ix--; const cur = RW[ix];
+        const zone = v => v < 25 ? ['skrajny strach', 'var(--sell)'] : v < 45 ? ['strach', '#e8862a'] : v <= 55 ? ['neutralnie', 'var(--mut)'] : v <= 75 ? ['chciwość', '#7cb342'] : ['skrajna chciwość', 'var(--buy)'];
+        const ago = n => { const t = RW[Math.max(0, ix - n)]; return t ? t[1] : null; }, dmy = d => d.slice(8) + '.' + d.slice(5, 7) + '.' + d.slice(0, 4);
+        // tarcza
+        const W = 1000, cx = 170, cy = 168, r0 = 92, r1 = 140, ang = v => Math.PI * (1 - v / 100), pt = (v, r) => [cx + r * Math.cos(ang(v)), cy - r * Math.sin(ang(v))];
+        let g = ''; for (const [a, b, col] of [[0, 25, 'var(--sell)'], [25, 45, '#e8862a'], [45, 55, 'var(--line)'], [55, 75, '#7cb342'], [75, 100, 'var(--buy)']]) { const [x0, y0] = pt(a, r1), [x1, y1] = pt(b, r1), [x2, y2] = pt(b, r0), [x3, y3] = pt(a, r0);
+          g += `<path d="M${x0} ${y0} A${r1} ${r1} 0 0 1 ${x1} ${y1} L${x2} ${y2} A${r0} ${r0} 0 0 0 ${x3} ${y3}Z" fill="${col}" opacity="${a <= cur[1] && cur[1] < b ? .95 : .3}"/>`; }
+        for (const v of [0, 25, 50, 75, 100]) { const [x, y] = pt(v, r1 + 12); g += `<text x="${x}" y="${y + 4}" text-anchor="middle" font-size="11" fill="var(--mut)">${v}</text>`; }
+        { const [x, y] = pt(cur[1], r1 - 8); g += `<line x1="${cx}" y1="${cy}" x2="${x}" y2="${y}" stroke="var(--ink)" stroke-width="5" stroke-linecap="round"/><circle cx="${cx}" cy="${cy}" r="9" fill="var(--ink)"/>`; }
+        const [zl, zc] = zone(cur[1]); g += `<text x="${cx}" y="${cy + 46}" text-anchor="middle" font-size="40" font-weight="800" fill="var(--ink)">${cur[1]}</text><text x="${cx}" y="${cy + 68}" text-anchor="middle" font-size="14" font-weight="700" fill="${zc}">${zl}</text>`;
+        // historia przy tarczy
+        const hrow = (lab, v, y) => { if (v == null) return ''; const [z, c] = zone(v); return `<text x="345" y="${y}" font-size="12" fill="var(--mut)">${lab}</text><text x="470" y="${y}" font-size="12" font-weight="700" fill="${c}">${v} · ${z}</text>`; };
+        g += `<text x="345" y="44" font-size="13" font-weight="700" fill="var(--ink)">Stan na ${dmy(cur[0])} (zamknięcie)</text>` + hrow('poprzednia sesja', ago(1), 70) + hrow('tydzień temu', ago(5), 92) + hrow('miesiąc temu', ago(21), 114) + hrow('rok temu', ago(252), 136);
+        // składniki
+        if (cur.length > 3) K.forEach((k, j) => { const v = cur[3 + j], y = 34 + j * 22, [z, c] = zone(v); g += `<text x="${W - 196}" y="${y + 9}" text-anchor="end" font-size="11" fill="var(--mut)">${KN[k].replace('&', '&amp;')}</text><rect x="${W - 188}" y="${y}" width="150" height="12" rx="3" fill="var(--line)" opacity=".5"/><rect x="${W - 188}" y="${y}" width="${1.5 * v}" height="12" rx="3" fill="${c}"/><text x="${W - 32}" y="${y + 10}" font-size="11" font-weight="700" fill="${c}">${v}</text>`; });
+        // wykresy: indeks + S&P 500 (dwa panele, jedna oś każdy)
+        const rng = S.fgR || '1y', nb = {'6m': 126, '1y': 252, '3y': 756, 'all': 1e9}[rng] || 252; let V = RW.slice(0, ix + 1); { const d0 = new Date(cur[0]); d0.setDate(d0.getDate() - (nb > 1e8 ? 99999 : nb * 1.45)); const s0 = d0.toISOString().slice(0, 10); V = V.filter(r => r[0] >= s0); }
+        const L = 50, Rm = 70, xs = i => L + i / Math.max(1, V.length - 1) * (W - L - Rm), y1 = 290, h1 = 150, yi = v => y1 + (100 - v) / 100 * h1;
+        for (const [a, b, col] of [[0, 25, 'var(--sell)'], [75, 100, 'var(--buy)']]) g += `<rect x="${L}" y="${yi(b)}" width="${W - L - Rm}" height="${yi(a) - yi(b)}" fill="${col}" opacity=".08"/>`;
+        for (const v of [25, 50, 75]) g += `<line x1="${L}" x2="${W - Rm}" y1="${yi(v)}" y2="${yi(v)}" stroke="var(--line)" stroke-dasharray="4 4"/><text x="${L - 6}" y="${yi(v) + 4}" text-anchor="end" font-size="10" fill="var(--mut)">${v}</text>`;
+        { let d = ''; V.forEach((r, i) => d += (i ? 'L' : 'M') + xs(i).toFixed(1) + ' ' + yi(r[1]).toFixed(1)); g += `<path d="${d}" fill="none" stroke="#2f8fcf" stroke-width="1.6"/>`; }
+        V.forEach((r, i) => { if (r[1] <= 10) g += `<circle cx="${xs(i)}" cy="${yi(r[1])}" r="2.6" fill="var(--sell)"/>`; });
+        g += `<text x="${L}" y="${y1 - 8}" font-size="11.5" font-weight="700" fill="#2f8fcf">Indeks strachu i chciwości (czerwone kropki: ≤ 10)</text>`;
+        const y2 = y1 + h1 + 30, h2 = 130, lo = Math.min(...V.map(r => r[2])), hi = Math.max(...V.map(r => r[2])), yp = v => y2 + (hi - v) / ((hi - lo) || 1) * h2;
+        { let d = ''; V.forEach((r, i) => d += (i ? 'L' : 'M') + xs(i).toFixed(1) + ' ' + yp(r[2]).toFixed(1)); g += `<path d="${d}" fill="none" stroke="var(--vwap)" stroke-width="1.6"/>`; }
+        V.forEach((r, i) => { if (r[1] <= 10) g += `<line x1="${xs(i)}" x2="${xs(i)}" y1="${y2}" y2="${y2 + h2}" stroke="var(--sell)" opacity=".18"/>`; });
+        for (const v of [hi, lo]) g += `<text x="${L - 6}" y="${yp(v) + 4}" text-anchor="end" font-size="10" fill="var(--mut)">${Math.round(v)}</text>`;
+        g += `<text x="${L}" y="${y2 - 8}" font-size="11.5" font-weight="700" fill="var(--vwap)">S&amp;P 500 (zamknięcie)</text>`;
+        const nl = Math.min(10, V.length); for (let q = 0; q < nl; q++) { const i = Math.round(q / (nl - 1 || 1) * (V.length - 1)); g += `<text x="${xs(i)}" y="${y2 + h2 + 16}" text-anchor="middle" font-size="10" fill="var(--mut)">${V[i][0].slice(5, 7)}.${V[i][0].slice(2, 4)}</text>`; }
+        g += `<rect id="fgHit" x="${L}" y="${y1}" width="${W - L - Rm}" height="${y2 + h2 - y1}" fill="transparent"/><line id="fgX" pointer-events="none" x1="0" x2="0" y1="${y1}" y2="${y2 + h2}" stroke="var(--ink)" opacity="0"/>`;
+        const T = F.test || {wyniki: [], epizody10: []}, f2 = v => (v >= 0 ? '+' : '−') + Math.abs(v).toFixed(2).replace('.', ',');
+        const tb = T.wyniki.map(w => `<tr><td style="text-align:left">${w[0]}</td><td>${w[1]}</td><td>${w[2]} / ${w[3]}</td><td>${f2(w[4])}%</td><td>${f2(w[5])}%</td><td style="font-weight:700;color:${w[7] > 0 ? 'var(--buy)' : w[8] < 0 ? 'var(--sell)' : 'inherit'}">${f2(w[6])}</td><td>[${f2(w[7])}; ${f2(w[8])}]</td><td>${w[9]}% / ${w[10]}%</td></tr>`).join('');
+        const ep = T.epizody10.map(e => `<tr><td style="text-align:left">${dmy(e[0])}</td><td>${e[1]}</td><td>${e[2] == null ? '–' : f2(e[2]) + '%'}</td><td>${e[3] == null ? '–' : f2(e[3]) + '%'}</td><td>${e[4] == null ? '–' : f2(e[4]) + '%'}</td></tr>`).join('');
+        const seg = `<span class="seg">${['6m', '1y', '3y', 'all'].map(v => `<button data-fgr="${v}" aria-pressed="${v === rng}">${{'6m': '6 mies.', '1y': '1 rok', '3y': '3 lata', all: 'od 2012'}[v]}</button>`).join('')}</span>`;
+        B.innerHTML = `<div class="note" style="padding:6px 10px">zakres wykresu ${seg}</div><svg viewBox="0 0 ${W} ${y2 + h2 + 24}" width="100%" style="display:block">${g}</svg><div id="fgTip" class="note" style="min-height:1.4em;padding:0 10px"></div>`
+          + `<details style="padding:4px 10px" open><summary class="note"><b>Test historyczny (SPX 2012–2026): zwrot po sygnale vs wszystkie dni</b></summary><table class="zgt" style="width:100%;margin-top:4px"><tr><th style="text-align:left">indeks</th><th>sesji</th><th>dni / epizody</th><th>śr. zwrot</th><th>wszystkie dni</th><th>różnica</th><th>95% (bootstrap)</th><th>dodatnie</th></tr>${tb}</table>`
+          + `<p class="note">Wniosek: po skrajnym strachu (≤ 10) średni zwrot za 60 sesji był wyższy od przeciętnego o ok. 3,6 pkt % (przedział bez zera), ale za 5 i 20 sesji różnica mieści się w szumie. Mediana dalszego spadku w 20 sesjach po pierwszym dniu ≤ 10: −3,1%, najgorszy −28% (luty 2020). Po skrajnej chciwości (≥ 80) zwroty były niższe od przeciętnych.</p></details>`
+          + `<details style="padding:4px 10px"><summary class="note"><b>Epizody ≤ 10 (pierwszy dzień, ≥ 20 sesji przerwy)</b></summary><table class="zgt" style="width:100%;margin-top:4px"><tr><th style="text-align:left">data</th><th>indeks</th><th>najniżej w 20 sesji</th><th>po 20 sesjach</th><th>po 60 sesjach</th></tr>${ep}</table></details>`
+          + '';
+        PX.textContent = `${dmy(cur[0])} · ${cur[1]} · ${zl}`;
+        B.querySelectorAll('[data-fgr]').forEach(b => b.onclick = () => { S.fgR = b.dataset.fgr; save(); render(true); });
+        const hit = $('fgHit'), xl = $('fgX'), tip = $('fgTip'), svg = hit && hit.ownerSVGElement;
+        if (hit) { hit.onmousemove = ev => { const rc = svg.getBoundingClientRect(), x = (ev.clientX - rc.left) / rc.width * W, i = Math.max(0, Math.min(V.length - 1, Math.round((x - L) / (W - L - Rm) * (V.length - 1)))), r = V[i]; xl.setAttribute('x1', xs(i)); xl.setAttribute('x2', xs(i)); xl.setAttribute('opacity', .45);
+            tip.textContent = `${dmy(r[0])} · indeks ${r[1]} (${zone(r[1])[0]}) · S&P 500 ${r[2]}${r.length > 3 ? ' · ' + K.map((k, j) => k + ' ' + r[3 + j]).join(', ') : ''}`; }; hit.onmouseleave = () => xl.setAttribute('opacity', 0); }
+      } } } }
+  // v2.8 okno stref – zakładki „Intraday M5 / Dzienny” i widok dzienny (definicje dzienne v1, 21.11.2026; hipoteza – bez testu przewagi):
+  // A (C − MA20)/ATR14 ≤ −1,5 / ≥ +1,5; B RSI14 (Wilder) ≤ 30 / ≥ 70; C średni przepływ 0DTE dnia (Option Edge, skala Ignaca, od 15:45) ≤ −20 / ≥ +20;
+  // D PCR wolumenu 0DTE w górnych / dolnych 20% historii do tego dnia (min. 10 sesji). C i D tylko indeksy USA, dla VIX odwrotnie. Dni: historia DN (dhist) + doby DA Flow (bieżąca do świecy w widoku).
+  const szwTabs = B => { const t = S.szwT === 'd' ? 'd' : 'i'; B.insertAdjacentHTML('afterbegin', `<div style="padding:6px 10px 0"><div class="seg"><button data-szt="i" aria-pressed="${t === 'i'}">Intraday M5</button><button data-szt="d" aria-pressed="${t === 'd'}">Dzienny</button></div></div>`);
+    B.querySelectorAll('[data-szt]').forEach(b => b.onclick = () => { S.szwT = b.dataset.szt; save(); render(true); }); };
+  const szwDaily = (B, PX) => {
+    if (!window.DHIST) { try { window.DHIST = JSON.parse(document.getElementById('dhist').textContent); } catch (e) { window.DHIST = {}; } }
+    const lc = cols[cols.length - 1], lastIdx = lc.parts ? lc.parts.slice(-1)[0].idx : (lc.last ?? lc.idx);
+    const daDays = Object.keys(DATA).filter(k => k <= S.day).sort(), daSet = new Set(daDays), dd = [];
+    for (const k of daDays) { const P = DATA[k]; if (!P || !P.boxes) continue; const bx = P.boxes.filter((b, i) => b && (k !== S.day || i <= lastIdx)); if (!bx.length) continue; dd.push({k, o: bx[0][1], h: Math.max(...bx.map(b => b[2])), l: Math.min(...bx.map(b => b[3])), c: bx[bx.length - 1][4]}); }
+    const old = (DHIST[INST] || []).filter(r => r[0] < (daDays[0] || '9') && !daSet.has(r[0])).map(r => ({k: r[0], o: r[1], h: r[2], l: r[3], c: r[4]}));
+    const R = [...old, ...dd]; const n0 = R.length;
+    if (n0 < 16) { B.innerHTML = '<p class="note" style="padding:8px 10px">Za krótka historia dzienna dla tego instrumentu (potrzeba co najmniej 16 sesji).</p>'; PX.textContent = ''; return; }
+    const EQ = ['US500', 'ES', 'ESNT', 'ESNTC', 'SPY', 'US100', 'US30', 'VIX'].includes(INST), INV = INST === 'VIX' ? -1 : 1, OF = DS.oflow(), sc = (OF.meta && OF.meta.skala_ignaca) || [0.47, -7.5];
+    let au = null, ad = null, hist = [];
+    R.forEach((r, i) => { const p = R[i - 1]; r.tr = p ? Math.max(r.h - r.l, Math.abs(r.h - p.c), Math.abs(r.l - p.c)) : r.h - r.l;
+      if (i >= 13) r.atr = R.slice(i - 13, i + 1).reduce((a, x) => a + x.tr, 0) / 14; if (i >= 19) r.ma = R.slice(i - 19, i + 1).reduce((a, x) => a + x.c, 0) / 20;
+      if (p) { const ch = r.c - p.c, u = Math.max(ch, 0), dn = Math.max(-ch, 0); if (i <= 14) { au = (au || 0) + u / 14; ad = (ad || 0) + dn / 14; } else { au = (au * 13 + u) / 14; ad = (ad * 13 + dn) / 14; } if (i >= 14) r.rsi = ad === 0 ? 100 : 100 - 100 / (1 + au / ad); }
+      r.ext = r.atr && r.ma ? (r.c - r.ma) / r.atr : null;
+      const f = EQ ? (OF.dni || {})[r.k] : null; if (f) { const v = f.v.slice(f.od1545 ? 1 : 4); r.flow = v.length ? INV * v.reduce((a, x) => a + sc[0] * x + sc[1], 0) / v.length : null; }
+      const pc = EQ ? (OF.pcrh || {})[r.k] : null; if (pc && pc.d0 && pc.d0[0]) { r.pcr = pc.d0[1] / pc.d0[0]; hist.push(r.pcr); if (hist.length >= 10) r.pk = hist.filter(x => x <= r.pcr).length / hist.length; }
+      const cA = r.ext == null ? 0 : r.ext <= -1.5 ? 1 : r.ext >= 1.5 ? -1 : 0, cB = r.rsi == null ? 0 : r.rsi <= 30 ? 1 : r.rsi >= 70 ? -1 : 0, cC = r.flow == null ? 0 : r.flow <= -20 ? 1 : r.flow >= 20 ? -1 : 0, cD = r.pk == null ? 0 : INV * (r.pk >= .8 ? 1 : r.pk <= .2 ? -1 : 0);
+      r.c4 = [cA, cB, cC, cD]; r.os = r.c4.filter(x => x > 0).length; r.ob = r.c4.filter(x => x < 0).length; });
+    const V = R.slice(-60), n = V.length, W = 1000, L = 56, Rm = 100, cw = (W - L - Rm) / n, xs = k => L + (k + .5) * cw, top = 18, Hp = 260;
+    const vals = V.flatMap(r => [r.h, r.l].concat(r.ma && r.atr ? [r.ma + 1.6 * r.atr, r.ma - 1.6 * r.atr] : [])), lo = Math.min(...vals), hi = Math.max(...vals), yp = v => top + (hi - v) / ((hi - lo) || 1) * Hp;
+    let g = '';
+    V.forEach((r, k) => { if (r.os >= 2) g += `<rect x="${(xs(k) - cw / 2).toFixed(1)}" y="${top}" width="${cw.toFixed(1)}" height="${Hp}" fill="var(--buy)" opacity="${(.07 + .07 * (r.os - 2)).toFixed(2)}"/>`; if (r.ob >= 2) g += `<rect x="${(xs(k) - cw / 2).toFixed(1)}" y="${top}" width="${cw.toFixed(1)}" height="${Hp}" fill="var(--sell)" opacity="${(.07 + .07 * (r.ob - 2)).toFixed(2)}"/>`; });
+    const pth = f => { let d = '', on = false; V.forEach((r, k) => { const v = f(r); if (v == null || !isFinite(v)) { on = false; return; } d += (on ? 'L' : 'M') + xs(k).toFixed(1) + ' ' + yp(Math.max(lo, Math.min(hi, v))).toFixed(1); on = true; }); return d; };
+    for (const [kk, st] of [[1.5, '5 3'], [-1.5, '5 3'], [2.5, '2 3'], [-2.5, '2 3']]) g += `<path d="${pth(r => r.ma && r.atr ? r.ma + kk * r.atr : null)}" fill="none" stroke="${kk > 0 ? 'var(--sell)' : 'var(--buy)'}" stroke-width="1.1" stroke-dasharray="${st}" opacity=".85"/>`;
+    g += `<path d="${pth(r => r.ma)}" fill="none" stroke="var(--vwap)" stroke-width="2"/>`;
+    V.forEach((r, k) => { const x = xs(k); g += `<line x1="${x}" x2="${x}" y1="${yp(r.h)}" y2="${yp(r.l)}" stroke="var(--ink)" stroke-width=".9" opacity=".6"/><rect x="${(x - cw * .32).toFixed(1)}" y="${Math.min(yp(r.o), yp(r.c)).toFixed(1)}" width="${(cw * .64).toFixed(1)}" height="${Math.max(Math.abs(yp(r.o) - yp(r.c)), .8).toFixed(1)}" fill="${r.c >= r.o ? 'var(--buy)' : 'var(--sell)'}" opacity=".88"/>`; });
+    for (const v of [hi, (hi + lo) / 2, lo]) g += `<text x="4" y="${yp(v) + 4}" font-size="10" fill="var(--mut)">${PXF(v)}</text>`;
+    const lr = V[n - 1]; if (lr.ma) g += `<text x="${W - Rm + 3}" y="${yp(lr.ma) + 3.5}" font-size="10" fill="var(--vwap)" font-weight="700">MA20</text>`; if (lr.atr && lr.ma) for (const kk of [1.5, -1.5]) g += `<text x="${W - Rm + 3}" y="${yp(lr.ma + kk * lr.atr) + 3.5}" font-size="10" fill="${kk > 0 ? 'var(--sell)' : 'var(--buy)'}">${kk > 0 ? '+' : '−'}1,5 ATR</text>`;
+    // RSI
+    const yr0 = top + Hp + 14, hr = 70, yr = v => yr0 + (90 - Math.max(10, Math.min(90, v))) / 80 * hr;
+    g += `<rect x="${L}" y="${yr(70)}" width="${W - L - Rm}" height="${yr(30) - yr(70)}" fill="var(--line)" opacity=".25"/>`;
+    for (const lv of [70, 30]) g += `<line x1="${L}" x2="${W - Rm}" y1="${yr(lv)}" y2="${yr(lv)}" stroke="${lv > 50 ? 'var(--sell)' : 'var(--buy)'}" stroke-dasharray="4 3"/><text x="${L - 4}" y="${yr(lv) + 3.5}" text-anchor="end" font-size="9.5" fill="var(--mut)">${lv}</text>`;
+    { let d = '', on = false; V.forEach((r, k) => { if (r.rsi == null) { on = false; return; } d += (on ? 'L' : 'M') + xs(k).toFixed(1) + ' ' + yr(r.rsi).toFixed(1); on = true; }); g += `<path d="${d}" fill="none" stroke="var(--ink)" stroke-width="1.5"/><text x="${W - Rm + 3}" y="${yr0 + 10}" font-size="10" fill="var(--mut)">RSI 14${lr.rsi != null ? ' ' + lr.rsi.toFixed(0) : ''}</text>`; }
+    // składniki + suma
+    const y0 = yr0 + hr + 12, rh = 13; ['A', 'B', 'C', 'D'].forEach((lb, j) => { g += `<text x="${L - 4}" y="${y0 + j * rh + 10}" text-anchor="end" font-size="9.5" fill="var(--mut)">${lb}</text>`;
+      V.forEach((r, k) => { const c = r.c4[j], na = (j === 0 && r.ext == null) || (j === 1 && r.rsi == null) || (j === 2 && r.flow == null) || (j === 3 && r.pk == null);
+        g += `<rect x="${(xs(k) - cw / 2 + .4).toFixed(1)}" y="${y0 + j * rh}" width="${(cw - .8).toFixed(1)}" height="${rh - 2}" fill="${c > 0 ? 'var(--buy)' : c < 0 ? 'var(--sell)' : 'var(--line)'}" opacity="${c ? .85 : na ? .12 : .4}"/>`; }); });
+    const ys2 = y0 + 4 * rh + 8, hs = 46, mid = ys2 + hs / 2;
+    g += `<line x1="${L}" x2="${W - Rm}" y1="${mid}" y2="${mid}" stroke="var(--line)"/><text x="${L - 4}" y="${ys2 + 10}" text-anchor="end" font-size="9.5" fill="var(--buy)">wyprz.</text><text x="${L - 4}" y="${ys2 + hs - 2}" text-anchor="end" font-size="9.5" fill="var(--sell)">wykup.</text>`;
+    V.forEach((r, k) => { const x = xs(k) - cw / 2 + .4, w_ = cw - .8; if (r.os) g += `<rect x="${x.toFixed(1)}" y="${(mid - r.os * hs / 8).toFixed(1)}" width="${w_.toFixed(1)}" height="${(r.os * hs / 8).toFixed(1)}" fill="var(--buy)" opacity="${.35 + .15 * r.os}"/>`; if (r.ob) g += `<rect x="${x.toFixed(1)}" y="${mid}" width="${w_.toFixed(1)}" height="${(r.ob * hs / 8).toFixed(1)}" fill="var(--sell)" opacity="${.35 + .15 * r.ob}"/>`; });
+    V.forEach((r, k) => { if (k % Math.max(1, Math.round(n / 15)) === 0 || k === n - 1) g += `<text x="${xs(k)}" y="${ys2 + hs + 13}" text-anchor="middle" font-size="9.5" fill="var(--mut)">${r.k.slice(8)}.${r.k.slice(5, 7)}</text>`; });
+    g += `<rect id="szdHit" x="${L}" y="0" width="${W - L - Rm}" height="${ys2 + hs}" fill="transparent"/><line id="szdX" pointer-events="none" x1="0" x2="0" y1="${top}" y2="${ys2 + hs}" stroke="var(--ink)" opacity="0"/>`;
+    const f2 = (v, d = 2) => v == null ? '–' : (v >= 0 ? '+' : '−') + Math.abs(v).toFixed(d).replace('.', ','), why = (r, s) => ['od MA20 ' + f2(r.ext) + ' ATR', 'RSI ' + (r.rsi == null ? '–' : r.rsi.toFixed(0)), 'przepływ ' + f2(r.flow, 0), 'PCR 0DTE ' + (r.pcr == null ? '–' : r.pcr.toFixed(2).replace('.', ','))].filter((_, j) => r.c4[j] === s);
+    let streak = 0; for (let k = R.length - 1; k >= 0 && (lr.os ? R[k].os >= 2 : lr.ob ? R[k].ob >= 2 : false); k--) streak++;
+    const tbl = R.slice(-8).reverse().map(r => `<tr><td style="text-align:left">${r.k.slice(8)}.${r.k.slice(5, 7)}</td><td>${PXF(r.c)}</td><td>${f2(r.ext)}</td><td>${r.rsi == null ? '–' : r.rsi.toFixed(0)}</td><td>${f2(r.flow, 0)}</td><td>${r.pcr == null ? '–' : r.pcr.toFixed(2).replace('.', ',')}${r.pk == null ? '' : ' <span class="mut">(' + Math.round(r.pk * 100) + '%)</span>'}</td><td style="color:${r.os ? 'var(--buy)' : r.ob ? 'var(--sell)' : 'inherit'};font-weight:${r.os >= 3 || r.ob >= 3 ? 700 : 400}">${r.os ? 'wyprzedanie ' + r.os + '/4' : r.ob ? 'wykupienie ' + r.ob + '/4' : '–'}</td></tr>`).join('');
+    B.innerHTML = `<div class="note" style="font-size:12.5px;padding:6px 10px;border-bottom:1px solid var(--line)"><b>${lr.k.slice(8)}.${lr.k.slice(5, 7)}${lr.k === S.day && Number.isFinite(RL) ? ' (do świecy w widoku)' : ''}:</b> `
+      + (lr.os ? `<b style="color:var(--buy)">strefa wyprzedania ${lr.os}/4</b> (${why(lr, 1).join(', ')})` : lr.ob ? `<b style="color:var(--sell)">strefa wykupienia ${lr.ob}/4</b> (${why(lr, -1).join(', ')})` : '<b>poza strefami</b>')
+      + `${streak > 1 ? ` · ${streak}. sesja z rzędu z ≥ 2/4` : ''} · zamknięcie ${PXF(lr.c)} · MA20 ${lr.ma ? PXF(lr.ma) : '–'} · ATR14 ${lr.atr ? PXF(lr.atr) : '–'}</div>`
+      + `<svg viewBox="0 0 ${W} ${ys2 + hs + 18}" width="100%" style="display:block">${g}</svg><div id="szdTip" class="note" style="min-height:1.4em;padding:0 10px"></div>`
+      + `<table class="zgt" style="margin:4px 10px;width:calc(100% - 20px)"><tr><th style="text-align:left">sesja</th><th>zamknięcie</th><th>od MA20 (ATR)</th><th>RSI</th><th>przepływ 0DTE</th><th>PCR 0DTE (ranga)</th><th>strefa</th></tr>${tbl}</table>`
+      + `<p class="note" style="padding:4px 10px 8px"><b>Hipoteza, bez testu przewagi.</b> Definicje dzienne v1 (21.11.2026): A (C − MA20)/ATR14 ≤ −1,5 / ≥ +1,5; B RSI 14 ≤ 30 / ≥ 70; C średni przepływ instytucjonalny 0DTE dnia ≤ −20 / ≥ +20; D PCR wolumenu 0DTE w górnych / dolnych 20% historii do tego dnia${EQ ? (INV < 0 ? ' (C i D odwrócone dla VIX)' : '') : ' (C i D nie dotyczą tego instrumentu)'}. Doby od 23:00 PL: historia DN + DA Flow, ${n0} sesji (w historii DN są luki). Przepływ i PCR od połowy października. Wyprzedanie może trwać wiele sesji – w ujemnej gammie skrajne odczyty często się pogłębiają. Opis stanu, nie sygnał.</p>`;
+    PX.textContent = `dziennie · ${lr.k.slice(8)}.${lr.k.slice(5, 7)} · ${lr.os ? 'wyprzedanie ' + lr.os + '/4' : lr.ob ? 'wykupienie ' + lr.ob + '/4' : 'poza strefami'}`;
+    const hit = $('szdHit'), xl = $('szdX'), tip = $('szdTip'), svg = hit && hit.ownerSVGElement;
+    if (hit) { hit.onmousemove = ev => { const rc = svg.getBoundingClientRect(), x = (ev.clientX - rc.left) / rc.width * W, k = Math.max(0, Math.min(n - 1, Math.floor((x - L) / cw))), r = V[k]; xl.setAttribute('x1', xs(k)); xl.setAttribute('x2', xs(k)); xl.setAttribute('opacity', .45);
+        tip.textContent = `${r.k} · O ${PXF(r.o)} H ${PXF(r.h)} L ${PXF(r.l)} C ${PXF(r.c)} · od MA20 ${f2(r.ext)} ATR · RSI ${r.rsi == null ? '–' : r.rsi.toFixed(0)} · przepływ ${f2(r.flow, 0)} · PCR ${r.pcr == null ? '–' : r.pcr.toFixed(2)} · wyprzedanie ${r.os}/4 · wykupienie ${r.ob}/4`; };
+      hit.onmouseleave = () => xl.setAttribute('opacity', 0); } };
+  // v2.8 okno „Strefy wykupienia / wyprzedania” (definicje v1 zamrożone 21.11.2026; hipoteza – bez testu przewagi):
+  // 4 składniki na świecę M5, każdy po stronie wyprzedania (+) albo wykupienia (−):
+  // A rozciągnięcie: (C − VWAP)/ATR5 ≤ −1 / ≥ +1 (VWAP doby albo sesji kasowej, wagi = wolumen świecy);
+  // B poza EM: C < środek − EM / > środek + EM (EM 1 DTE z DS.em; środek = PDC lub ref);
+  // C przepływ 0DTE (Option Edge, skala Ignaca) ≤ −30 / ≥ +30 – tylko indeksy USA (US500, ES, SPY, US100, US30); VIX odwrotnie;
+  // D dywergencja delty: nowe minimum (maksimum) sesji przy delcie skumulowanej wyższej (niższej) niż przy poprzednim minimum (maksimum), aktywna 3 świece.
+  { const box = $('szwWin'); if (box) { box.hidden = !S.szw;
+    if (S.szw) { const B = $('szwWinB'), PX = $('szwWinPx'); if (S.szwT === 'd') szwDaily(B, PX); else {
+      const lc = cols[cols.length - 1], lastIdx = lc.parts ? lc.parts.slice(-1)[0].idx : (lc.last ?? lc.idx);
+      const cd = {}; for (const [i, , bb, aa] of D.cells) { const z = cd[i] || (cd[i] = [0, 0]); z[0] += aa - bb; z[1] += aa + bb; }
+      const rows = D.boxes.map((b, i) => [b, i]).filter(([b, i]) => b && i <= lastIdx && (S.rng !== 'rth' || b[9])).map(([b, i]) => ({i, t: b[0], O: b[1], H: b[2], L: b[3], C: b[4], d: (b.length > 17 && b[16] != null) ? b[16] : (cd[i] || [0, 0])[0], v: (b.length > 17 && b[17] != null) ? b[17] : (cd[i] || [0, 0])[1]}));
+      const A5 = DS.atr5(S.day), E = DS.em(S.day);
+      if (rows.length < 3 || !A5) { B.innerHTML = '<p class="note" style="padding:8px 10px">Za mało świec albo brak ATR5 dla tej sesji.</p>'; PX.textContent = ''; }
+      else { const atr = A5.atr, EQ = ['US500', 'ES', 'ESNT', 'ESNTC', 'SPY', 'US100', 'US30', 'VIX'].includes(INST), INV = INST === 'VIX' ? -1 : 1;
+        const OF = DS.oflow(), Fd = (OF.dni || {})[S.day], sc = (OF.meta && OF.meta.skala_ignaca) || [0.47, -7.5];
+        const mm = s => { const [h, m] = s.split(':').map(Number); return h * 60 + m; };
+        const flowAt = t => { if (!Fd || !EQ) return null; const m = mm(t) + 5; let best = null, bd = 6; Fd.v.forEach((v, k) => { const tm = (Fd.t0 + k * Fd.step) % 1440, dd = Math.abs(tm - m); if (dd < bd && k >= (Fd.od1545 ? 1 : 4)) { bd = dd; best = sc[0] * v + sc[1]; } }); return best == null ? null : INV * best; };
+        let pv = 0, vv = 0, cvd = 0, lo = Infinity, hi = -Infinity, loC = null, hiC = null, divB = -9, divS = -9;
+        rows.forEach((r, k) => { const tp = (r.H + r.L + r.C) / 3, w = Math.max(r.v, 1); pv += tp * w; vv += w; r.vw = pv / vv; cvd += r.d; r.cvd = cvd;
+          if (r.L < lo) { if (loC != null && cvd > loC && k > 0) divB = k; lo = r.L; loC = cvd; } else if (r.L === lo) loC = Math.min(loC, cvd);
+          if (r.H > hi) { if (hiC != null && cvd < hiC && k > 0) divS = k; hi = r.H; hiC = cvd; } else if (r.H === hi) hiC = Math.max(hiC, cvd);
+          r.ext = (r.C - r.vw) / atr; const f = flowAt(r.t); r.f = f;
+          const cA = r.ext <= -1 ? 1 : r.ext >= 1 ? -1 : 0, cB = E ? (r.C < E.ctr - E.em ? 1 : r.C > E.ctr + E.em ? -1 : 0) : 0, cC = f == null ? 0 : f <= -30 ? 1 : f >= 30 ? -1 : 0, cD = (k - divB <= 2 && k >= divB) ? 1 : (k - divS <= 2 && k >= divS) ? -1 : 0;
+          r.c = [cA, cB, cC, cD]; r.os = r.c.filter(x => x > 0).length; r.ob = r.c.filter(x => x < 0).length; r.divB = divB === k; r.divS = divS === k; });
+        const W = 1000, L = 56, R = 100, n = rows.length, cw = (W - L - R) / n, xs = k => L + (k + .5) * cw, Hp = 300, top = 22;
+        const ys = [...rows.flatMap(r => [r.H, r.L, r.vw + 1.6 * atr, r.vw - 1.6 * atr])].concat(E ? [E.ctr + E.em, E.ctr - E.em] : []);
+        const pmin = Math.min(...rows.map(r => r.L)) - .15 * atr, pmax = Math.max(...rows.map(r => r.H)) + .15 * atr;
+        const lo2 = Math.max(Math.min(...ys), pmin - .45 * atr), hi2 = Math.min(Math.max(...ys), pmax + .45 * atr), yp = v => top + (hi2 - Math.max(lo2, Math.min(hi2, v))) / ((hi2 - lo2) || 1) * Hp;
+        let g = '';
+        // tło: natężenie strefy (≥ 2 składniki)
+        rows.forEach((r, k) => { if (r.os >= 2) g += `<rect x="${(xs(k) - cw / 2).toFixed(1)}" y="${top}" width="${cw.toFixed(1)}" height="${Hp}" fill="var(--buy)" opacity="${(.06 + .07 * (r.os - 2)).toFixed(2)}"/>`; if (r.ob >= 2) g += `<rect x="${(xs(k) - cw / 2).toFixed(1)}" y="${top}" width="${cw.toFixed(1)}" height="${Hp}" fill="var(--sell)" opacity="${(.06 + .07 * (r.ob - 2)).toFixed(2)}"/>`; });
+        // pasy VWAP ± 1 i ± 1,5 ATR
+        const band = (k1, k2, col, op) => { let d = ''; rows.forEach((r, k) => d += (k ? 'L' : 'M') + xs(k).toFixed(1) + ' ' + yp(r.vw + k1 * atr).toFixed(1)); for (let k = n - 1; k >= 0; k--) d += 'L' + xs(k).toFixed(1) + ' ' + yp(rows[k].vw + k2 * atr).toFixed(1); return `<path d="${d}Z" fill="${col}" opacity="${op}"/>`; };
+        g += band(1, 1.5, 'var(--sell)', .10) + band(-1, -1.5, 'var(--buy)', .10) + band(1.5, 2.5, 'var(--sell)', .05) + band(-1.5, -2.5, 'var(--buy)', .05);
+        const line = (f, st) => { let d = ''; rows.forEach((r, k) => d += (k ? 'L' : 'M') + xs(k).toFixed(1) + ' ' + yp(f(r)).toFixed(1)); return `<path d="${d}" fill="none" ${st}/>`; };
+        for (const kk of [1, -1, 1.5, -1.5]) g += line(r => r.vw + kk * atr, `stroke="${kk > 0 ? 'var(--sell)' : 'var(--buy)'}" stroke-width="${Math.abs(kk) === 1 ? 1.2 : .8}" stroke-dasharray="${Math.abs(kk) === 1 ? '5 3' : '2 3'}" opacity=".8"`);
+        g += line(r => r.vw, 'stroke="var(--vwap)" stroke-width="2"');
+        if (E) for (const [v, lab] of [[E.ctr + E.em, 'EM +'], [E.ctr - E.em, 'EM −'], [E.ctr, 'EM środek']]) { const y = yp(v); if (v >= lo2 && v <= hi2) g += `<line x1="${L}" x2="${W - R}" y1="${y}" y2="${y}" stroke="var(--poc)" stroke-width="${lab === 'EM środek' ? .8 : 1.3}" stroke-dasharray="${lab === 'EM środek' ? '1 3' : '7 4'}"/><text x="${W - R + 3}" y="${y + 3.5}" font-size="10" fill="var(--poc)">${lab} ${PXF(v)}</text>`; }
+        // świece (knot + korpus)
+        rows.forEach((r, k) => { const x = xs(k), up = r.C >= r.O, col = up ? 'var(--buy)' : 'var(--sell)'; g += `<line x1="${x}" x2="${x}" y1="${yp(r.H)}" y2="${yp(r.L)}" stroke="var(--ink)" stroke-width=".8" opacity=".55"/><rect x="${(x - Math.max(cw * .32, .6)).toFixed(1)}" y="${Math.min(yp(r.O), yp(r.C)).toFixed(1)}" width="${Math.max(cw * .64, 1.2).toFixed(1)}" height="${Math.max(Math.abs(yp(r.O) - yp(r.C)), .8).toFixed(1)}" fill="${col}" opacity=".85"/>`;
+          if (r.divB) g += `<text x="${x}" y="${yp(r.L) + 13}" text-anchor="middle" font-size="11" fill="var(--buy)">▲</text>`; if (r.divS) g += `<text x="${x}" y="${yp(r.H) - 4}" text-anchor="middle" font-size="11" fill="var(--sell)">▼</text>`; });
+        for (const v of [hi2, (hi2 + lo2) / 2, lo2]) g += `<text x="4" y="${yp(v) + 4}" font-size="10" fill="var(--mut)">${PXF(v)}</text>`;
+        g += `<text x="${W - R + 3}" y="${yp(rows[n - 1].vw) + 3.5}" font-size="10" fill="var(--vwap)" font-weight="700">VWAP</text>`;
+        // macierz składników + suma
+        const y0 = top + Hp + 16, rh = 13, labs = ['A rozciągnięcie ≥ 1 ATR', 'B poza EM', 'C przepływ 0DTE ±30', 'D dywergencja delty'];
+        labs.forEach((lb, j) => { g += `<text x="${L - 4}" y="${y0 + j * rh + 10}" text-anchor="end" font-size="9.5" fill="var(--mut)">${lb.split(' ')[0]}</text>`;
+          rows.forEach((r, k) => { const c = r.c[j]; g += `<rect x="${(xs(k) - cw / 2 + .3).toFixed(1)}" y="${y0 + j * rh}" width="${Math.max(cw - .6, .6).toFixed(1)}" height="${rh - 2}" fill="${c > 0 ? 'var(--buy)' : c < 0 ? 'var(--sell)' : 'var(--line)'}" opacity="${c ? .85 : .35}"/>`; }); });
+        const ys2 = y0 + 4 * rh + 8, hs = 46, mid = ys2 + hs / 2;
+        g += `<line x1="${L}" x2="${W - R}" y1="${mid}" y2="${mid}" stroke="var(--line)"/><text x="${L - 4}" y="${ys2 + 10}" text-anchor="end" font-size="9.5" fill="var(--buy)">wyprz.</text><text x="${L - 4}" y="${ys2 + hs - 2}" text-anchor="end" font-size="9.5" fill="var(--sell)">wykup.</text>`;
+        rows.forEach((r, k) => { const x = xs(k) - cw / 2 + .3, w_ = Math.max(cw - .6, .6); if (r.os) g += `<rect x="${x.toFixed(1)}" y="${(mid - r.os * hs / 8).toFixed(1)}" width="${w_.toFixed(1)}" height="${(r.os * hs / 8).toFixed(1)}" fill="var(--buy)" opacity="${.35 + .15 * r.os}"/>`; if (r.ob) g += `<rect x="${x.toFixed(1)}" y="${mid}" width="${w_.toFixed(1)}" height="${(r.ob * hs / 8).toFixed(1)}" fill="var(--sell)" opacity="${.35 + .15 * r.ob}"/>`; });
+        const step = Math.max(1, Math.round(12 / Math.max(cw / 6, 1))); rows.forEach((r, k) => { if (r.t.endsWith(':00') && (mm(r.t) / 60) % (n > 120 ? 2 : 1) === 0) g += `<text x="${xs(k) - 12}" y="${ys2 + hs + 13}" font-size="10" fill="var(--mut)">${r.t}</text>`; });
+        g += `<rect id="szwHit" x="${L}" y="0" width="${W - L - R}" height="${ys2 + hs}" fill="transparent"/><line id="szwX" pointer-events="none" x1="0" x2="0" y1="${top}" y2="${ys2 + hs}" stroke="var(--ink)" opacity="0"/>`;
+        const last = rows[n - 1], why = (r, s) => ['rozciągnięcie ' + (r.ext >= 0 ? '+' : '−') + Math.abs(r.ext).toFixed(2).replace('.', ',') + ' ATR', 'poza EM', 'przepływ ' + (r.f == null ? '–' : r.f.toFixed(0)), 'dywergencja delty'].filter((_, j) => r.c[j] === s);
+        const ep = (f) => { let c = 0, on = false; rows.forEach(r => { const z = f(r) >= 3; if (z && !on) c++; on = z; }); return c; };
+        const head = `<div class="note" style="font-size:12.5px;padding:6px 10px;border-bottom:1px solid var(--line)"><b>Teraz (${last.t}):</b> `
+          + (last.os ? `<b style="color:var(--buy)">strefa wyprzedania ${last.os}/4</b> (${why(last, 1).join(', ')})` : last.ob ? `<b style="color:var(--sell)">strefa wykupienia ${last.ob}/4</b> (${why(last, -1).join(', ')})` : '<b>poza strefami</b>')
+          + ` · cena ${PXF(last.C)} · VWAP ${PXF(last.vw)} (${last.ext >= 0 ? '+' : '−'}${Math.abs(last.ext).toFixed(2).replace('.', ',')} ATR) · epizody ≥ 3/4 w widoku: wyprzedanie ${ep(r => r.os)}, wykupienie ${ep(r => r.ob)}</div>`;
+        B.innerHTML = head + `<svg viewBox="0 0 ${W} ${ys2 + hs + 18}" width="100%" style="display:block">${g}</svg><div id="szwTip" class="note" style="min-height:1.4em;padding:0 10px"></div>`
+          + `<div class="note" style="display:flex;flex-wrap:wrap;gap:4px 16px;padding:2px 10px"><span><b style="color:var(--vwap)">━</b> VWAP ${S.rng === 'rth' ? 'sesji kasowej' : 'doby'}</span><span><b style="color:var(--buy)">┅</b> −1 / −1,5 ATR</span><span><b style="color:var(--sell)">┅</b> +1 / +1,5 ATR</span><span><b style="color:var(--poc)">╍</b> EM 1 DTE${E ? ' ±' + PXF(E.em) : ' (brak)'}</span><span>▲▼ dywergencja delty</span><span>tło: ≥ 2 składniki (im ciemniej, tym więcej)</span></div>`
+          + `<p class="note" style="padding:4px 10px 8px"><b>Hipoteza, bez testu przewagi.</b> Definicje v1 zamrożone 21.11.2026: A (C − VWAP)/ATR5 ≥ 1; B zamknięcie poza EM 1 DTE; C przepływ instytucjonalny 0DTE (Option Edge, skala Ignaca) ≤ −30 / ≥ +30${EQ ? (INV < 0 ? ' – dla VIX odwrócony' : '') : ' – nie dotyczy tego instrumentu'}; D nowe minimum (maksimum) sesji przy wyższej (niższej) delcie skumulowanej niż przy poprzednim, aktywna 3 świece. Test (odwrócenie o x ATR w 30–120 min vs losowe momenty o tej samej porze, bootstrap) w przygotowaniu – do tego czasu to opis stanu rynku, nie sygnał. ${/ESNT/.test(INST) ? 'Wolumen i delta z ticków ES (realny obrót).' : 'Wolumen i delta Capitala ≈ liczba zmian ceny – VWAP i dywergencja to miary Capitala, nie obrotu ES.'} ATR5 ${PXF(atr)}.</p>`;
+        PX.textContent = `${S.day.slice(8)}.${S.day.slice(5, 7)} · ${last.t} · ${last.os ? 'wyprzedanie ' + last.os + '/4' : last.ob ? 'wykupienie ' + last.ob + '/4' : 'poza strefami'}`;
+        const hit = $('szwHit'), xl = $('szwX'), tip = $('szwTip'), svg = hit && hit.ownerSVGElement;
+        if (hit) { hit.onmousemove = ev => { const rc = svg.getBoundingClientRect(), x = (ev.clientX - rc.left) / rc.width * W, k = Math.max(0, Math.min(n - 1, Math.floor((x - L) / cw))), r = rows[k]; xl.setAttribute('x1', xs(k)); xl.setAttribute('x2', xs(k)); xl.setAttribute('opacity', .45);
+            tip.textContent = `${r.t} · C ${PXF(r.C)} · VWAP ${PXF(r.vw)} · ${r.ext >= 0 ? '+' : '−'}${Math.abs(r.ext).toFixed(2).replace('.', ',')} ATR · delta ${r.d} · CVD ${r.cvd}${r.f != null ? ' · przepływ ' + r.f.toFixed(0) : ''} · wyprzedanie ${r.os}/4${r.os ? ' (' + why(r, 1).join(', ') + ')' : ''} · wykupienie ${r.ob}/4${r.ob ? ' (' + why(r, -1).join(', ') + ')' : ''}`; };
+          hit.onmouseleave = () => xl.setAttribute('opacity', 0); }
+      } } szwTabs(B); } } }
+  // v2.3 okno „Mapa cieplna wolumenu i delty” (wzór: raport godzinowy): kolumny = świece M5 wybranego zakresu, wiersze = poziomy ceny (krok wykresu), kolor = wolumen albo delta (ask − bid) na poziomie;
+  // linia = zamknięcie, złota linia = migracja POC narastającego, z prawej profil całego okna. Dane flex do świecy w widoku. Opis, bez testu przewagi.
+  { const box = $('hmWin'); if (box) { box.hidden = !S.hmw;
+    if (S.hmw) {
+      const lc = cols[cols.length - 1], lastIdx = lc.parts ? lc.parts.slice(-1)[0].idx : (lc.last ?? lc.idx), useB = D.boxes.map((b, i) => [b, i]).filter(([b, i]) => b && i <= lastIdx && (S.rng !== 'rth' || b[9]));
+      const bn = bin, K = p => Q(Math.floor(p / bn + 1e-9) * bn), mode = S.hmM === 'd' ? 'd' : 'v', idxPos = new Map(useB.map(([, i], j) => [i, j])), grid = new Map();
+      for (const [i, p, bd, ak] of D.cells) { const j = idxPos.get(i); if (j == null) continue; const k = K(p), key = j + '|' + k, z = grid.get(key) || {v: 0, d: 0}; z.v += bd + ak; z.d += ak - bd; grid.set(key, z); }
+      if (useB.length) {
+        const lo = K(Math.min(...useB.map(([b]) => b[3]))), hi = K(Math.max(...useB.map(([b]) => b[2]))), nR = Math.round((hi - lo) / bn) + 1, nC = useB.length;
+        const W = 1000, PW = 110, H = Math.min(560, Math.max(240, nR * 5)), cw = (W - PW - 60) / nC, rh = H / nR, x0 = 56, yv = k => (hi - k) / bn * rh;
+        let vmax = 1, dmax = 1; for (const z of grid.values()) { vmax = Math.max(vmax, z.v); dmax = Math.max(dmax, Math.abs(z.d)); }
+        const vals = [...grid.values()].map(z => mode === 'v' ? z.v : Math.abs(z.d)).sort((a, b) => a - b), cap = vals[Math.floor(vals.length * .98)] || 1;
+        let g = ''; const prof = new Map();
+        for (const [key, z] of grid) { const [j, k] = key.split('|'), kk = +k, a = Math.min(1, (mode === 'v' ? z.v : Math.abs(z.d)) / cap); prof.set(kk, (prof.get(kk) || 0) + (mode === 'v' ? z.v : z.d));
+          const col = mode === 'v' ? 'var(--poc)' : z.d >= 0 ? 'var(--buy)' : 'var(--sell)'; g += `<rect x="${(x0 + j * cw).toFixed(1)}" y="${yv(kk).toFixed(1)}" width="${(cw + .3).toFixed(1)}" height="${(rh + .3).toFixed(1)}" fill="${col}" opacity="${(.08 + .85 * a).toFixed(2)}"/>`; }
+        // POC narastający i cena
+        const acc = new Map(); let pocPts = '', clPts = '';
+        useB.forEach(([b], j) => { for (const [key, z] of grid) { if (+key.split('|')[0] !== j) continue; const k = +key.split('|')[1]; acc.set(k, (acc.get(k) || 0) + z.v); }
+          let pk = null, pv = -1; for (const [k, v] of acc) if (v > pv) { pv = v; pk = k; } const xm = x0 + (j + .5) * cw; if (pk != null) pocPts += `${xm.toFixed(1)},${(yv(pk) + rh / 2).toFixed(1)} `; clPts += `${xm.toFixed(1)},${(yv(K(b[4])) + rh / 2).toFixed(1)} `; });
+        g += `<polyline points="${pocPts}" fill="none" stroke="var(--hot)" stroke-width="1.6"/><polyline points="${clPts}" fill="none" stroke="var(--ink)" stroke-width="1.2"/>`;
+        // oś ceny i czasu
+        const st = Math.max(1, Math.ceil(nR / 12)); for (let r = 0; r < nR; r += st) { const k = Q(hi - r * bn); g += `<text x="${x0 - 4}" y="${(yv(k) + rh / 2 + 3).toFixed(1)}" text-anchor="end" font-size="9.5" fill="var(--mut)">${PXF(k)}</text>`; }
+        useB.forEach(([b], j) => { if (j % Math.max(1, Math.ceil(nC / 10)) === 0) g += `<text x="${(x0 + j * cw).toFixed(1)}" y="${H + 12}" font-size="9.5" fill="var(--mut)">${b[0].slice(0, 5)}</text>`; });
+        // profil z prawej
+        const pm = Math.max(...[...prof.values()].map(Math.abs), 1), px0 = W - PW + 8; for (const [k, v] of prof) g += `<rect x="${mode === 'v' ? px0 : px0 + PW / 2 - (v < 0 ? Math.abs(v) / pm * (PW / 2 - 10) : 0)}" y="${yv(k).toFixed(1)}" width="${(Math.abs(v) / pm * (mode === 'v' ? PW - 14 : PW / 2 - 10)).toFixed(1)}" height="${Math.max(rh - .4, .6).toFixed(1)}" fill="${mode === 'v' ? 'var(--bar)' : v >= 0 ? 'var(--buy)' : 'var(--sell)'}" opacity=".7"/>`;
+        const XL = useB.map(([b]) => b[0].slice(0, 5)).join('|');
+        const hh = `<div class="dls krc"><span class="seg" id="hmM"><button data-v="v" aria-pressed="${mode === 'v'}">wolumen</button><button data-v="d" aria-pressed="${mode === 'd'}">delta</button></span><span class="mut">${S.rng === 'rth' ? 'sesja kasowa' : 'cała doba'} · ${nC} świec M5 · krok ${PXF(bn)} · skala do 98. percentyla</span></div>`
+          + `<svg viewBox="0 0 ${W} ${H + 18}" width="100%" style="display:block;cursor:crosshair" role="img" aria-label="Mapa cieplna ${mode === 'v' ? 'wolumenu' : 'delty'} ${INST}"${xhA({x0, x1: x0 + nC * cw, y0: 0, y1: H, v0: lo - bn / 2, v1: hi + bn / 2, xm: 'p', xl: XL})}>${g}</svg>`
+          + `<p class="note">Kolumny = świece M5 (${S.rng === 'rth' ? 'sesja kasowa' : 'cała doba'}), wiersze = poziomy ceny w kroku wykresu. Kolor: ${mode === 'v' ? 'wolumen poziomu (bid + ask)' : 'delta poziomu (ask − bid): zielony kupno, czerwony sprzedaż'}, nasycenie do 98. percentyla. Czarna linia = zamknięcie świecy, pomarańczowa = POC narastający od początku zakresu. Z prawej profil całego okna. Dane flex (rekonstrukcja). Status: <b>opis</b>.</p>`;
+        $('hmWinB').innerHTML = hh; } else $('hmWinB').innerHTML = '<p class="note">Brak świec w zakresie.</p>';
+      $('hmWinPx').innerHTML = `${INST} · ${S.day.slice(8)}.${S.day.slice(5, 7)}${Number.isFinite(RL) ? ' · do ' + LT : ''}`;
+      box.querySelectorAll('#hmM button').forEach(b => b.onclick = () => { S.hmM = b.dataset.v; save(); render(true); }); } } }
+
+  // v2.12 okno „Niezmitygowany profil · trzy panele” (28.11.2026, wzór od Tomka). Punkt odcięcia = ostatnia świeca w widoku (suwak czasu).
+  // 1) poprzednie N sesji + dziś: po każdej sesji zostaje wolumen niezmitygowany – każda kolejna sesja usuwa zakresem high–low wolumen sesji wcześniejszych, potem dzisiejsze świece M5 do odcięcia, dziś bez ostatniej godziny, ostatnia godzina cienkim paskiem; 2) dziś wcześniej vs mitygacja zakresem ostatniej godziny;
+  // 3) ostatnia godzina bez ostatniej M5 vs mitygacja zakresem ostatniej M5. Status: wizualizacja – test 27.11 (US500, 44 sesje) bez przewagi magnesu ani reakcji.
+  { const box = $('umWin'); if (box) { box.hidden = !S.umw;
+    if (S.umw) {
+      const ds = Object.keys(DATA).sort(), jd = ds.indexOf(S.day), N = Math.max(1, Math.min(40, +(S.umN || 22))), prevK = ds.slice(Math.max(0, jd - N), jd);
+      const lc = cols[cols.length - 1], cut = lc.parts ? lc.parts.slice(-1)[0].idx : (lc.last ?? lc.idx);
+      const TB = (D.boxes || []).map((b, i) => [b, i]).filter(([b, i]) => b && i <= cut);
+      if (!TB.length) $('umWinB').innerHTML = '<p class="note" style="padding:10px">Brak świec do punktu odcięcia.</p>';
+      else {
+        const tm = s => { const h = +s.slice(0, 2), m = +s.slice(3, 5); return ((h - 23 + 24) % 24) * 60 + m; };   // minuty od 23:00
+        const lastB = TB[TB.length - 1], tEnd = tm(lastB[0][0]) + 5, hourIdx = new Set(TB.filter(([b]) => tm(b[0]) >= tEnd - 60).map(([, i]) => i));
+        const lastIdx = lastB[1];
+        // krok przedziału
+        let lo0 = Infinity, hi0 = -Infinity; for (const k of prevK.concat([S.day])) for (const b of (DATA[k].boxes || [])) if (b) { lo0 = Math.min(lo0, b[3]); hi0 = Math.max(hi0, b[2]); }
+        const stepC = [1, 2, 4, 5, 10, 20, 25, 50, 100, 200, 250, 500, 1000].map(q => q * TK), step = +(S.umB || 0) || stepC.find(q => (hi0 - lo0) / q <= 460) || stepC[stepC.length - 1];
+        const K = p => Q(Math.floor(p / step + 1e-9) * step);
+        const binsOf = (l, h) => { const out = []; for (let k = K(l); k <= h + 1e-9; k = Q(k + step)) out.push(k); return out; };
+        const cellsBy = k => { const m = new Map(); for (const [i, p, bd, ak] of (DATA[k].cells || [])) { let r = m.get(i); if (!r) m.set(i, r = new Map()); const kk = K(p); r.set(kk, (r.get(kk) || 0) + bd + ak); } return m; };
+        // 1) chronologicznie: poprzednie dni, potem dziś do odcięcia
+        const PREV = new Map(); let TODAY = new Map();
+        for (const k of prevK) { const bx = (DATA[k].boxes || []).filter(Boolean); if (bx.length) { const lo = Math.min(...bx.map(b => b[3])), hi = Math.max(...bx.map(b => b[2])); for (const kk of [...PREV.keys()]) if (kk + step > lo + 1e-9 && kk <= hi + 1e-9) PREV.delete(kk); }   // sesja k mityguje swoim zakresem high–low wolumen sesji wcześniejszych
+          const cm = cellsBy(k); for (const r of cm.values()) for (const [kk, v] of r) PREV.set(kk, (PREV.get(kk) || 0) + v); }   // …i zostawia swój pełny profil
+        const cmT = cellsBy(S.day), HOUR = new Map(), M5L = new Map();
+        for (const [b, i] of TB) { for (const kk of binsOf(b[3], b[2])) PREV.delete(kk);
+          const r = cmT.get(i); if (!r) continue;
+          for (const [kk, v] of r) { if (hourIdx.has(i)) HOUR.set(kk, (HOUR.get(kk) || 0) + v); else TODAY.set(kk, (TODAY.get(kk) || 0) + v); if (i === lastIdx) M5L.set(kk, (M5L.get(kk) || 0) + v); } }
+        // 2) dziś wcześniej (pełny profil sprzed ostatniej godziny) vs zakres ostatniej godziny
+        const EARLY = new Map(), HR_NOL = new Map(); let hHi = -Infinity, hLo = Infinity, mHi = -Infinity, mLo = Infinity;
+        for (const [b, i] of TB) { const r = cmT.get(i); if (hourIdx.has(i)) { hHi = Math.max(hHi, b[2]); hLo = Math.min(hLo, b[3]); if (i === lastIdx) { mHi = b[2]; mLo = b[3]; } else if (r) for (const [kk, v] of r) HR_NOL.set(kk, (HR_NOL.get(kk) || 0) + v); } else if (r) for (const [kk, v] of r) EARLY.set(kk, (EARLY.get(kk) || 0) + v); }
+        const ovl = (kk, l, h) => kk + step > l + 1e-9 && kk <= h + 1e-9;
+        // dzienne VA / POC dziś do odcięcia
+        const DAYP = new Map(); for (const [b, i] of TB) { const r = cmT.get(i); if (r) for (const [kk, v] of r) DAYP.set(kk, (DAYP.get(kk) || 0) + v); }
+        const va = (() => { const ks = [...DAYP.keys()].sort((a, b) => a - b); if (!ks.length) return null; let pi = 0; ks.forEach((k, j) => { if (DAYP.get(k) > DAYP.get(ks[pi])) pi = j; });
+          const tot = ks.reduce((a, k) => a + DAYP.get(k), 0); let lo = pi, hi = pi, acc = DAYP.get(ks[pi]);
+          while (acc < .7 * tot && (lo > 0 || hi < ks.length - 1)) { const up = hi < ks.length - 1 ? DAYP.get(ks[hi + 1]) : -1, dn = lo > 0 ? DAYP.get(ks[lo - 1]) : -1; if (up >= dn) acc += DAYP.get(ks[++hi]); else acc += DAYP.get(ks[--lo]); }
+          return {poc: ks[pi], vah: Q(ks[hi] + step), val: ks[lo]}; })();
+        // wspólna oś ceny
+        const allK = [...PREV.keys(), ...TODAY.keys(), ...HOUR.keys(), ...EARLY.keys()], aLo = Math.min(...allK), aHi = Math.max(...allK);
+        // widok: dzisiejszy zakres (do odcięcia) + 10% marginesu; −/+ zmienia rozpiętość ×1,5; Reset = 1
+        const tLo = Math.min(...TB.map(([b]) => b[3])), tHi = Math.max(...TB.map(([b]) => b[2])), Z = Math.max(.15, Math.min(40, +(S.umZ || 1))), mid0 = (tLo + tHi) / 2 + (+(S.umP || 0)), half = Math.max(10 * step, (tHi - tLo) * .6) * Z;
+        let kLo = Math.max(K(aLo), K(mid0 - half)), kHi = Math.min(K(aHi), K(mid0 + half)); if (kHi <= kLo) { kLo = K(aLo); kHi = K(aHi); }
+        const vLo = kLo, vHi = Q(kHi + step), SCV = S.umSc !== false;
+        const span = kHi - kLo, rLo = Math.max(K(aLo), Q(kLo - span)), rHi = Math.min(K(aHi), Q(kHi + span));   // zapas do przeciągania
+        const nR = Math.round((kHi - kLo) / step) + 1, PH = 600, rh = PH / nR, W = 1240, PW = 360, GAP = 24, X0 = 16, AX = 3 * PW + 2 * GAP + X0 + 8;
+        const yv = k => (kHi - k) / step * rh, inR = k => k >= kLo - 1e-9 && k <= kHi + 1e-9, inRR = k => k >= rLo - 1e-9 && k <= rHi + 1e-9;
+        const sum = m => { let s = 0; for (const v of m.values()) s += v; return s; }, cnt = (m, f) => { let c = 0; for (const k of m.keys()) if (f(k)) c++; return c; }, VIS = k => !SCV || inR(k), fmt = v => Math.round(v).toLocaleString('pl-PL');
+        let g = '', DEFS = `<defs><clipPath id="umClip"><rect x="0" y="22" width="1240" height="600"/></clipPath><pattern id="umHat" width="5" height="5" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="5" height="5" fill="var(--bg2,#eef1f5)"/><line x1="0" y1="0" x2="0" y2="5" stroke="var(--mut)" stroke-width="1.4"/></pattern></defs>`;
+        let fr = ''; const frame = (x, t) => `<rect x="${x}" y="22" width="${PW}" height="${PH}" fill="none" stroke="var(--line)"/><text x="${x}" y="14" font-size="11.5" font-weight="600" fill="var(--ink)">${t}</text>`;
+        const hline = (x, k, col, dash, lab) => inRR(k) ? `<line x1="${x}" x2="${x + PW}" y1="${(22 + yv(k) + rh / 2).toFixed(1)}" y2="${(22 + yv(k) + rh / 2).toFixed(1)}" stroke="${col}" stroke-dasharray="${dash}" stroke-width="1"/>${lab ? `<text x="${x + PW - 3}" y="${(22 + yv(k) + rh / 2 - 2).toFixed(1)}" text-anchor="end" font-size="9" fill="${col}">${lab}</text>` : ''}` : '';
+        const band = (x, l, h) => Number.isFinite(l) && h >= rLo && l <= rHi + step ? (() => { const y1 = 22 + yv(Math.min(K(h), rHi)), y2 = 22 + yv(Math.max(K(l), rLo)) + rh; return `<rect x="${x}" y="${y1.toFixed(1)}" width="${PW}" height="${Math.max(1, y2 - y1).toFixed(1)}" fill="#e4621c" opacity=".12"/>`; })() : '';
+        const bar = (x, k, w, col, op, hgt) => inRR(k) && w > 0 ? `<rect x="${x.toFixed(1)}" y="${(22 + yv(k) + (hgt ? (rh - hgt) / 2 : 0)).toFixed(1)}" width="${w.toFixed(1)}" height="${Math.max(.6, (hgt || rh) - .5).toFixed(1)}" fill="${col}" opacity="${op}"/>` : '';
+        // panel 1
+        { const x = X0, mx = Math.max(1, ...[...PREV.entries()].filter(([k]) => VIS(k)).map(([, v]) => v), ...[...TODAY.keys()].filter(VIS).map(k => (TODAY.get(k) || 0) + (HOUR.get(k) || 0))), sc = (PW - 6) / mx;
+          fr += frame(x, 'Poprzednie dni vs dziś');
+          let pk = null, pv = -1; for (const [k, v] of PREV) if (inR(k) && v > pv) { pv = v; pk = k; }
+          for (const [k, v] of PREV) g += bar(x, k, v * sc, 'var(--ink)', .82);
+          for (const [k, v] of TODAY) g += bar(x, k, v * sc, '#2fa7c4', .9);
+          for (const [k, v] of HOUR) g += bar(x + (TODAY.get(k) || 0) * sc, k, v * sc, '#e4621c', .95, Math.max(1.2, rh * .55));
+          if (pk != null) g += bar(x, pk, pv * sc, '#c9952b', 1, Math.max(1.4, rh * .45));
+          if (va) { g += hline(x, va.vah, '#1d7a46', '4 3', 'VAH'); g += hline(x, va.val, '#1d7a46', '4 3', 'VAL'); g += hline(x, va.poc, '#c9952b', '', 'POC dnia'); } }
+        // panel 2
+        { const x = X0 + PW + GAP, mx = Math.max(1, ...[...EARLY.entries()].filter(([k]) => VIS(k)).map(([, v]) => v)), sc = (PW - 6) / mx; let un = 0, mt = 0, nb = 0;
+          fr += frame(x, 'Dziś wcześniej · mitygacja ost. 1 h'); g += band(x, hLo, hHi);
+          let nu = 0; for (const [k, v] of EARLY) { const m = Number.isFinite(hLo) && ovl(k, hLo, hHi); if (m) { mt += v; nb++; } else { un += v; nu++; } g += bar(x, k, v * sc, m ? 'url(#umHat)' : '#2fa7c4', m ? 1 : .9); }
+          for (const [k, v] of HOUR) g += bar(x, k, v * sc, '#e4621c', .95, Math.max(1.2, rh * .55));
+          if (Number.isFinite(hHi)) { g += hline(x, hHi, '#e4621c', '3 3', 'hi ost. 1 h ' + PXF(hHi)); g += hline(x, hLo, '#e4621c', '3 3', 'lo ost. 1 h ' + PXF(hLo)); }
+          window.UMS2 = {un, mt, nb, nu, tot: un + mt}; }
+        // panel 3
+        { const x = X0 + 2 * (PW + GAP), mx = Math.max(1, ...[...HR_NOL.entries()].filter(([k]) => VIS(k)).map(([, v]) => v), ...[...M5L.values()]), sc = (PW - 6) / mx; let un = 0, mt = 0, nb = 0;
+          fr += frame(x, 'Ost. 1 h · mitygacja ost. M5'); g += band(x, mLo, mHi);
+          let nu = 0; for (const [k, v] of HR_NOL) { const m = Number.isFinite(mLo) && ovl(k, mLo, mHi); if (m) { mt += v; nb++; } else { un += v; nu++; } g += bar(x, k, v * sc, m ? 'url(#umHat)' : '#2fa7c4', m ? 1 : .9); }
+          for (const [k, v] of M5L) g += bar(x, k, v * sc, '#e4621c', .95, Math.max(1.2, rh * .55));
+          if (Number.isFinite(mHi)) { g += hline(x, mHi, '#e4621c', '3 3', 'hi ost. M5 ' + PXF(mHi)); g += hline(x, mLo, '#e4621c', '3 3', 'lo ost. M5 ' + PXF(mLo)); }
+          window.UMS3 = {un, mt, nb, nu, tot: un + mt}; }
+        // oś ceny + cena
+        const st = Math.max(1, Math.ceil(nR / 14)), nRR = Math.round((rHi - rLo) / step) + 1; for (let r = -Math.floor((rHi - kHi) / step / st) * st; r < nRR; r += st) { const k = Q(kHi - r * step); if (k < rLo - 1e-9) break; g += `<text x="${AX}" y="${(22 + yv(k) + rh / 2 + 3).toFixed(1)}" font-size="9.5" fill="var(--mut)">${PXF(k)}</text>`; }
+        const cp = lastB[0][4]; if (inRR(K(cp))) { const y = 22 + yv(K(cp)) + rh / 2; g += `<line x1="${X0}" x2="${AX - 4}" y1="${y.toFixed(1)}" y2="${y.toFixed(1)}" stroke="var(--ink)" stroke-dasharray="2 2"/><rect x="${AX - 2}" y="${(y - 8).toFixed(1)}" width="52" height="15" rx="2" fill="var(--ink)"/><text x="${AX + 24}" y="${(y + 3).toFixed(1)}" text-anchor="middle" font-size="10" font-weight="600" fill="var(--bg,#fff)">${PXF(cp)}</text>`; }
+        const s2 = window.UMS2, s3 = window.UMS3, ht = lastB[0][0].slice(0, 5), h0 = TB.find(([, i]) => hourIdx.has(i)), h0t = h0 ? h0[0][0].slice(0, 5) : ht;
+        const seg = (key, cur, opts) => '<span class="seg">' + opts.map(([v, l]) => `<button data-${key}="${v}" aria-pressed="${String(v) === String(cur)}">${l}</button>`).join('') + '</span>';
+        const he = (ht => { const m = tm(ht) + 5, h = (Math.floor(m / 60) + 23) % 24; return String(h).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0'); })(ht);
+        $('umWinB').innerHTML = `<div class="o3f"><button class="cbtn" id="umZo" title="Oddal">−</button><button class="cbtn" id="umZi" title="Przybliż">+</button><button class="cbtn" id="umZr">Reset</button><label class="chk" style="margin:0 6px"><input type="checkbox" id="umSc" ${SCV ? 'checked' : ''}> skala do widoku</label><span class="mut" style="font-family:var(--mono,monospace)">${PXF(vLo)} – ${PXF(vHi)}</span>${seg('umn', N, [[5, '5 sesji'], [10, '10'], [22, '22'], [30, '30']])}<span class="mut">krok ${PXF(step)}</span></div>`
+          + `<svg id="umSvg" viewBox="0 0 ${W} ${PH + 30}" width="100%" style="display:block;cursor:grab;touch-action:none;user-select:none" role="img" aria-label="Niezmitygowany profil wolumenu ${INST} – przeciągnij, aby przesunąć; kółko – przybliżenie; dwuklik – reset">${DEFS}${fr}<g clip-path="url(#umClip)"><g id="umPanI">${g}</g></g></svg>`
+          + `<div class="umlg" style="display:grid;grid-template-columns:repeat(3,1fr);gap:6px 24px;padding:4px 12px;font-size:12px;font-family:var(--mono,monospace)">`
+          + `<div><span style="color:var(--ink)">■</span> poprzednie dni suma ${fmt(sum(PREV))}<br><span style="color:#2fa7c4">■</span> dziś (bez ost. 1 h) suma ${fmt(sum(TODAY))}<br><span style="color:#e4621c">■</span> ost. 1 h ${h0t}–${he} suma ${fmt(sum(HOUR))}<br><span style="color:#c9952b">■</span> max / POC dnia</div>`
+          + `<div><span style="color:#2fa7c4">■</span> dziś wcześniej – niezmitygowane suma ${fmt(s2.un)} (${s2.nu} bin)<br><span style="color:var(--mut)">▨</span> zmitygowane w ost. 1 h suma ${fmt(s2.mt)} (${s2.nb} bin, ${s2.tot ? (100 * s2.mt / s2.tot).toFixed(1).replace('.', ',') : '0'}%)<br><span style="color:#e4621c">■</span> ost. 1 h (cienki pasek) suma ${fmt(sum(HOUR))}</div>`
+          + `<div><span style="color:#2fa7c4">■</span> ost. 1 h bez ost. M5 – niezmitygowane suma ${fmt(s3.un)} (${s3.nu} bin)<br><span style="color:var(--mut)">▨</span> zmitygowane ost. M5 ${ht} suma ${fmt(s3.mt)} (${s3.nb} bin, ${s3.tot ? (100 * s3.mt / s3.tot).toFixed(1).replace('.', ',') : '0'}%)<br><span style="color:#e4621c">■</span> ost. M5 (cienki pasek) ${ht} suma ${fmt(sum(M5L))}</div></div>`
+          + `<p class="note" style="padding:2px 12px">Zakres ost. 1 h: ${Number.isFinite(hLo) ? PXF(hLo) + ' – ' + PXF(hHi) : '—'} · ost. M5 ${ht}: ${Number.isFinite(mLo) ? PXF(mLo) + ' – ' + PXF(mHi) : '—'}${va ? ' · POC ' + PXF(va.poc) + ' VAH ' + PXF(va.vah) + ' VAL ' + PXF(va.val) : ''}</p>`
+          + `<p class="note" style="padding:2px 12px 8px">Krok przedziału ${PXF(step)}. Panel 1: wolumen poprzednich sesji, który przetrwał – każda kolejna sesja mityguje swoim zakresem high–low wolumen sesji wcześniejszych, a dzisiejsze świece M5 (do świecy w widoku) – wszystko, co zostało; dziś – wolumen sprzed ostatniej godziny i ostatnia godzina. Panel 2: pełny profil dzisiejszych godzin sprzed ostatniej godziny; zakreskowane = przedziały, na które nachodzi zakres ostatniej godziny (pas w tle). Widok: dzisiejszy zakres + margines; przeciągnij myszką w górę / w dół, aby przesunąć, kółko lub −/+ zmienia rozpiętość, dwuklik lub Reset – widok domyślny; „skala do widoku” skaluje słupki do widocznych przedziałów. Panel 3: to samo dla ostatniej godziny i ostatniej M5. Wolumen = bid + ask z komórek M5 DA Flow. <b>Wizualizacja, nie sygnał:</b> test 27.11 (US500, 44 sesje, reguły zamrożone) – niezmitygowany HVN nie był dotykany częściej niż poziom w tej samej odległości (+6 pkt proc., przedział [−1; +13]) i nie zatrzymywał ceny częściej (+4 pkt proc., [−15; +29]).</p>`;
+        $('umWinPx').innerHTML = `${INST} · ${S.day.slice(8)}.${S.day.slice(5, 7)}.${S.day.slice(0, 4)} · ost. 1 h ${h0t}–${he} · ${hourIdx.size}×M5 · ost. M5 ${ht} · cena ${PXF(cp)} · ${prevK.length} sesji ${prevK.length ? prevK[0].slice(8) + '.' + prevK[0].slice(5, 7) + '–' + prevK[prevK.length - 1].slice(8) + '.' + prevK[prevK.length - 1].slice(5, 7) : ''}`;
+        box.querySelectorAll('[data-umn]').forEach(b => b.onclick = () => { S.umN = +b.dataset.umn; save(); render(true); });
+        $('umZo').onclick = () => { S.umZ = Math.min(40, (+(S.umZ || 1)) * 1.5); save(); render(true); }; $('umZi').onclick = () => { S.umZ = Math.max(.15, (+(S.umZ || 1)) / 1.5); save(); render(true); };
+        $('umZr').onclick = () => { S.umZ = 1; S.umP = 0; save(); render(true); };
+        { const sv = $('umSvg'), gi = $('umPanI'); let y0 = null, dy = 0;
+          const k = () => (sv.viewBox.baseVal.height || 1) / (sv.getBoundingClientRect().height || 1);
+          sv.onpointerdown = e => { y0 = e.clientY; dy = 0; sv.setPointerCapture(e.pointerId); sv.style.cursor = 'grabbing'; };
+          sv.onpointermove = e => { if (y0 == null) return; dy = (e.clientY - y0) * k(); gi.setAttribute('transform', `translate(0,${dy.toFixed(1)})`); };
+          sv.onpointerup = sv.onpointercancel = () => { if (y0 == null) return; y0 = null; sv.style.cursor = 'grab'; if (Math.abs(dy) > 1) { S.umP = (+(S.umP || 0)) + dy / rh * step; save(); render(true); } };
+          sv.ondblclick = () => { S.umP = 0; S.umZ = 1; save(); render(true); };
+          sv.onwheel = e => { e.preventDefault(); S.umZ = Math.max(.15, Math.min(40, (+(S.umZ || 1)) * (e.deltaY > 0 ? 1.2 : 1 / 1.2))); save(); render(true); }; } $('umSc').onchange = e => { S.umSc = e.target.checked; save(); render(true); };
+      } } } }
+
+  // v2.12 okno „Presja CTA / vol-control (proxy)” (28.11.2026, wzór od Tomka). Tylko US500. Zamknięcia: SPX dzienne (data/cta.json) przeskalowane do US500
+  // na pierwszym wspólnym dniu, od tego dnia zamknięcia US500 z DA Flow (do świecy w widoku dla dnia bieżącego). Trend = średnia znaków (cena − SMA 20/50/100/200);
+  // ekspozycja vol-control = min(1,5; max(0; 10% / RV20)), RV annualizowana √252; noga vol = clamp(10 × zmiana ekspozycji 5D; −1…1); łącznie = (trend + noga vol) / 2.
+  // Delta z footprintu – osobno (potwierdzenie), nie wchodzi do sumy. Proxy z cen – nie są to dane o pozycjach funduszy.
+  { const box = $('ctWin'); if (box) { box.hidden = !S.ctw;
+    if (S.ctw) { const B = $('ctWinB'), PX = $('ctWinPx');
+      if (INST !== 'US500') { B.innerHTML = '<p class="note" style="padding:10px">Okno liczone tylko dla US500.</p>'; PX.textContent = ''; }
+      else if (window.CTD === undefined) { window.CTD = null; B.innerHTML = '<p class="note" style="padding:10px">Wczytywanie zamknięć…</p>';
+        Promise.all([fetch('data/cta.json').then(r => r.json()), fetch('data/VIX.json').then(r => r.json()).catch(() => null)]).then(([c, v]) => { window.CTD = c; window.CTV = v; render(true); }).catch(() => { window.CTD = {err: 1}; render(true); }); }
+      else if (!window.CTD) B.innerHTML = '<p class="note" style="padding:10px">Wczytywanie zamknięć…</p>';
+      else if (window.CTD.err) B.innerHTML = '<p class="note" style="padding:10px">Brak pliku z zamknięciami.</p>';
+      else {
+        const ds = Object.keys(DATA).sort().filter(k => k <= S.day), lc = cols[cols.length - 1], cut = lc.parts ? lc.parts.slice(-1)[0].idx : (lc.last ?? lc.idx);
+        const closeOf = k => { const bx = (DATA[k].boxes || []).map((b, i) => [b, i]).filter(([b, i]) => b && (k !== S.day || i <= cut)); return bx.length ? bx[bx.length - 1][0][4] : null; };
+        const loc = ds.map(k => [k, closeOf(k)]).filter(x => x[1] != null), first = loc[0];
+        const spx = window.CTD.spx.filter(([d]) => d < first[0]), ov = window.CTD.spx.find(([d]) => d === first[0]) || window.CTD.spx.filter(([d]) => d < first[0]).slice(-1)[0];
+        const ratio = ov ? first[1] / ov[1] : 1, ser = spx.map(([d, c]) => [d, c * ratio]).concat(loc), n = ser.length, C = ser.map(x => x[1]);
+        const sma = (L, i) => i + 1 < L ? null : C.slice(i + 1 - L, i + 1).reduce((a, b) => a + b, 0) / L;
+        const r = C.map((c, i) => i ? Math.log(c / C[i - 1]) : null);
+        const rv = (L, i) => { if (i < L) return null; const a = r.slice(i + 1 - L, i + 1), m = a.reduce((x, y) => x + y, 0) / L; return Math.sqrt(a.reduce((x, y) => x + (y - m) ** 2, 0) / (L - 1)) * Math.sqrt(252) * 100; };
+        const LS = [20, 50, 100, 200], trendAt = i => { const s = LS.map(L => sma(L, i)); if (s.some(v => v == null)) return null; return s.reduce((a, v) => a + (C[i] > v ? 1 : C[i] < v ? -1 : 0), 0) / 4; };
+        const expAt = i => { const v = rv(20, i); return v == null ? null : Math.min(1.5, Math.max(0, 10 / v)); };
+        const volAt = i => { const a = expAt(i), b = expAt(i - 5); return a == null || b == null ? null : Math.max(-1, Math.min(1, 10 * (a - b))); };
+        const combAt = i => { const t = trendAt(i), v = volAt(i); return t == null || v == null ? null : (t + v) / 2; };
+        const I = n - 1, t = trendAt(I), vl = volAt(I), cb = combAt(I), f2 = v => v == null ? '—' : (v >= 0 ? '+' : '−') + Math.abs(v).toFixed(2).replace('.', ','), dmy = d => d.slice(8) + '.' + d.slice(5, 7) + '.' + d.slice(0, 4);
+        const verdict = cb == null ? ['brak danych', 'var(--mut)', 'transparent'] : cb <= -.3 ? ['Bliżej sprzedawania', 'var(--sell)', 'rgba(200,60,60,.10)'] : cb >= .3 ? ['Bliżej kupowania', 'var(--buy)', 'rgba(40,150,80,.10)'] : ['Neutralnie', 'var(--ink)', 'rgba(120,120,120,.08)'];
+        const prev = combAt(I - 1), avg5 = [1, 2, 3, 4, 5].map(k => combAt(I - k)).filter(v => v != null), a5 = avg5.length ? avg5.reduce((a, b) => a + b, 0) / avg5.length : null;
+        const card = (lab, d, sub) => { const pos = d != null && d >= 0; return `<div style="flex:1;border:1px solid ${pos ? 'var(--buy)' : 'var(--sell)'};border-radius:6px;padding:8px 10px;background:${pos ? 'rgba(40,150,80,.07)' : 'rgba(200,60,60,.07)'}"><div class="mut" style="font-size:11px">${lab}</div><div style="font-size:20px;font-weight:700;color:${pos ? 'var(--buy)' : 'var(--sell)'}">${d == null ? '—' : (pos ? '▲ ' : '▼ ') + f2(d)}</div><div class="mut" style="font-size:11px">${sub}</div></div>`; };
+        // słupki 10 sesji
+        const W = 1060; let bars = ''; const last10 = []; for (let k = 9; k >= 0; k--) { const i = I - k; if (i >= 0) last10.push([ser[i][0], combAt(i)]); }
+        last10.forEach(([d, v], j) => { const x = 20 + j * (W - 40) / last10.length, w = (W - 40) / last10.length * .3, y0 = 50, h = v == null ? 0 : Math.abs(v) * 40;
+          bars += `<line x1="${x}" x2="${x + (W - 40) / last10.length * .8}" y1="${y0}" y2="${y0}" stroke="var(--line)"/><rect x="${x + (W - 40) / last10.length * .25}" y="${v >= 0 ? y0 - h : y0}" width="${w}" height="${h}" fill="${v >= 0 ? 'var(--buy)' : 'var(--sell)'}" ${j === last10.length - 1 ? 'stroke="var(--ink)" stroke-width="2"' : ''}/><text x="${x + (W - 40) / last10.length * .4}" y="${y0 + 52}" text-anchor="middle" font-size="10" fill="var(--mut)" ${j === last10.length - 1 ? 'font-weight="700"' : ''}>${d.slice(8)}.${d.slice(5, 7)}${j === last10.length - 1 && d === S.day ? '·dziś' : ''}</text>`; });
+        // wykres linii
+        const line = (title, series, lo, hi, H = 190) => { const Wc = 660, L = 40, T = 8, N2 = series[0].pts.length; let g = '';
+          const y = v => T + (hi - v) / (hi - lo || 1) * (H - 30); for (let q = 0; q <= 4; q++) { const v = lo + (hi - lo) * q / 4; g += `<line x1="${L}" x2="${Wc}" y1="${y(v).toFixed(1)}" y2="${y(v).toFixed(1)}" stroke="var(--line)" stroke-width=".6"/><text x="${L - 4}" y="${(y(v) + 3).toFixed(1)}" text-anchor="end" font-size="9" fill="var(--mut)">${v.toFixed(1)}</text>`; }
+          for (const s of series) { let p = ''; s.pts.forEach((v, j) => { if (v != null) p += `${(L + j * (Wc - L) / (N2 - 1)).toFixed(1)},${y(v).toFixed(1)} `; }); g += `<polyline points="${p}" fill="none" stroke="${s.col}" stroke-width="${s.w || 1.4}"/>`; }
+          g += `<text x="${L}" y="${H - 6}" font-size="9" fill="var(--mut)">${ser[n - N2][0]}</text><text x="${Wc}" y="${H - 6}" text-anchor="end" font-size="9" fill="var(--mut)">${ser[n - 1][0]}</text>`;
+          return `<svg viewBox="0 0 ${Wc + 6} ${H}" width="100%" style="display:block" role="img" aria-label="${title}">${g}</svg><div class="mut" style="font-size:11px">${series.map(s => `<span style="color:${s.col}">━</span> ${s.n}`).join(' &nbsp; ')}</div>`; };
+        const NW = Math.min(n, 260), from = n - NW, sl = f => Array.from({length: NW}, (_, j) => f(from + j));
+        const pC = sl(i => C[i]), pS = LS.map(L => sl(i => sma(L, i))), allv = pC.concat(...pS).filter(v => v != null);
+        const col4 = ['#2f6fdb', '#e08a2c', '#7a3fb3', '#b28a12'];
+        const ch1 = line('Trend – proxy SMA', [{n: 'zamknięcie US500', col: 'var(--ink)', pts: pC, w: 1.6}].concat(LS.map((L, q) => ({n: 'SMA ' + L, col: col4[q], pts: pS[q]}))), Math.min(...allv), Math.max(...allv));
+        const tab1 = LS.map(L => { const s = sma(L, I), d = C[I] - s; return `<tr><td><b>SMA ${L}</b></td><td>${PXF(s)}</td><td style="color:${d >= 0 ? 'var(--buy)' : 'var(--sell)'}">${(d >= 0 ? '+' : '−') + PXF(Math.abs(d))}</td><td style="color:${d >= 0 ? 'var(--buy)' : 'var(--sell)'}">${(100 * d / s).toFixed(2).replace('.', ',')}%</td><td>${d >= 0 ? '+' : '−'}</td></tr>`; }).join('');
+        const near = LS.map(L => [L, sma(L, I)]).sort((a, b) => Math.abs(C[I] - a[1]) - Math.abs(C[I] - b[1]))[0];
+        // VIX z naszych danych
+        const VX = window.CTV ? Object.keys(window.CTV).sort().map(k => { const bx = (window.CTV[k].boxes || []).filter(Boolean); return [k, bx.length ? bx[bx.length - 1][4] : null]; }) : [];
+        const vmap = new Map(VX), pR20 = sl(i => rv(20, i)), pR60 = sl(i => rv(60, i)), pV = sl(i => vmap.get(ser[i][0]) ?? null), allr = pR20.concat(pR60, pV).filter(v => v != null);
+        const ch2 = line('Vol-control – RV / VIX', [{n: 'RV 20D %', col: '#2f6fdb', pts: pR20}, {n: 'RV 60D %', col: '#e08a2c', pts: pR60}, {n: 'VIX (nasze dane)', col: '#7a3fb3', pts: pV}], Math.min(...allr), Math.max(...allr));
+        const e0 = expAt(I), e5 = expAt(I - 5), lastV = VX.filter(([k, v]) => v != null && k <= S.day).slice(-1)[0];
+        // delta 15 sesji
+        const dd = ds.slice(-15).map(k => { let s = 0; const cut2 = k === S.day ? cut : Infinity; for (const [i, p, bd, ak] of (DATA[k].cells || [])) if (i <= cut2) s += ak - bd; return [k, s, closeOf(k)]; });
+        let cum = 0; const cumA = dd.map(x => (cum += x[1])); let up = 0, upS = 0, dn = 0, dnS = 0;
+        dd.forEach(([k, s, c], j) => { const pc = j ? dd[j - 1][2] : (closeOf(ds[ds.length - 16]) ?? c); if (c >= pc) { up++; upS += s; } else { dn++; dnS += s; } });
+        const mx = Math.max(1, ...dd.map(x => Math.abs(x[1]))), cm = Math.max(1, ...cumA.map(Math.abs)); let g3 = '';
+        dd.forEach(([k, s], j) => { const x = 30 + j * 620 / dd.length, h = Math.abs(s) / mx * 70; g3 += `<rect x="${x.toFixed(1)}" y="${s >= 0 ? 90 - h : 90}" width="${(620 / dd.length * .6).toFixed(1)}" height="${h.toFixed(1)}" fill="${s >= 0 ? 'var(--buy)' : 'var(--sell)'}" opacity=".85"/>` + (j % 2 === 0 ? `<text x="${(x + 6).toFixed(1)}" y="182" font-size="9" fill="var(--mut)">${k.slice(8)}.${k.slice(5, 7)}</text>` : ''); });
+        g3 += `<line x1="30" x2="655" y1="90" y2="90" stroke="var(--line)" stroke-dasharray="3 3"/><polyline points="${cumA.map((v, j) => `${(30 + (j + .3) * 620 / dd.length).toFixed(1)},${(90 - v / cm * 80).toFixed(1)}`).join(' ')}" fill="none" stroke="#b28a12" stroke-width="1.6"/>`;
+        const fmt0 = v => (v >= 0 ? '+' : '−') + Math.round(Math.abs(v)).toLocaleString('pl-PL');
+        PX.innerHTML = `${dmy(ser[0][0])}–${dmy(S.day)} · cena ${PXF(C[I])}${S.day === Object.keys(DATA).sort().slice(-1)[0] && DATA[S.day].niepelna ? ' · sesja niepełna' : ''}`;
+        B.innerHTML = `<div style="margin:8px 10px;padding:10px 12px;border:1px solid ${verdict[1]};border-radius:6px;background:${verdict[2]}"><b style="font-size:16px">${verdict[0]}</b> &nbsp; trend ${f2(t)} · noga vol-control ${f2(vl)} · łącznie ${f2(cb)} (skala −1…+1)</div>`
+          + `<div style="margin:0 10px;padding:8px;border:1px solid var(--line);border-radius:6px"><div class="mut" style="font-weight:600;font-size:11.5px;margin-bottom:6px">ZMIANA PRESJI WZGLĘDEM POPRZEDNICH SESJI</div><div style="display:flex;gap:10px">`
+          + card(`vs D−1 (${ser[I - 1] ? dmy(ser[I - 1][0]) : '—'})`, prev == null || cb == null ? null : cb - prev, `wczoraj ${f2(prev)} → dziś ${f2(cb)} · ${cb - prev >= 0 ? 'bliżej kupowania' : 'bliżej sprzedawania'} niż odniesienie`)
+          + card('vs śr. 5 sesji', a5 == null || cb == null ? null : cb - a5, `śr. ${f2(a5)} (bez dziś) · ${cb - a5 >= 0 ? 'bliżej kupowania' : 'bliżej sprzedawania'} niż odniesienie`)
+          + `</div><svg viewBox="0 0 ${W} 110" width="100%" style="display:block;margin-top:6px">${bars}</svg><p class="note" style="margin:0">Słupki: presja łączna z 10 ostatnich sesji (skala −1…+1, linia = 0). Dodatnia zmiana = presja bliżej kupowania niż odniesienie.</p></div>`
+          + `<p class="note" style="padding:6px 12px">Proxy liczone z zamknięć US500, zrealizowanej zmienności, naszego VIX i delty footprintu. <b>To nie są dane o pozycjach funduszy CTA ani vol-control</b> i nie pochodzą z raportów banków. Trend = średnia znaków (cena − SMA 20/50/100/200), skala −1…+1. Ekspozycja vol-control = min(1,5; max(0; 10% / RV20)). Noga vol = 10 × zmiana ekspozycji z 5 sesji, obcięta do −1…+1. Łącznie = (trend + noga vol) / 2; próg ±0,3 dla „bliżej kupowania / sprzedawania”. <b>Test 28.11 (SPX 2007–2026, 4781 dni, reguły zamrożone):</b> kierunku nie przewiduje – po „bliżej sprzedawania” zwrot 20 sesji +0,43 pkt proc. wobec wszystkich dni (przedział [−1,2; +1,8]); przewiduje zmienność – |zwrot 5 sesji| +1,07 pkt proc. [+0,65; +1,51], obsunięcie 20 sesji −1,3 pkt proc. [−2,8; −0,1]. Czytać jako miarę ryzyka, nie kierunku.</p>`
+          + `<h4 style="margin:6px 12px">1. Trend CTA – proxy SMA</h4><div style="display:grid;grid-template-columns:1.6fr 1fr;gap:12px;padding:0 12px"><div>${ch1}</div><div><p>Sygnał trendu: <b>${f2(t)}</b> – średnia znaków ceny względem 4 SMA. Cena ${PXF(C[I])}.</p><table class="tb" style="width:100%;font-size:12px"><tr><th>średnia</th><th>poziom</th><th>odległość</th><th>%</th><th>znak</th></tr>${tab1}</table><p class="mut" style="font-size:11.5px">Najbliższy próg zmiany składowej: SMA ${near[0]} przy ${PXF(near[1])} (${(C[I] - near[1] >= 0 ? '+' : '−') + PXF(Math.abs(C[I] - near[1]))} pkt). Przecięcie jednej SMA zmienia sygnał trendu o 0,50.</p></div></div>`
+          + `<h4 style="margin:10px 12px 6px">2. Vol-control – proxy RV / VIX</h4><div style="display:grid;grid-template-columns:1.6fr 1fr;gap:12px;padding:0 12px"><div>${ch2}</div><div><p>Zrealizowana zmienność: <b>RV20 ${rv(20, I)?.toFixed(2).replace('.', ',')}%</b>, RV60 ${rv(60, I)?.toFixed(2).replace('.', ',')}% (annualizowana, √252).${lastV ? ` VIX (nasze dane): ${lastV[1].toFixed(2).replace('.', ',')} · ${dmy(lastV[0])}.` : ''}</p><p>Ekspozycja docelowa ≈ 10% / RV20, ograniczona do 0…1,5: <b>${e0?.toFixed(3).replace('.', ',')}</b>. 5 sesji wcześniej: ${e5?.toFixed(3).replace('.', ',')}. Zmiana 5D: <b>${e0 != null && e5 != null ? ((e0 - e5 >= 0 ? '+' : '−') + Math.abs(e0 - e5).toFixed(3).replace('.', ',')) : '—'}</b> ${e0 != null && e5 != null ? (e0 < e5 ? '(spada – presja na redukcję ekspozycji)' : '(rośnie – miejsce na zwiększenie ekspozycji)') : ''}.</p><p class="mut" style="font-size:11.5px">Spadająca zrealizowana zmienność zwiększa ekspozycję docelową, rosnąca ją obniża. To wzór proxy, nie alokacja konkretnego funduszu.</p></div></div>`
+          + `<h4 style="margin:10px 12px 6px">3. Potwierdzenie przepływu – delta z footprintu</h4><div style="display:grid;grid-template-columns:1.6fr 1fr;gap:12px;padding:0 12px"><div><svg viewBox="0 0 666 190" width="100%" style="display:block">${g3}</svg><div class="mut" style="font-size:11px"><span style="color:var(--buy)">■</span> delta dnia > 0 &nbsp; <span style="color:var(--sell)">■</span> delta dnia &lt; 0 &nbsp; <span style="color:#b28a12">━</span> delta skumulowana</div></div><div><p>Ostatnie ${dd.length} sesji z delty (ask − bid). Skumulowana: <b>${fmt0(cum)}</b>.</p><p>Sesje wzrostowe: ${up}, suma delty ${fmt0(upS)}. Sesje spadkowe: ${dn}, suma delty ${fmt0(dnS)}.</p><p class="mut" style="font-size:11.5px">Potwierdzenie przepływu w footprintcie – nie wchodzi do wyniku łącznego (ten liczy tylko 1 i 2).</p></div></div>`
+          + `<p class="note" style="padding:8px 12px">Zamknięcia: SPX dzienne (Barchart) do ${dmy(first[0])} przeskalowane do US500 (×${ratio.toFixed(4).replace('.', ',')}), od ${dmy(first[0])} zamknięcia US500 z DA Flow (${loc.length} sesji; dzień bieżący – do świecy w widoku). VIX: tylko nasze dane (${VX.length} sesji). Opis, nie sygnał transakcyjny.</p>`;
+      } } } }
+
+  // v2.12 okno „Zmiana roli: wsparcie ↔ opór” (28.11.2026). Reguły zamrożone 28.11 przed liczeniem statystyk:
+  // poziomy sesji D (znane przed startem D): PDH, PDL, POC/VAH/VAL D-1 (komórki M5), szczyty/dołki H1 (pivot 2+2 świece) z D-1 i D-2; scalanie poziomów bliżej niż 0,05 ATR5.
+  // ATR5 = średni zakres 5 poprzednich sesji. Przebicie = pierwsze zamknięcie M5 za poziomem o ≥ 0,05 ATR5 po przeciwnej stronie niż otwarcie sesji.
+  // Retest = pierwsza późniejsza świeca, która dotknie poziomu ± 0,05 ATR5. Wynik w 12 świecach M5 od retestu: „utrzymany” – cena odchodzi 0,15 ATR5 w kierunku przebicia,
+  // „porażka” – wcześniej zamknięcie M5 z powrotem za poziomem o ≥ 0,05 ATR5; inaczej „bez rozstrzygnięcia”. Kontrola: poziomy z siatki co 10 kroków ceny (TK), > 0,05 ATR od poziomów.
+  { const box = $('rrWin'); if (box) { box.hidden = !S.rrw;
+    if (S.rrw) {
+    const RTF = S.rrTF || 'M5', rrBar = `<div style="display:flex;gap:6px;align-items:center;padding:6px 10px"><span class="mut" style="font-size:11px">interwał:</span>${['M5', 'H1', 'H4', 'D1'].map(v => `<button class="cbtn${RTF === v ? ' on' : ''}" data-rrtf="${v}">${v === 'M5' ? 'M5 (sesja)' : v}</button>`).join('')}<label class="mut" style="font-size:11px;margin-left:10px"><input type="checkbox" data-rrsb${S.rrShowB ? ' checked' : ''}> pokaż przebite poziomy</label>${RTF === 'M5' ? `<span class="mut" style="font-size:11px;margin-left:12px">developing VA:</span>${[60, 90, 120, 180, 240, 1440].map(nn => `<label class="mut" style="font-size:11px"><input type="checkbox" data-rrva="${nn}"${(S.rrVA || {})[nn] ? ' checked' : ''}> ${nn === 1440 ? '24h' : nn}</label>`).join('')}` : ''}</div>`;
+    if (RTF !== 'M5') {
+      // v2.13 wyższe interwały (H1 / H4 / D1), reguły zamrożone 28.11 przed liczeniem: poziomy = pivoty k+k (szczyt / dołek) aktywne od potwierdzenia (p+k+1) przez LB świec;
+      // ATR14 interwału na świecy aktywacji; tolerancja 0,1 ATR; strona startowa = zamknięcie przy aktywacji; przebicie = pierwsze zamknięcie po drugiej stronie ≥ tol;
+      // retest = pierwsze późniejsze dotknięcie ± tol; wynik w M świecach: utrzymany = odejście 0,5 ATR w kierunku przebicia, porażka = zamknięcie z powrotem ≥ tol.
+      // Kontrola: dla każdego pivota 2 poziomy ± 1 ATR od jego ceny (pomijane, gdy bliżej niż tol od aktywnego pivota). Bootstrap po pivotach.
+      // H1 / H4 z sesji DA Flow (kubełki od 23:00), D1 jak w oknie Ichimoku (Barchart przeskalowany + sesje DA Flow).
+      const P = {H1: {k: 3, LB: 120, M: 6, NV: 120}, H4: {k: 2, LB: 60, M: 3, NV: 90}, D1: {k: 3, LB: 120, M: 5, NV: 120}}[RTF];
+      const lc2 = cols[cols.length - 1], cut2 = lc2.parts ? lc2.parts.slice(-1)[0].idx : (lc2.last ?? lc2.idx), dsA = Object.keys(DATA).sort().filter(k => k <= S.day);
+      const daily = k => { const bx = (DATA[k].boxes || []).map((b, i) => [b, i]).filter(([b, i]) => b && (k !== S.day || i <= cut2)).map(x => x[0]); return bx.length ? [k, bx[0][1], Math.max(...bx.map(b => b[2])), Math.min(...bx.map(b => b[3])), bx[bx.length - 1][4]] : null; };
+      let X = null, msg = '';
+      if (RTF === 'D1') {
+        if (window.ICHD === undefined) { window.ICHD = null; fetch('data/ichi.json').then(r => r.json()).then(j => { window.ICHD = j; render(true); }).catch(() => { window.ICHD = {err: 1}; render(true); }); }
+        if (!window.ICHD) msg = 'Wczytywanie danych dziennych…'; else if (window.ICHD.err) msg = 'Brak pliku data/ichi.json.';
+        else { const src = (window.ICHD.d || {})[INST] || [], loc = dsA.map(daily).filter(Boolean), f0 = loc.length ? loc[0][0] : '9999', sm = new Map(src.map(r => [r[0], r]));
+          const rat = loc.filter(r => sm.has(r[0])).map(r => r[4] / sm.get(r[0])[4]).sort((a, b) => a - b), ratio = rat.length ? rat[Math.floor(rat.length / 2)] : null;
+          X = ratio == null ? loc : src.filter(r => r[0] < f0).map(r => [r[0], r[1] * ratio, r[2] * ratio, r[3] * ratio, r[4] * ratio]).concat(loc);
+          X = X.map(r => ({t: r[0], lab: r[0].slice(8) + '.' + r[0].slice(5, 7), o: r[1], h: r[2], l: r[3], c: r[4]})); }
+      } else {
+        X = []; for (const k of dsA) { let cur = null; (DATA[k].boxes || []).forEach((b, i) => { if (!b || (k === S.day && i > cut2)) return; const hh = +b[0].slice(0, 2), off = (hh - 23 + 24) % 24, key = RTF === 'H1' ? off : Math.floor(off / 4);
+            if (!cur || cur.key !== key) { cur = {key, t: k + ' ' + b[0].slice(0, 2), lab: k.slice(8) + '.' + k.slice(5, 7) + ' ' + b[0].slice(0, 2) + 'h', o: b[1], h: b[2], l: b[3], c: b[4]}; X.push(cur); }
+            else { cur.h = Math.max(cur.h, b[2]); cur.l = Math.min(cur.l, b[3]); cur.c = b[4]; } }); }
+      }
+      if (!X || X.length < 60) { $('rrWinB').innerHTML = rrBar + `<p class="note" style="padding:10px">${msg || `Za mało świec ${RTF} (${X ? X.length : 0}) – potrzeba ≥ 60.`}</p>`; $('rrWinPx').textContent = `${INST} · ${RTF}`; }
+      else {
+        const n = X.length, TR = X.map((b, i) => i ? Math.max(b.h - b.l, Math.abs(b.h - X[i - 1].c), Math.abs(b.l - X[i - 1].c)) : b.h - b.l);
+        const ATR = TR.map((_, i) => { const a = TR.slice(Math.max(0, i - 13), i + 1); return a.reduce((s, v) => s + v, 0) / a.length; });
+        const piv = []; for (let i = P.k; i < n - P.k; i++) { let hi = true, lo = true; for (let j = i - P.k; j <= i + P.k; j++) { if (j === i) continue; if (X[j].h >= X[i].h) hi = false; if (X[j].l <= X[i].l) lo = false; } if (hi) piv.push({i, typ: 'H', lev: X[i].h}); if (lo) piv.push({i, typ: 'L', lev: X[i].l}); }
+        const ev = (lev, a0, end, upto) => { const atr = ATR[a0], tol = .1 * atr, side = X[a0].c < lev ? -1 : 1, e = {brk: null, dir: 0, rt: null, res: null, resI: null};
+          for (let q = a0 + 1; q <= Math.min(end, upto); q++) { const b = X[q];
+            if (e.brk == null) { if (side < 0 && b.c >= lev + tol) { e.brk = q; e.dir = 1; } else if (side > 0 && b.c <= lev - tol) { e.brk = q; e.dir = -1; } continue; }
+            if (e.rt == null) { if (b.l <= lev + tol && b.h >= lev - tol) e.rt = q; else continue; }
+            for (let r = e.rt; r <= Math.min(e.rt + P.M - 1, upto, n - 1); r++) { const c = X[r];
+              if (e.dir > 0 ? c.c <= lev - tol : c.c >= lev + tol) { e.res = 'porażka'; e.resI = r; break; }
+              if (e.dir > 0 ? c.h >= lev + .5 * atr : c.l <= lev - .5 * atr) { e.res = 'utrzymany'; e.resI = r; break; } }
+            if (!e.res && e.rt + P.M - 1 <= Math.min(upto, n - 1)) e.res = 'bez rozstrz.';
+            break; }
+          return e; };
+        // statystyka po pivotach
+        const per = []; for (const p of piv) { const a0 = p.i + P.k + 1; if (a0 >= n - 1) continue; const end = a0 + P.LB, atr = ATR[a0], tol = .1 * atr, k1 = ev(p.lev, a0, end, n - 1), out = [0, 0, 0, 0];
+          if (k1.res === 'utrzymany') out[0]++; else if (k1.res === 'porażka') out[1]++;
+          for (const cl of [p.lev + atr, p.lev - atr]) { if (piv.some(o => o !== p && o.i + P.k + 1 <= a0 && a0 <= o.i + P.k + 1 + P.LB && Math.abs(o.lev - cl) < tol)) continue; const c1 = ev(cl, a0, end, n - 1); if (c1.res === 'utrzymany') out[2]++; else if (c1.res === 'porażka') out[3]++; }
+          per.push(out); }
+        const sum = per.reduce((a, o) => a.map((v, i) => v + o[i]), [0, 0, 0, 0]), pc = (u, f) => u + f ? 100 * u / (u + f) : null;
+        let ci = null; if (per.length > 5) { let s = 13; const rnd = () => (s = (s * 16807) % 2147483647) / 2147483647, bs = [];
+          for (let r = 0; r < 2000; r++) { const t = [0, 0, 0, 0]; for (let q = 0; q < per.length; q++) { const o = per[Math.floor(rnd() * per.length)]; for (let z = 0; z < 4; z++) t[z] += o[z]; } const a = pc(t[0], t[1]), b = pc(t[2], t[3]); if (a != null && b != null) bs.push(a - b); }
+          bs.sort((a, b) => a - b); ci = [bs[Math.floor(.025 * bs.length)], bs[Math.floor(.975 * bs.length)]]; }
+        // widok: ostatnie NV świec, poziomy aktywne w widoku
+        const s0 = Math.max(0, n - P.NV), i0 = n - 1, cp = X[i0].c;
+        const act = piv.filter(p => { const a0 = p.i + P.k + 1; return a0 <= i0 && a0 + P.LB >= s0; }).map(p => { const a0 = p.i + P.k + 1, e = ev(p.lev, a0, a0 + P.LB, i0);
+          const roleN = e.brk != null ? (e.res === 'porażka' ? (e.dir > 0 ? 'opór (zmiana nieudana)' : 'wsparcie (zmiana nieudana)') : (e.dir > 0 ? 'wsparcie (był opór)' : 'opór (było wsparcie)')) : (p.lev >= cp ? 'opór' : 'wsparcie');
+          return {...p, a0, e, roleN, live: a0 + P.LB >= i0}; });
+        const merged = []; for (const r of act.sort((a, b) => b.i - a.i)) if (!merged.some(m => Math.abs(m.lev - r.lev) < .1 * ATR[i0])) merged.push(r);
+        const lo0 = Math.min(...X.slice(s0).map(b => b.l)), hi0 = Math.max(...X.slice(s0).map(b => b.h)), vis = merged.filter(r => S.rrShowB || r.e.brk == null).filter(r => r.lev >= lo0 - .5 * ATR[i0] && r.lev <= hi0 + .5 * ATR[i0]);
+        const W = 1000, Hh = 380, L0 = 8, R0 = 150, cnt = n - s0, cw = (W - L0 - R0) / cnt, xx = k => L0 + (k - s0 + .5) * cw, pad = (hi0 - lo0) * .04, vLo = Math.min(lo0, ...vis.map(r => r.lev)) - pad, vHi = Math.max(hi0, ...vis.map(r => r.lev)) + pad, y = v => 10 + (vHi - v) / (vHi - vLo) * (Hh - 30);
+        let g = ''; const LY = new Map(); { let last = -1e9; for (const r of vis.filter(r => r.live).sort((a, b) => y(a.lev) - y(b.lev))) { const v = Math.max(y(r.lev) + 3, last + 11); LY.set(r, v); last = v; } }
+        for (const r of vis) { const col = r.roleN.startsWith('wsparcie') ? 'var(--buy)' : 'var(--sell)', xs = xx(Math.max(s0, r.a0)) , xe = r.live ? W - R0 : xx(Math.min(i0, r.a0 + P.LB));
+          g += `<line x1="${xs.toFixed(1)}" x2="${xe.toFixed(1)}" y1="${y(r.lev).toFixed(1)}" y2="${y(r.lev).toFixed(1)}" stroke="${col}" stroke-width="${r.e.brk != null ? 1.6 : 1}" stroke-dasharray="${r.e.brk != null ? '' : '4 3'}" opacity="${r.live ? .9 : .45}"/>`;
+          if (r.live) g += `<text x="${W - R0 + 4}" y="${(LY.get(r) ?? y(r.lev) + 3).toFixed(1)}" font-size="9.5" fill="${col}">${r.typ === 'H' ? 'szczyt' : 'dołek'} ${X[r.i].lab} ${PXF(r.lev)}</text>`; }
+        for (let k = s0; k < n; k++) { const b = X[k], up = b.c >= b.o, col = up ? 'var(--buy)' : 'var(--sell)', x0 = xx(k);
+          g += `<line x1="${x0.toFixed(1)}" x2="${x0.toFixed(1)}" y1="${y(b.h).toFixed(1)}" y2="${y(b.l).toFixed(1)}" stroke="${col}"/><rect x="${(x0 - cw * .35).toFixed(1)}" y="${y(Math.max(b.o, b.c)).toFixed(1)}" width="${(cw * .7).toFixed(1)}" height="${Math.max(.8, Math.abs(y(b.o) - y(b.c))).toFixed(1)}" fill="${col}" opacity=".8"/>`; }
+        for (const r of vis) { const e = r.e; if (e.brk != null && e.brk >= s0) g += `<text x="${xx(e.brk).toFixed(1)}" y="${(y(r.lev) + (e.dir > 0 ? 13 : -5)).toFixed(1)}" text-anchor="middle" font-size="11" fill="var(--ink)">${e.dir > 0 ? '▲' : '▼'}</text>`;
+          if (e.rt != null && e.rt >= s0) { const c = e.res === 'utrzymany' ? 'var(--buy)' : e.res === 'porażka' ? 'var(--sell)' : 'var(--mut)'; g += `<circle cx="${xx(e.rt).toFixed(1)}" cy="${y(r.lev).toFixed(1)}" r="4.5" fill="${c}" stroke="var(--bg,#fff)" stroke-width="1.2"/>`; } }
+        for (let k = s0; k < n; k += Math.max(1, Math.round(cnt / 10))) g += `<text x="${xx(k).toFixed(1)}" y="${Hh - 6}" font-size="9" fill="var(--mut)" text-anchor="middle">${X[k].lab}</text>`;
+        const live = merged.filter(r => r.live && (S.rrShowB || r.e.brk == null)).sort((a, b) => b.lev - a.lev);
+        const tb = live.map(r => { const e = r.e, rc = e.res === 'utrzymany' ? 'var(--buy)' : e.res === 'porażka' ? 'var(--sell)' : 'var(--mut)';
+          return `<tr><td>${r.typ === 'H' ? 'szczyt' : 'dołek'} ${X[r.i].lab}</td><td>${PXF(r.lev)}</td><td>${X[r.a0].c < r.lev ? 'opór' : 'wsparcie'}</td><td>${e.brk != null ? (e.dir > 0 ? '▲ ' : '▼ ') + X[e.brk].lab : '—'}</td><td>${e.rt != null ? X[e.rt].lab : '—'}</td><td style="color:${rc}">${e.res || (e.rt != null ? 'w toku' : '—')}</td><td>${r.roleN}</td><td>${((r.lev - cp) / ATR[i0]).toFixed(2).replace('.', ',')}</td></tr>`; }).join('');
+        const f1 = v => v == null ? '—' : v.toFixed(1).replace('.', ',');
+        $('rrWinB').innerHTML = rrBar + `<svg viewBox="0 0 ${W} ${Hh}" width="100%" style="display:block" role="img" aria-label="Zmiana roli ${RTF} ${INST}">${g}</svg>`
+          + `<div class="mut" style="font-size:11px;padding:0 10px">linia ciągła = poziom przebity, przerywana = nieprzebity · jaśniejsza = poziom wygasły (po ${P.LB} świecach) · zielona = rola wsparcia, czerwona = oporu · ▲▼ przebicie · ● retest: <span style="color:var(--buy)">utrzymany</span> / <span style="color:var(--sell)">porażka</span></div>`
+          + `<table class="tb" style="width:calc(100% - 20px);margin:8px 10px;font-size:12px"><tr><th>poziom (pivot ${P.k}+${P.k})</th><th>cena</th><th>rola przy aktywacji</th><th>przebicie</th><th>retest</th><th>wynik (${P.M} świec)</th><th>rola teraz</th><th>odl. (ATR ${RTF})</th></tr>${tb || '<tr><td colspan="8" class="mut">brak aktywnych nieprzebitych poziomów</td></tr>'}</table>`
+          + `<div style="margin:4px 10px;padding:8px 10px;border:1px solid var(--line);border-radius:6px;font-size:12.5px"><b>Statystyka ${INST} ${RTF}, ${n} świec, ${per.length} pivotów:</b> poziomy – utrzymany ${sum[0]}, porażka ${sum[1]} → <b>${f1(pc(sum[0], sum[1]))}%</b> · kontrola (± 1 ATR od pivota) – utrzymany ${sum[2]}, porażka ${sum[3]} → ${f1(pc(sum[2], sum[3]))}% · różnica ${f1(pc(sum[0], sum[1]) != null && pc(sum[2], sum[3]) != null ? pc(sum[0], sum[1]) - pc(sum[2], sum[3]) : null)} pkt proc.${ci ? ` [95% bootstrap po pivotach: ${f1(ci[0])}; ${f1(ci[1])}]` : ''}${sum[0] + sum[1] < 30 ? ' · <b>mała próba</b>' : ''}</div>`
+          + `<p class="note" style="padding:4px 12px 8px">${RTF}: poziomy = pivoty ${P.k}+${P.k}, aktywne przez ${P.LB} świec od potwierdzenia. Przebicie = pierwsze zamknięcie ≥ 0,1 ATR14 po drugiej stronie niż przy aktywacji; retest = pierwsze dotknięcie ± 0,1 ATR; wynik w ${P.M} świecach: utrzymany = 0,5 ATR w kierunku przebicia, porażka = zamknięcie z powrotem. ${RTF === 'D1' ? 'D1: Barchart przeskalowany do ceny instrumentu + sesje DA Flow.' : RTF + ' z sesji DA Flow (kubełki od 23:00).'} Opis, bez kosztów.</p>`;
+        $('rrWinPx').innerHTML = `${INST} · ${RTF} · do ${X[i0].lab} · cena ${PXF(cp)}`;
+      }
+    } else {
+      const ds = Object.keys(DATA).sort(), lc = cols[cols.length - 1], cut = lc.parts ? lc.parts.slice(-1)[0].idx : (lc.last ?? lc.idx);
+      const rng = k => { const b = (DATA[k].boxes || []).filter(Boolean); return b.length ? [Math.min(...b.map(x => x[3])), Math.max(...b.map(x => x[2]))] : null; };
+      const vaOf = k => { const m = new Map(); for (const [i, p, bd, ak] of (DATA[k].cells || [])) m.set(p, (m.get(p) || 0) + bd + ak); const ks = [...m.keys()].sort((a, b) => a - b); if (ks.length < 3) return null;
+        let pi = 0; ks.forEach((x, j) => { if (m.get(x) > m.get(ks[pi])) pi = j; }); const tot = ks.reduce((a, x) => a + m.get(x), 0); let lo = pi, hi = pi, acc = m.get(ks[pi]);
+        while (acc < .7 * tot && (lo > 0 || hi < ks.length - 1)) { const up = hi < ks.length - 1 ? m.get(ks[hi + 1]) : -1, dn = lo > 0 ? m.get(ks[lo - 1]) : -1; if (up >= dn) acc += m.get(ks[++hi]); else acc += m.get(ks[--lo]); }
+        return {poc: ks[pi], vah: ks[hi], val: ks[lo]}; };
+      const h1 = k => { const g = new Map(); (DATA[k].boxes || []).forEach(b => { if (!b) return; const key = b[0].slice(0, 2); const r = g.get(key); if (!r) g.set(key, {t: key + ':00', h: b[2], l: b[3]}); else { r.h = Math.max(r.h, b[2]); r.l = Math.min(r.l, b[3]); } }); return [...g.values()]; };
+      const levelsFor = j => { const D0 = ds[j]; if (j < 5) return null; const prev = ds.slice(j - 5, j).map(rng).filter(Boolean); if (prev.length < 5) return null;
+        const atr = prev.reduce((a, r) => a + r[1] - r[0], 0) / prev.length, P = ds[j - 1], pr = rng(P), va = vaOf(P), L = [];
+        if (pr) { L.push(['PDH', pr[1]]); L.push(['PDL', pr[0]]); }
+        if (va) { L.push(['POC D-1', va.poc]); L.push(['VAH D-1', va.vah]); L.push(['VAL D-1', va.val]); }
+        for (const k of [ds[j - 2], P]) { const H = h1(k); for (let q = 2; q < H.length - 2; q++) { const c = H[q];
+          if (c.h > Math.max(H[q - 1].h, H[q - 2].h, H[q + 1].h, H[q + 2].h)) L.push([`H1 szczyt ${k.slice(8)}.${k.slice(5, 7)} ${c.t}`, c.h]);
+          if (c.l < Math.min(H[q - 1].l, H[q - 2].l, H[q + 1].l, H[q + 2].l)) L.push([`H1 dołek ${k.slice(8)}.${k.slice(5, 7)} ${c.t}`, c.l]); } }
+        const tol = .05 * atr, out = []; for (const x of L) if (!out.some(y => Math.abs(y[1] - x[1]) < tol)) out.push(x);
+        return {atr, tol, L: out}; };
+      const evalLevel = (B, lev, tol, atr, upto) => { // B: [[box, idx]] w kolejności; zwraca zdarzenia dla poziomu
+        const ev = {brk: null, dir: 0, rt: null, res: null, resT: null}; const side = B.length ? (B[0][0][1] < lev ? -1 : 1) : 0;
+        for (let q = 1; q < B.length && B[q][1] <= upto; q++) { const pc = B[q - 1][0][4], b = B[q][0];
+          if (!ev.brk) { if (side < 0 && b[4] >= lev + tol) { ev.brk = q; ev.dir = 1; } else if (side > 0 && b[4] <= lev - tol) { ev.brk = q; ev.dir = -1; } continue; }
+          if (!ev.rt) { if (q > ev.brk && b[3] <= lev + tol && b[2] >= lev - tol) ev.rt = q; else continue; }
+          if (ev.rt && !ev.res) { for (let r = ev.rt; r < Math.min(B.length, ev.rt + 12) && B[r][1] <= upto; r++) { const c = B[r][0];
+              if (ev.dir > 0 ? c[4] <= lev - tol : c[4] >= lev + tol) { ev.res = 'porażka'; ev.resT = r; break; }
+              if (ev.dir > 0 ? c[2] >= lev + .15 * atr : c[3] <= lev - .15 * atr) { ev.res = 'utrzymany'; ev.resT = r; break; } }
+            if (!ev.res && (B[Math.min(B.length - 1, ev.rt + 11)][1] <= upto) && ev.rt + 11 < B.length) ev.res = 'bez rozstrz.';
+            break; } }
+        return ev; };
+      // statystyki ze wszystkich dni instrumentu (cache na instrument)
+      window.RRS = window.RRS || {};
+      if (!window.RRS[INST] || window.RRS[INST].n !== ds.length) { const st = {key: {u: 0, p: 0, b: 0}, ctl: {u: 0, p: 0, b: 0}, ses: []};
+        for (let j = 5; j < ds.length; j++) { if (DATA[ds[j]].niepelna) continue; const Lv = levelsFor(j); if (!Lv) continue; const B = (DATA[ds[j]].boxes || []).map((b, i) => [b, i]).filter(([b]) => b);
+          const r = rng(ds[j]); if (!r) continue; const tally = (o, e) => { if (e.res === 'utrzymany') o.u++; else if (e.res === 'porażka') o.p++; else if (e.rt) o.b++; };
+          const k0 = {...st.key}; for (const [, lev] of Lv.L) tally(st.key, evalLevel(B, lev, Lv.tol, Lv.atr, Infinity));
+          const c0 = {...st.ctl}; const gs = 10 * TK; for (let lev = Math.ceil(r[0] / gs) * gs; lev <= r[1]; lev = Q(lev + gs)) { if (Lv.L.some(x => Math.abs(x[1] - lev) <= Lv.tol)) continue; tally(st.ctl, evalLevel(B, lev, Lv.tol, Lv.atr, Infinity)); } st.ses.push([st.key.u - k0.u, st.key.p - k0.p, st.ctl.u - c0.u, st.ctl.p - c0.p]); }
+        { let s = 7, rnd = () => (s = (s * 16807) % 2147483647) / 2147483647, bs = []; const S5 = st.ses; for (let r = 0; r < 4000 && S5.length; r++) { let a = 0, b = 0, c = 0, d = 0; for (let q = 0; q < S5.length; q++) { const x = S5[Math.floor(rnd() * S5.length)]; a += x[0]; b += x[1]; c += x[2]; d += x[3]; } if (a + b && c + d) bs.push(100 * a / (a + b) - 100 * c / (c + d)); } bs.sort((x, y) => x - y); st.ci = bs.length ? [bs[Math.floor(.025 * bs.length)], bs[Math.floor(.975 * bs.length)]] : null; }
+        window.RRS[INST] = {n: ds.length, st}; }
+      const ST = window.RRS[INST].st, pct = o => { const t = o.u + o.p; return t ? (100 * o.u / t).toFixed(1).replace('.', ',') + '%' : '—'; };
+      const j = ds.indexOf(S.day), Lv = levelsFor(j), B = (D.boxes || []).map((b, i) => [b, i]).filter(([b]) => b), Bc = B.filter(([, i]) => i <= cut);
+      if (!Lv || !Bc.length) $('rrWinB').innerHTML = rrBar + '<p class="note" style="padding:10px">Za mało poprzednich sesji (potrzeba 5) albo brak świec.</p>';
+      else {
+        const cp = Bc[Bc.length - 1][0][4], rows = Lv.L.map(([nm, lev]) => { const e = evalLevel(B, lev, Lv.tol, Lv.atr, cut), op = B[0][0][1];
+          const role0 = lev >= op ? 'opór' : 'wsparcie', roleN = e.brk ? (e.dir > 0 ? (e.res === 'porażka' ? 'opór (zmiana nieudana)' : 'wsparcie (był opór)') : (e.res === 'porażka' ? 'wsparcie (zmiana nieudana)' : 'opór (było wsparcie)')) : (lev >= cp ? 'opór' : 'wsparcie');
+          return {nm, lev, e, role0, roleN}; }).sort((a, b) => b.lev - a.lev).filter(r => S.rrShowB || !(r.e.brk && r.e.brk < Bc.length));
+        // wykres M5 do odcięcia
+        const cLo = Math.min(...Bc.map(([b]) => b[3])), cHi = Math.max(...Bc.map(([b]) => b[2])), vis = rows.filter(r => r.lev >= cLo - .3 * Lv.atr && r.lev <= cHi + .3 * Lv.atr);
+        const W = 1000, H = 380, L0 = 8, R0 = 165, lo = Math.min(cLo, ...vis.map(r => r.lev)), hi = Math.max(cHi, ...vis.map(r => r.lev)), pad = (hi - lo) * .04 || 1;
+        const vLo = lo - pad, vHi = hi + pad, y = v => 10 + (vHi - v) / (vHi - vLo) * (H - 30), cw = (W - L0 - R0) / Math.max(1, Bc.length), x = q => L0 + (q + .5) * cw; let g = '';
+        for (const r of vis) { const col = r.roleN.startsWith('wsparcie') ? 'var(--buy)' : 'var(--sell)', dash = r.e.brk ? '' : '4 3';
+          g += `<line x1="${L0}" x2="${W - R0}" y1="${y(r.lev).toFixed(1)}" y2="${y(r.lev).toFixed(1)}" stroke="${col}" stroke-dasharray="${dash}" stroke-width="${r.e.brk ? 1.6 : 1}" opacity=".85"/><text x="${W - R0 + 4}" y="${(y(r.lev) + 3).toFixed(1)}" font-size="9.5" fill="${col}">${r.nm} ${PXF(r.lev)}</text>`; }
+        // v2.14 developing VA (kroczące okna 60 / 90 / 120 / 180 / 240 min i 24 h) na M5: wolumen z komórek footprintu, kubełki = bin wykresu, VA 70% jak w profilach wykresu;
+        // okna sięgają w poprzednią sesję (24 h = 288 świec M5). Linie schodkowe na koniec każdej świecy: VAH / VAL cienkie, POC grubsza.
+        const VAN = [60, 90, 120, 180, 240, 1440].filter(nn => (S.rrVA || {})[nn]), VAR = [];
+        if (VAN.length) { const pk = ds[ds.indexOf(S.day) - 1], cellsBy = P => { const per = (P.boxes || []).map(() => []); for (const [i, p, bd, ak] of P.cells || []) if (per[i]) per[i].push([Q(Math.floor(p / bin + 1e-9) * bin), bd + ak]); return per; };
+          const seq = []; if (pk) { const P = DATA[pk], per = cellsBy(P); (P.boxes || []).forEach((b, i) => { if (b) seq.push(per[i]); }); } const off = seq.length, perC = cellsBy(D); B.forEach(([, i]) => seq.push(perC[i]));
+          const vaM = m => { const ks = [...m.keys()].sort((p1, p2) => p1 - p2); if (!ks.length) return null; const vs = ks.map(k => m.get(k)), tot = vs.reduce((s, v) => s + v, 0); let pi = 0; vs.forEach((v, k) => { if (v > vs[pi]) pi = k; }); let a0 = pi, a1 = pi, acc = vs[pi];
+            while (acc < .7 * tot && (a0 > 0 || a1 < ks.length - 1)) { const up = a1 < ks.length - 1 ? vs[a1 + 1] : -1, dn = a0 > 0 ? vs[a0 - 1] : -1; if (up >= dn) acc += vs[++a1]; else acc += vs[--a0]; } return {vah: ks[a1] + bin, poc: ks[pi] + bin / 2, val: ks[a0]}; };
+          const vaCol = {60: C.r60, 90: C.r90, 120: C.r120, 180: C.r180, 240: C.r240, 1440: '#7a5af8'};
+          for (const nn of VAN) { const w = Math.round(nn / 5), m = new Map(), R = [];
+            for (let s = Math.max(0, off - w); s < off; s++) for (const [k, v] of seq[s]) m.set(k, (m.get(k) || 0) + v);
+            for (let q = 0; q < Bc.length; q++) { const ad = off + q, rm = ad - w; for (const [k, v] of seq[ad] || []) m.set(k, (m.get(k) || 0) + v); if (rm >= 0) for (const [k, v] of seq[rm] || []) { const z = (m.get(k) || 0) - v; if (z <= 1e-9) m.delete(k); else m.set(k, z); } R.push(vaM(m)); }
+            const col = vaCol[nn], st = key => { let p = ''; R.forEach((r, q) => { if (!r) return; p += `${p ? 'L' : 'M'}${(x(q) - cw / 2).toFixed(1)},${y(r[key]).toFixed(1)}H${(x(q) + cw / 2).toFixed(1)}`; }); return p; };
+            g += `<path d="${st('vah')}" fill="none" stroke="${col}" stroke-width="1.1" opacity=".85"/><path d="${st('val')}" fill="none" stroke="${col}" stroke-width="1.1" opacity=".85"/><path d="${st('poc')}" fill="none" stroke="${col}" stroke-width="2.2" opacity=".75"/>`;
+            VAR.push({nn, col, r: R[R.length - 1], r0: R.find(Boolean)}); } }
+        Bc.forEach(([b], q) => { const up = b[4] >= b[1], col = up ? 'var(--buy)' : 'var(--sell)'; g += `<line x1="${x(q).toFixed(1)}" x2="${x(q).toFixed(1)}" y1="${y(b[2]).toFixed(1)}" y2="${y(b[3]).toFixed(1)}" stroke="${col}"/><rect x="${(x(q) - cw * .35).toFixed(1)}" y="${y(Math.max(b[1], b[4])).toFixed(1)}" width="${(cw * .7).toFixed(1)}" height="${Math.max(.8, Math.abs(y(b[1]) - y(b[4]))).toFixed(1)}" fill="${col}" opacity=".8"/>`; });
+        for (const r of vis) { const e = r.e; if (e.brk && e.brk < Bc.length) g += `<text x="${x(e.brk).toFixed(1)}" y="${(y(r.lev) + (e.dir > 0 ? 13 : -5)).toFixed(1)}" text-anchor="middle" font-size="11" fill="var(--ink)">${e.dir > 0 ? '▲' : '▼'}</text>`;
+          if (e.rt && e.rt < Bc.length) { const c = e.res === 'utrzymany' ? 'var(--buy)' : e.res === 'porażka' ? 'var(--sell)' : 'var(--mut)'; g += `<circle cx="${x(e.rt).toFixed(1)}" cy="${y(r.lev).toFixed(1)}" r="4.5" fill="${c}" stroke="var(--bg,#fff)" stroke-width="1.2"/>`; } }
+        Bc.forEach(([b], q) => { if (q % Math.max(1, Math.ceil(Bc.length / 12)) === 0) g += `<text x="${x(q).toFixed(1)}" y="${H - 6}" font-size="9" fill="var(--mut)" text-anchor="middle">${b[0].slice(0, 5)}</text>`; });
+        const tm = q => q != null && Bc[q] ? Bc[q][0][0].slice(0, 5) : '—';
+        const tb = rows.map(r => { const e = r.e, rc = e.res === 'utrzymany' ? 'var(--buy)' : e.res === 'porażka' ? 'var(--sell)' : 'var(--mut)';
+          return `<tr><td>${r.nm}</td><td>${PXF(r.lev)}</td><td>${r.role0}</td><td>${e.brk && e.brk < Bc.length ? (e.dir > 0 ? '▲ ' : '▼ ') + tm(e.brk) : '—'}</td><td>${e.rt && e.rt < Bc.length ? tm(e.rt) : '—'}</td><td style="color:${rc}">${e.res && (e.resT == null || e.resT < Bc.length) ? e.res : (e.rt && e.rt < Bc.length ? 'w toku' : '—')}</td><td>${r.roleN}</td><td>${((r.lev - cp) / Lv.atr).toFixed(2).replace('.', ',')}</td></tr>`; }).join('');
+        const dpp = (() => { const a = ST.key.u + ST.key.p, c = ST.ctl.u + ST.ctl.p; return a && c ? ((100 * ST.key.u / a) - (100 * ST.ctl.u / c)).toFixed(1).replace('.', ',') : '—'; })();
+        $('rrWinB').innerHTML = rrBar + `<svg viewBox="0 0 ${W} ${H}" width="100%" style="display:block" role="img" aria-label="Zmiana roli poziomów ${INST}">${g}</svg>`
+          + `<div class="mut" style="font-size:11px;padding:0 10px">linia ciągła = poziom przebity dziś, przerywana = nieprzebity · zielona = rola wsparcia, czerwona = oporu · ▲▼ przebicie · ● retest: <span style="color:var(--buy)">utrzymany</span> / <span style="color:var(--sell)">porażka</span> / <span style="color:var(--mut)">bez rozstrzygnięcia</span></div>`
+          + `<table class="tb" style="width:calc(100% - 20px);margin:8px 10px;font-size:12px"><tr><th>poziom</th><th>cena</th><th>rola na otwarciu</th><th>przebicie</th><th>retest</th><th>wynik (60 min)</th><th>rola teraz</th><th>odl. (ATR)</th></tr>${tb}</table>`
+          + (VAR.length ? `<table class="tb" style="width:calc(100% - 20px);margin:4px 10px 8px;font-size:12px"><tr><th>developing VA</th><th>VAH</th><th>POC</th><th>VAL</th><th>szerokość</th><th>cena wobec VA</th><th>odl. od POC (ATR5)</th></tr>${VAR.map(v => { const r = v.r; if (!r) return ''; const pos = cp > r.vah ? 'nad VAH' : cp < r.val ? 'pod VAL' : 'w VA'; return `<tr><td><span style="color:${v.col}">━</span> ${v.nn === 1440 ? 'ostatnie 24 h' : 'ostatnie ' + v.nn + ' min'}</td><td>${PXF(r.vah)}</td><td>${PXF(r.poc)}</td><td>${PXF(r.val)}</td><td>${PXF(r.vah - r.val)}</td><td>${pos}</td><td>${((cp - r.poc) / Lv.atr).toFixed(2).replace('.', ',')}</td></tr>`; }).join('')}</table>` : '')
+          + `<div style="margin:4px 10px;padding:8px 10px;border:1px solid var(--line);border-radius:6px;font-size:12.5px"><b>Statystyka ${INST}, wszystkie sesje w DA Flow (${ds.length - 5}):</b> poziomy sesji – retestów ${ST.key.u + ST.key.p + ST.key.b}, utrzymany ${ST.key.u}, porażka ${ST.key.p}, bez rozstrzygnięcia ${ST.key.b} → <b>utrzymany ${pct(ST.key)}</b> rozstrzygniętych · kontrola (siatka co ${PXF(10 * TK)}) – ${ST.ctl.u + ST.ctl.p + ST.ctl.b} retestów, utrzymany ${pct(ST.ctl)} · różnica ${dpp} pkt proc.${ST.ci ? ` [95% bootstrap po sesjach: ${ST.ci[0].toFixed(1).replace('.', ',')}; ${ST.ci[1].toFixed(1).replace('.', ',')}]` : ''}</div>`
+          + `<p class="note" style="padding:4px 12px 8px">Reguła „wsparcie staje się oporem i odwrotnie”: poziom przebity zamknięciem M5 (≥ 0,05 ATR5) przy pierwszym powrocie powinien zatrzymać cenę po nowej stronie. Wynik w 12 świecach M5 od retestu: utrzymany = odejście 0,15 ATR5 w kierunku przebicia, porażka = zamknięcie z powrotem za poziomem. Poziomy: PDH, PDL, POC/VAH/VAL D-1, szczyty i dołki H1 (2+2) z D-1 i D-2, scalone w 0,05 ATR. Kontrola – te same zasady na zwykłych poziomach co ${PXF(10 * TK)}. Na wykresie poziomy w zasięgu 0,3 ATR od ceny dnia; w tabeli wszystkie. Developing VA: kroczące okna 60–240 min i 24 h (z poprzednią sesją), VA 70% z komórek footprintu – VAH / VAL cienkie, POC gruba. Test 28.11 (zmiana roli na krawędziach developing VA, 26 sesji, kontrola = siatka co ATR5/20): US500 67,5% vs 68,7% kontrola, −1,2 pkt proc. [−10,9; +9,8]; 8 rynków zbiorczo 60,2% vs 61,7%, −1,6 [−5,9; +2,8], 5457 rozstrzygniętych – bez przewagi w żadnym oknie (60–240 min, 24 h) ani na VAH / POC / VAL. Opis, bez kosztów; próba = sesje w DA Flow tego instrumentu; przedział – bootstrap po sesjach. ATR5 ${PXF(Lv.atr)}.</p>`;
+        $('rrWinPx').innerHTML = `${INST} · ${S.day.slice(8)}.${S.day.slice(5, 7)} · do ${Bc[Bc.length - 1][0][0].slice(0, 5)} · cena ${PXF(cp)}`;
+      } } } } }
+
+  // v2.13 okno „Ichimoku + cykle czasu Hosody (D1)” (28.11.2026). Dzienne OHLC: Barchart (data/ichi.json) do dnia przed pierwszą sesją DA Flow,
+  // przeskalowane medianą ilorazów zamknięć wspólnych dni; od pierwszej sesji DA Flow – OHLC z świec M5 (dzień bieżący do świecy w widoku).
+  // Ichimoku 9/26/52, chmura przesunięta o 26 sesji, Chikou = zamknięcie przesunięte o 26 wstecz. Stan: BYK = C nad chmurą, Tenkan > Kijun, C > C[t−26]; NIEDŹWIEDŹ odwrotnie.
+  // Hosoda: pivoty 5+5 (szczyt/dołek), liczby czasu 9, 17, 26, 33, 42, 65, 76 sesji od 3 ostatnich pivotów; skupisko = ≥ 2 projekcje w ± 1 sesji.
+  // Cele ceny z ostatnich trzech pivotów A-B-C: N = C + (B − A), V = B + (B − C), E = B + (B − A), NT = C + (C − A). Test 28.11 (SPX 2007–2026) w notce.
+  { const box = $('ichWin'); if (box) { box.hidden = !S.ich;
+    if (S.ich) { const B = $('ichWinB'), PX = $('ichWinPx');
+      if (window.ICHD === undefined) { window.ICHD = null; B.innerHTML = '<p class="note" style="padding:10px">Wczytywanie danych dziennych…</p>';
+        fetch('data/ichi.json').then(r => r.json()).then(j => { window.ICHD = j; render(true); }).catch(() => { window.ICHD = {err: 1}; render(true); }); }
+      else if (!window.ICHD) B.innerHTML = '<p class="note" style="padding:10px">Wczytywanie danych dziennych…</p>';
+      else if (window.ICHD.err) B.innerHTML = '<p class="note" style="padding:10px">Brak pliku data/ichi.json.</p>';
+      else {
+        const src = (window.ICHD.d || {})[INST] || [], sym = ((window.ICHD.meta || {}).sym || {})[INST] || '';
+        const ds = Object.keys(DATA).sort().filter(k => k <= S.day), lc = cols[cols.length - 1], cut = lc.parts ? lc.parts.slice(-1)[0].idx : (lc.last ?? lc.idx);
+        const ohlc = k => { const bx = (DATA[k].boxes || []).map((b, i) => [b, i]).filter(([b, i]) => b && (k !== S.day || i <= cut)).map(x => x[0]); if (!bx.length) return null;
+          return [k, bx[0][1], Math.max(...bx.map(b => b[2])), Math.min(...bx.map(b => b[3])), bx[bx.length - 1][4]]; };
+        const loc = ds.map(ohlc).filter(Boolean), f0 = loc.length ? loc[0][0] : '9999';
+        const sm = new Map(src.map(r => [r[0], r])), rat = loc.filter(r => sm.has(r[0])).map(r => r[4] / sm.get(r[0])[4]).sort((a, b) => a - b);
+        const ratio = rat.length ? rat[Math.floor(rat.length / 2)] : null;
+        if (ratio == null || src.length < 80) { B.innerHTML = `<p class="note" style="padding:10px">Brak historii dziennej dla ${INST}${src.length ? ' (brak wspólnych dni do skalowania)' : ''} – okno potrzebuje ≥ 80 sesji D1.</p>`; PX.textContent = ''; }
+        else {
+          const R = src.filter(r => r[0] < f0).map(r => [r[0], r[1] * ratio, r[2] * ratio, r[3] * ratio, r[4] * ratio]).concat(loc), n = R.length;
+          const H = R.map(r => r[2]), L = R.map(r => r[3]), C = R.map(r => r[4]);
+          const mid = (i, p) => { if (i < p - 1) return null; let h = -Infinity, l = Infinity; for (let j = i - p + 1; j <= i; j++) { h = Math.max(h, H[j]); l = Math.min(l, L[j]); } return (h + l) / 2; };
+          const TN = C.map((_, i) => mid(i, 9)), KJ = C.map((_, i) => mid(i, 26)), SA = C.map((_, i) => TN[i] != null && KJ[i] != null ? (TN[i] + KJ[i]) / 2 : null), SBv = C.map((_, i) => mid(i, 52));
+          const atr = (() => { const tr = R.slice(-15).map((r, i, a) => i ? Math.max(r[2] - r[3], Math.abs(r[2] - a[i - 1][4]), Math.abs(r[3] - a[i - 1][4])) : null).filter(x => x != null); return tr.reduce((a, b) => a + b, 0) / tr.length; })();
+          const i0 = n - 1, cA = SA[i0 - 26], cB = SBv[i0 - 26], top = Math.max(cA, cB), bot = Math.min(cA, cB), c = C[i0];
+          const pos = c > top ? 'nad chmurą' : c < bot ? 'pod chmurą' : 'w chmurze', tk = TN[i0] > KJ[i0] ? 'Tenkan > Kijun' : TN[i0] < KJ[i0] ? 'Tenkan < Kijun' : 'Tenkan = Kijun', ch = c > C[i0 - 26] ? 'Chikou nad ceną' : 'Chikou pod ceną';
+          const st = c > top && TN[i0] > KJ[i0] && c > C[i0 - 26] ? 1 : c < bot && TN[i0] < KJ[i0] && c < C[i0 - 26] ? -1 : 0;
+          const fA = SA[i0], fB = SBv[i0], twist = (() => { for (let q = i0 - 25; q <= i0; q++) if (SA[q] != null && SA[q - 1] != null && Math.sign(SA[q] - SBv[q]) !== Math.sign(SA[q - 1] - SBv[q - 1])) return q; return null; })();
+          // pivoty 5+5
+          const piv = []; for (let i = 5; i < n - 5; i++) { let hi = true, lo = true; for (let j = i - 5; j <= i + 5; j++) { if (j === i) continue; if (H[j] >= H[i]) hi = false; if (L[j] <= L[i]) lo = false; } if (hi) piv.push([i, 'H', H[i]]); if (lo) piv.push([i, 'L', L[i]]); }
+          const alt = []; for (const p of piv) { const l = alt[alt.length - 1]; if (l && l[1] === p[1]) { if ((p[1] === 'H' && p[2] > l[2]) || (p[1] === 'L' && p[2] < l[2])) alt[alt.length - 1] = p; } else alt.push(p); }
+          const last3 = alt.slice(-3), HN = [9, 17, 26, 33, 42, 65, 76];
+          // przyszłe sesje: dni robocze pon–pt
+          const fut = []; { let d = new Date(R[i0][0] + 'T12:00:00Z'); while (fut.length < 90) { d = new Date(d.getTime() + 864e5); const w = d.getUTCDay(); if (w && w < 6) fut.push(d.toISOString().slice(0, 10)); } }
+          const dateAt = k => k <= i0 ? R[k][0] : fut[k - i0 - 1];
+          const proj = []; for (const p of last3) for (const h of HN) { const k = p[0] + h; if (k > i0 - 10 && k <= i0 + 90) proj.push({k, h, p}); }
+          const clus = []; for (const pr of proj) { const near = proj.filter(o => Math.abs(o.k - pr.k) <= 1 && o.p !== pr.p); if (near.length && !clus.some(c => Math.abs(c.k - pr.k) <= 1)) clus.push({k: pr.k, n: near.length + 1}); }
+          const tgt = last3.length === 3 ? (() => { const [A, Bp, Cp] = last3.map(p => p[2]); return [['N', Cp + (Bp - A)], ['V', Bp + (Bp - Cp)], ['E', Bp + (Bp - A)], ['NT', Cp + (Cp - A)]]; })() : [];
+          // wykres
+          const NV = S.ichN || 120, s0 = Math.max(52, n - NV), nF = 26, W = 1000, Hh = 400, L0 = 8, R0 = 64, cnt = n - s0 + nF, cw = (W - L0 - R0) / cnt, x = k => L0 + (k - s0 + .5) * cw;
+          const vals = []; for (let k = s0; k < n; k++) vals.push(H[k], L[k], TN[k], KJ[k]); for (let k = s0 - 26; k < n; k++) if (k >= 0) vals.push(SA[k], SBv[k]);
+          for (const t of tgt) if (Math.abs(t[1] - c) < 6 * atr) vals.push(t[1]);
+          const vv = vals.filter(v => v != null && isFinite(v)), lo = Math.min(...vv), hi = Math.max(...vv), pad = (hi - lo) * .04, vLo = lo - pad, vHi = hi + pad, y = v => 12 + (vHi - v) / (vHi - vLo) * (Hh - 44);
+          let g = '';
+          // chmura: pozycja k (rysowana) = wartość z k−26
+          for (let k = s0; k < n + nF - 1; k++) { const a1 = SA[k - 26], b1 = SBv[k - 26], a2 = SA[k - 25], b2 = SBv[k - 25]; if ([a1, b1, a2, b2].some(v => v == null)) continue;
+            const up = (a1 + a2) >= (b1 + b2); g += `<polygon points="${x(k).toFixed(1)},${y(a1).toFixed(1)} ${x(k + 1).toFixed(1)},${y(a2).toFixed(1)} ${x(k + 1).toFixed(1)},${y(b2).toFixed(1)} ${x(k).toFixed(1)},${y(b1).toFixed(1)}" fill="${up ? 'var(--buy)' : 'var(--sell)'}" opacity=".14"/>`; }
+          const line = (arr, sh, col, w, dash) => { let p = ''; for (let k = s0; k < n + nF; k++) { const v = arr[k - sh]; if (k - sh < 0 || k - sh >= n || v == null) continue; p += (p ? 'L' : 'M') + x(k).toFixed(1) + ',' + y(v).toFixed(1); } return p ? `<path d="${p}" fill="none" stroke="${col}" stroke-width="${w}"${dash ? ` stroke-dasharray="${dash}"` : ''}/>` : ''; };
+          g += line(SA, 26, 'var(--buy)', 1, '') + line(SBv, 26, 'var(--sell)', 1, '');
+          // Hosoda – projekcje czasu (pionowe kreski u dołu) i skupiska
+          for (const pr of proj) { if (pr.k < s0) continue; const X = x(pr.k).toFixed(1); g += `<line x1="${X}" x2="${X}" y1="${Hh - 32}" y2="${Hh - 24}" stroke="var(--mut)" stroke-width="1"/><text x="${X}" y="${Hh - 35}" font-size="8" text-anchor="middle" fill="var(--mut)">${pr.h}</text>`; }
+          for (const cl of clus) { if (cl.k < s0) continue; const X = x(cl.k).toFixed(1); g += `<line x1="${X}" x2="${X}" y1="12" y2="${Hh - 24}" stroke="var(--ink)" stroke-width="1" stroke-dasharray="2 4" opacity=".55"/>`; }
+          // świece
+          for (let k = s0; k < n; k++) { const r = R[k], up = r[4] >= r[1], col = up ? 'var(--buy)' : 'var(--sell)', X = x(k);
+            g += `<line x1="${X.toFixed(1)}" x2="${X.toFixed(1)}" y1="${y(r[2]).toFixed(1)}" y2="${y(r[3]).toFixed(1)}" stroke="${col}"/><rect x="${(X - cw * .35).toFixed(1)}" y="${y(Math.max(r[1], r[4])).toFixed(1)}" width="${(cw * .7).toFixed(1)}" height="${Math.max(.8, Math.abs(y(r[1]) - y(r[4]))).toFixed(1)}" fill="${col}" opacity="${r[0] >= f0 ? .95 : .7}"/>`; }
+          g += line(TN, 0, '#d9534f', 1.4, '') + line(KJ, 0, '#2b6cb0', 1.6, '') + line(C, -26, '#8a6d3b', 1.2, '3 2');
+          // pivoty i cele
+          for (const p of alt) { if (p[0] < s0) continue; g += `<text x="${x(p[0]).toFixed(1)}" y="${(p[1] === 'H' ? y(p[2]) - 4 : y(p[2]) + 11).toFixed(1)}" font-size="9" text-anchor="middle" fill="var(--ink)">${p[1] === 'H' ? '▼' : '▲'}</text>`; }
+          last3.forEach((p, q) => { if (p[0] >= s0) g += `<text x="${(x(p[0]) + 7).toFixed(1)}" y="${(p[1] === 'H' ? y(p[2]) - 4 : y(p[2]) + 11).toFixed(1)}" font-size="10" font-weight="600" fill="var(--ink)">${'ABC'[q]}</text>`; });
+          for (const [nm, v] of tgt) { if (v < vLo || v > vHi) continue; g += `<line x1="${x(i0).toFixed(1)}" x2="${W - R0}" y1="${y(v).toFixed(1)}" y2="${y(v).toFixed(1)}" stroke="var(--mut)" stroke-dasharray="5 3"/><text x="${W - R0 + 3}" y="${(y(v) + 3).toFixed(1)}" font-size="9.5" fill="var(--mut)">${nm} ${PXF(v)}</text>`; }
+          g += `<line x1="${(x(i0) + cw / 2).toFixed(1)}" x2="${(x(i0) + cw / 2).toFixed(1)}" y1="12" y2="${Hh - 24}" stroke="var(--line)"/>`;
+          for (let k = s0; k < n + nF; k += Math.max(1, Math.round(cnt / 10))) { const d = dateAt(k); if (d) g += `<text x="${x(k).toFixed(1)}" y="${Hh - 8}" font-size="9" fill="var(--mut)" text-anchor="middle">${d.slice(8)}.${d.slice(5, 7)}${k > i0 ? '*' : ''}</text>`; }
+          const fd = v => { const z = (v - c) / atr; return (z > 0 ? '+' : z < 0 ? '−' : '') + Math.abs(z).toFixed(2).replace('.', ','); };
+          const stTxt = st === 1 ? '<b style="color:var(--buy)">BYK</b> (wszystkie 3 warunki)' : st === -1 ? '<b style="color:var(--sell)">NIEDŹWIEDŹ</b> (wszystkie 3 warunki)' : '<b>MIESZANY</b>';
+          const upc = clus.filter(cl => cl.k > i0).slice(0, 4).map(cl => `${dateAt(cl.k).slice(8)}.${dateAt(cl.k).slice(5, 7)} (${cl.n}×)`).join(', ') || '—';
+          const pl = last3.map((p, q) => `${'ABC'[q]} ${p[1] === 'H' ? 'szczyt' : 'dołek'} ${R[p[0]][0].slice(8)}.${R[p[0]][0].slice(5, 7)} ${PXF(p[2])}`).join(' · ');
+          const btn = v => `<button class="cbtn${NV === v ? ' on' : ''}" data-ichn="${v}">${v === 60 ? '3 mies.' : v === 120 ? '6 mies.' : '9 mies.'}</button>`;
+          B.innerHTML = `<div style="display:flex;gap:6px;align-items:center;padding:6px 10px">${btn(60)}${btn(120)}${btn(180)}<span class="mut" style="font-size:11px;margin-left:8px"><span style="color:#d9534f">━ Tenkan 9</span> · <span style="color:#2b6cb0">━ Kijun 26</span> · <span style="color:#8a6d3b">┅ Chikou</span> · chmura: <span style="color:var(--buy)">Span A</span> / <span style="color:var(--sell)">Span B</span> · ▲▼ pivoty 5+5 · kreski u dołu = liczby Hosody · pionowa przerywana = skupisko · * sesje przyszłe</span></div>`
+            + `<svg viewBox="0 0 ${W} ${Hh}" width="100%" style="display:block" role="img" aria-label="Ichimoku D1 ${INST}">${g}</svg>`
+            + `<table class="tb" style="width:calc(100% - 20px);margin:6px 10px;font-size:12px"><tr><th>stan</th><th>cena</th><th>Tenkan</th><th>Kijun</th><th>chmura dziś (A / B)</th><th>chmura za 26 sesji</th><th>ATR14 D1</th></tr>`
+            + `<tr><td>${stTxt}<br><span class="mut">${pos} · ${tk} · ${ch}</span></td><td>${PXF(c)}</td><td>${PXF(TN[i0])}<br><span class="mut">${fd(TN[i0])} ATR</span></td><td>${PXF(KJ[i0])}<br><span class="mut">${fd(KJ[i0])} ATR</span></td><td>${PXF(cA)} / ${PXF(cB)}<br><span class="mut">górna krawędź ${fd(top)} ATR</span></td><td>${fA > fB ? '<span style="color:var(--buy)">rosnąca</span>' : '<span style="color:var(--sell)">spadkowa</span>'} ${PXF(fA)} / ${PXF(fB)}${twist ? `<br><span class="mut">skręt chmury w projekcji: ${dateAt(twist + 26).slice(8)}.${dateAt(twist + 26).slice(5, 7)}</span>` : ''}</td><td>${PXF(atr)}</td></tr></table>`
+            + `<div style="margin:4px 10px;font-size:12px"><b>Hosoda:</b> ${pl || 'za mało pivotów'}<br>najbliższe skupiska czasu: <b>${upc}</b>${tgt.length ? `<br>cele ceny z A-B-C: ${tgt.map(([nm, v]) => `${nm} ${PXF(v)} (${fd(v)} ATR)`).join(' · ')}` : ''}</div>`
+            + `<div style="margin:6px 10px;padding:8px 10px;border:1px solid var(--line);border-radius:6px;font-size:12px"><b>Test 28.11 (SPX dzienne 2007–2026, zasady ustalone przed liczeniem, bootstrap po epizodach):</b> stan BYK – zwrot 20 sesji −0,21 pkt proc. vs wszystkie dni [−0,70; +0,21], |zwrot 5 sesji| −0,49 [−0,58; −0,38]; NIEDŹWIEDŹ – zwrot 20 sesji +0,71 [−1,06; +2,29], |zwrot 5| +1,33 [+0,73; +1,96]. <b>Kierunku nie przewiduje, opisuje reżim zmienności</b> (niedźwiedź = większe wahania). Hosoda: pivot w liczbie Hosody ±1 sesja 34,5% vs 32,7% w kontroli, +1,7 pkt proc. [0,0; +3,5]; przy kontroli od 8 sesji +1,7 [−0,1; +3,4], bez liczby 9 +1,3 [−0,5; +3,2] – <b>bez stabilnej przewagi</b>.</div>`
+            + `<p class="note" style="padding:2px 12px 8px">Dane D1: ${sym || 'Barchart'} (Barchart) przeskalowane ×${ratio.toFixed(4).replace('.', ',')} do ${INST} przed ${f0.slice(8)}.${f0.slice(5, 7)}, dalej sesje DA Flow (23:00–22:00). Sesje przyszłe = dni robocze pon–pt bez świąt. Ichimoku 9/26/52; pivoty 5+5; liczby Hosody 9, 17, 26, 33, 42, 65, 76 od 3 ostatnich pivotów naprzemiennych; cele N/V/E/NT. Opis, nie sygnał.</p>`;
+          B.querySelectorAll('[data-ichn]').forEach(b => b.onclick = () => { S.ichN = +b.dataset.ichn; save(); render(true); });
+          PX.textContent = `${INST} · D1 · ${R[i0][0].slice(8)}.${R[i0][0].slice(5, 7)} · ${n} sesji`;
+        } } } } }
+
+  // v2.15 okno „RSI multi-timeframe (M5 / M15 / H1 / H4)” (28.11.2026, wzór od Tomka). RSI(14) Wilder na ciągłym szeregu M5 ze wszystkich sesji DA Flow do świecy w widoku;
+  // M15 / H1 / H4 = świece z kubełków od 23:00, wartość = RSI ostatniej ZAMKNIĘTEJ świecy interwału (schodkowo, bez look-ahead). Zgodność = (ile TF > 55) − (ile TF < 45).
+  // TA55: pierwsze wejście wszystkich 4 TF powyżej 55 (▲) albo poniżej 45 (▼). F4_30: pierwsze wejście wszystkich 4 poniżej 30 albo powyżej 70 (◇, kontra). Test 28.11 w notce.
+  { const box = $('rsiWin'); if (box) { box.hidden = !S.rsw;
+    if (S.rsw) {
+      const lc = cols[cols.length - 1], cut = lc.parts ? lc.parts.slice(-1)[0].idx : (lc.last ?? lc.idx), ds = Object.keys(DATA).sort().filter(k => k <= S.day);
+      const X = []; for (const k of ds) (DATA[k].boxes || []).forEach((b, i) => { if (!b || (k === S.day && i > cut)) return; const hh = +b[0].slice(0, 2), mm = +b[0].slice(3, 5); X.push({day: k, t: b[0].slice(0, 5), off: ((hh - 23 + 24) % 24) * 60 + mm, o: b[1], h: b[2], l: b[3], c: b[4]}); });
+      const n = X.length;
+      if (n < 60) $('rsiWinB').innerHTML = '<p class="note" style="padding:10px">Za mało świec M5.</p>';
+      else {
+        const rsi = cl => { const out = cl.map(() => null); let g = 0, l = 0; for (let i = 1; i < cl.length; i++) { const d = cl[i] - cl[i - 1], up = Math.max(d, 0), dn = Math.max(-d, 0);
+            if (i <= 14) { g += up / 14; l += dn / 14; } else { g = (g * 13 + up) / 14; l = (l * 13 + dn) / 14; } if (i >= 14) out[i] = l === 0 ? 100 : 100 - 100 / (1 + g / l); } return out; };
+        const R = {M5: rsi(X.map(b => b.c))};
+        for (const [tf, mins] of [['M15', 15], ['H1', 60], ['H4', 240]]) { const key = X.map(b => b.day + '|' + Math.floor(b.off / mins)), cl = [], ci = [];
+          for (let i = 0; i < n; i++) if (i === n - 1 || key[i + 1] !== key[i]) { cl.push(X[i].c); ci.push(i); }
+          // ostatnia świeca TF w dniu bieżącym może być niezamknięta – zamknięta tylko, gdy kolejna świeca M5 ma inny kubełek
+          const rr = rsi(cl), v = X.map(() => null); let j = -1; for (let i = 0; i < n; i++) { while (j + 1 < ci.length && ci[j + 1] <= i && (ci[j + 1] < n - 1 || (X[n - 1].off + 5) % mins === 0)) j++; v[i] = j >= 0 ? rr[j] : null; } R[tf] = v; }
+        const TFS = ['M5', 'M15', 'H1', 'H4'], st = X.map((_, i) => { const v = TFS.map(t => R[t][i]); if (v.some(z => z == null)) return null; return {L55: v.every(z => z > 55), S45: v.every(z => z < 45), L30: v.every(z => z < 30), S70: v.every(z => z > 70), agr: v.filter(z => z > 55).length - v.filter(z => z < 45).length}; });
+        const sig = []; for (let i = 1; i < n; i++) { const a = st[i], b = st[i - 1]; if (!a || !b) continue; if (a.L55 && !b.L55) sig.push([i, 'L']); if (a.S45 && !b.S45) sig.push([i, 'S']); if (a.L30 && !b.L30) sig.push([i, 'F+']); if (a.S70 && !b.S70) sig.push([i, 'F-']); }
+        const NS = S.rsN || 3, days = [...new Set(X.map(b => b.day))].slice(-NS), s0 = X.findIndex(b => b.day === days[0]), m = n - s0;
+        // świece M15 w widoku
+        const M15 = []; for (let i = s0; i < n; i++) { const k = X[i].day + '|' + Math.floor(X[i].off / 15), last = M15[M15.length - 1]; if (!last || last.k !== k) M15.push({k, i0: i, i1: i, o: X[i].o, h: X[i].h, l: X[i].l, c: X[i].c}); else { last.i1 = i; last.h = Math.max(last.h, X[i].h); last.l = Math.min(last.l, X[i].l); last.c = X[i].c; } }
+        const W = 1000, L0 = 50, R0 = 70, pw = W - L0 - R0, xx = i => L0 + (i - s0 + .5) / m * pw, H1p = 300, H2 = 190, H3 = 26, G = 14, top2 = H1p + G, top3 = top2 + H2 + G, Ht = top3 + H3 + 26;
+        const lo = Math.min(...X.slice(s0).map(b => b.l)), hi = Math.max(...X.slice(s0).map(b => b.h)), pad = (hi - lo) * .05, yP = v => 10 + (hi + pad - v) / (hi - lo + 2 * pad) * (H1p - 20), yR = v => top2 + (100 - v) / 100 * H2;
+        let g = '';
+        // tła sesji
+        days.forEach((d, q) => { const a = X.findIndex(b => b.day === d), z = X.map(b => b.day).lastIndexOf(d); if (q) g += `<line x1="${(xx(a) - pw / m / 2).toFixed(1)}" x2="${(xx(a) - pw / m / 2).toFixed(1)}" y1="0" y2="${top3 + H3}" stroke="var(--line)"/>`;
+          g += `<text x="${((xx(a) + xx(z)) / 2).toFixed(1)}" y="12" font-size="10" text-anchor="middle" fill="var(--mut)">Sesja ${d.slice(8)}.${d.slice(5, 7)}${DATA[d].niepelna ? ' · niepełna' : ''}</text>`; });
+        // siatka ceny
+        { const stp = [1, 2, 5, 10, 20, 25, 50, 100, 200, 250, 500, 1000].map(q => q * TK * 10).find(q => (hi - lo) / q <= 7) || (hi - lo) / 6; for (let v = Math.ceil((lo - pad) / stp) * stp; v <= hi + pad; v += stp) g += `<line x1="${L0}" x2="${W - R0}" y1="${yP(v).toFixed(1)}" y2="${yP(v).toFixed(1)}" stroke="var(--line)" opacity=".5"/><text x="${L0 - 4}" y="${(yP(v) + 3).toFixed(1)}" font-size="9" text-anchor="end" fill="var(--mut)">${PXF(v)}</text>`; }
+        const cw = pw / m;
+        for (const c of M15) { const up = c.c >= c.o, col = up ? 'var(--buy)' : 'var(--sell)', xa = xx(c.i0) - cw / 2, xb = xx(c.i1) + cw / 2, xm = (xa + xb) / 2, w = Math.max(1, (xb - xa) * .7);
+          g += `<line x1="${xm.toFixed(1)}" x2="${xm.toFixed(1)}" y1="${yP(c.h).toFixed(1)}" y2="${yP(c.l).toFixed(1)}" stroke="${col}"/><rect x="${(xm - w / 2).toFixed(1)}" y="${yP(Math.max(c.o, c.c)).toFixed(1)}" width="${w.toFixed(1)}" height="${Math.max(.8, Math.abs(yP(c.o) - yP(c.c))).toFixed(1)}" fill="${col}" opacity=".85"/>`; }
+        g += `<path d="${X.slice(s0).map((b, q) => (q ? 'L' : 'M') + xx(s0 + q).toFixed(1) + ',' + yP(b.c).toFixed(1)).join('')}" fill="none" stroke="var(--mut)" stroke-width=".6" opacity=".6"/>`;
+        const cp = X[n - 1].c; g += `<line x1="${L0}" x2="${W - R0}" y1="${yP(cp).toFixed(1)}" y2="${yP(cp).toFixed(1)}" stroke="var(--mut)" stroke-dasharray="1 3"/><text x="${W - R0 + 4}" y="${(yP(cp) + 3).toFixed(1)}" font-size="10" font-weight="700" fill="var(--ink)">${PXF(cp)}</text>`;
+        for (const [i, tp] of sig) { if (i < s0) continue; const X0 = xx(i).toFixed(1);
+          if (tp === 'L') g += `<text x="${X0}" y="${(yP(X[i].l) + 12).toFixed(1)}" font-size="11" text-anchor="middle" fill="var(--buy)">▲</text>`;
+          else if (tp === 'S') g += `<text x="${X0}" y="${(yP(X[i].h) - 3).toFixed(1)}" font-size="11" text-anchor="middle" fill="var(--sell)">▼</text>`;
+          else g += `<text x="${X0}" y="${(tp === 'F+' ? yP(X[i].l) + 12 : yP(X[i].h) - 3).toFixed(1)}" font-size="11" text-anchor="middle" fill="var(--ink)">◇</text>`; }
+        // panel RSI
+        g += `<rect x="${L0}" y="${yR(100)}" width="${pw}" height="${(yR(70) - yR(100)).toFixed(1)}" fill="var(--sell)" opacity=".06"/><rect x="${L0}" y="${yR(30).toFixed(1)}" width="${pw}" height="${(yR(0) - yR(30)).toFixed(1)}" fill="var(--buy)" opacity=".06"/>`;
+        for (const [v, dsh] of [[70, ''], [55, '3 3'], [50, ''], [45, '3 3'], [30, '']]) g += `<line x1="${L0}" x2="${W - R0}" y1="${yR(v).toFixed(1)}" y2="${yR(v).toFixed(1)}" stroke="var(--line)"${dsh ? ` stroke-dasharray="${dsh}"` : ''}/><text x="${L0 - 4}" y="${(yR(v) + 3).toFixed(1)}" font-size="9" text-anchor="end" fill="var(--mut)">${v}</text>`;
+        const RC = {M5: 'var(--mut)', M15: '#e0a526', H1: '#3b82f6', H4: '#a855f7'}, RW = {M5: .8, M15: 1.2, H1: 1.6, H4: 2};
+        for (const tf of TFS) { let p = ''; for (let i = s0; i < n; i++) { const v = R[tf][i]; if (v == null) continue; p += (p ? 'L' : 'M') + (xx(i) - cw / 2).toFixed(1) + ',' + yR(v).toFixed(1) + 'H' + (xx(i) + cw / 2).toFixed(1); } g += `<path d="${p}" fill="none" stroke="${RC[tf]}" stroke-width="${RW[tf]}"/>`; }
+        { const lab = TFS.map(tf => [tf, R[tf][n - 1]]).filter(x => x[1] != null).sort((a, b) => b[1] - a[1]); let last = -1e9; for (const [tf, v] of lab) { const yy = Math.max(yR(v) + 3, last + 11); last = yy; g += `<text x="${W - R0 + 4}" y="${yy.toFixed(1)}" font-size="10" font-weight="700" fill="${RC[tf]}">${tf} ${v.toFixed(0)}</text>`; } }
+        // pasek zgodności
+        for (let i = s0; i < n; i++) { const a = st[i] ? st[i].agr : null; if (a == null) continue; const col = a > 0 ? 'var(--buy)' : a < 0 ? 'var(--sell)' : 'var(--mut)', op = a === 0 ? .15 : .2 + Math.abs(a) * .18; g += `<rect x="${(xx(i) - cw / 2).toFixed(1)}" y="${top3}" width="${(cw + .3).toFixed(2)}" height="${H3}" fill="${col}" opacity="${op.toFixed(2)}"/>`; }
+        g += `<text x="${L0 - 4}" y="${top3 + H3 / 2 + 3}" font-size="9" text-anchor="end" fill="var(--mut)">zgodn.</text>`;
+        for (let i = s0; i < n; i += Math.max(1, Math.round(m / 12))) g += `<text x="${xx(i).toFixed(1)}" y="${Ht - 6}" font-size="9" text-anchor="middle" fill="var(--mut)">${X[i].t}${X[i].off < 5 ? ' ' + X[i].day.slice(8) + '.' + X[i].day.slice(5, 7) : ''}</text>`;
+        const cur = st[n - 1], ls = sig.filter(s => s[1] === 'L' || s[1] === 'S').slice(-1)[0], nv = sig.filter(s => s[0] >= s0), cnt = tp => nv.filter(s => s[1] === tp).length;
+        const btn = v => `<button class="cbtn${NS === v ? ' on' : ''}" data-rsn="${v}">${v === 1 ? '1 sesja' : v + ' sesje'}</button>`;
+        $('rsiWinB').innerHTML = `<div style="display:flex;gap:6px;align-items:center;padding:6px 10px">${btn(1)}${btn(3)}${btn(5)}<span class="mut" style="font-size:11px;margin-left:8px">RSI(14): <span style="color:var(--mut)">━ M5</span> · <span style="color:#e0a526">━ M15</span> · <span style="color:#3b82f6">━ H1</span> · <span style="color:#a855f7">━ H4</span> · świece M15, linia = zamknięcie M5 · <span style="color:var(--buy)">▲</span> TA55 long (${cnt('L')}) · <span style="color:var(--sell)">▼</span> TA55 short (${cnt('S')}) · ◇ F4_30 (${cnt('F+') + cnt('F-')})</span></div>`
+          + `<svg viewBox="0 0 ${W} ${Ht}" width="100%" style="display:block" role="img" aria-label="RSI wielu interwałów ${INST}">${g}</svg>`
+          + `<table class="tb" style="width:calc(100% - 20px);margin:6px 10px;font-size:12px"><tr><th>RSI(14)</th>${TFS.map(t => `<th>${t}</th>`).join('')}<th>zgodność</th><th>ostatni TA55</th></tr><tr><td>teraz</td>${TFS.map(t => { const v = R[t][n - 1]; return `<td style="color:${v > 55 ? 'var(--buy)' : v < 45 ? 'var(--sell)' : 'inherit'}">${v == null ? '—' : v.toFixed(1).replace('.', ',')}</td>`; }).join('')}<td><b style="color:${cur && cur.agr > 0 ? 'var(--buy)' : cur && cur.agr < 0 ? 'var(--sell)' : 'inherit'}">${cur ? (cur.agr > 0 ? '+' : '') + cur.agr : '—'}</b> / 4</td><td>${ls ? `${ls[1] === 'L' ? '▲ long' : '▼ short'} ${X[ls[0]].day.slice(8)}.${X[ls[0]].day.slice(5, 7)} ${X[ls[0]].t} @ ${PXF(X[ls[0]].c)}` : '—'}</td></tr></table>`
+          + `<div style="margin:4px 10px;padding:8px 10px;border:1px solid var(--line);border-radius:6px;font-size:12px"><b>Test 28.11 (8 rynków, 26 sesji DA Flow każdy, zasady ustalone przed liczeniem, wynik w ATR5 ponad średnią sesji, bootstrap po sesjach):</b> TA55 long – 553 wejścia, 60 min −0,001 ATR [−0,014; +0,012], 120 min −0,002 [−0,022; +0,017] – <b>bez przewagi</b>. TA55 short – 1097 wejść, 60 min +0,013 ATR [+0,002; +0,023], 120 min +0,023 [+0,004; +0,041] – istotne, ale bardzo małe (US500 ≈ 3–5 pkt przy ATR5 ~220, przed kosztami), próba z miesiąca spadków i 16 porównań. F4_30 (kontra) – 59 przypadków long, +0,04 ATR [−0,03; +0,11], short 8 – za mało.</div>`
+          + `<p class="note" style="padding:2px 12px 8px">RSI(14) Wilder na ciągłym szeregu M5 z sesji DA Flow; M15 / H1 / H4 z kubełków od 23:00, tylko zamknięte świece (schodkowo). Zgodność (pasek) = ile TF ma RSI > 55 minus ile < 45, od −4 (czerwony) do +4 (zielony). TA55 i F4_30 = pierwsze wejście wszystkich 4 TF w strefę. Opis, nie sygnał.</p>`;
+        $('rsiWinB').querySelectorAll('[data-rsn]').forEach(b => b.onclick = () => { S.rsN = +b.dataset.rsn; save(); render(true); });
+        $('rsiWinPx').textContent = `${INST} · ${days[0].slice(8)}.${days[0].slice(5, 7)}–${S.day.slice(8)}.${S.day.slice(5, 7)} · do ${X[n - 1].t}`;
+      } } } }
+
+  // v2.16 okno „Skupisko średnich (H1 / H4)” (28.11.2026). Świece z sesji DA Flow (kubełki od 23:00, ciągły szereg do świecy w widoku).
+  // EMA 9 / 21 / 50 / 100 / 200 z zamknięć; ATR14 = średnia TR z 14 świec; rozpiętość = (max EMA − min EMA) / ATR14. Skupisko = rozpiętość ≤ 1,0 ATR (próg testu 28.11).
+  // Pasmo wybicia = max EMA + 0,5 ATR / min EMA − 0,5 ATR. Znacznik ◆ = pierwsza świeca skupiska; ▲▼ = pierwsze zamknięcie poza pasmem w 12 świecach po nim.
+  { const box = $('maWin'); if (box) { box.hidden = !S.maw;
+    if (S.maw) {
+      const TF = S.maTF || 'H1', mins = TF === 'H1' ? 60 : 240, lc = cols[cols.length - 1], cut = lc.parts ? lc.parts.slice(-1)[0].idx : (lc.last ?? lc.idx), ds = Object.keys(DATA).sort().filter(k => k <= S.day);
+      const X = []; for (const k of ds) { let cur = null; (DATA[k].boxes || []).forEach((b, i) => { if (!b || (k === S.day && i > cut)) return; const off = ((+b[0].slice(0, 2) - 23 + 24) % 24) * 60 + +b[0].slice(3, 5), key = Math.floor(off / mins);
+          if (!cur || cur.key !== key) { cur = {key, day: k, lab: k.slice(8) + '.' + k.slice(5, 7) + ' ' + b[0].slice(0, 2) + 'h', o: b[1], h: b[2], l: b[3], c: b[4]}; X.push(cur); } else { cur.h = Math.max(cur.h, b[2]); cur.l = Math.min(cur.l, b[3]); cur.c = b[4]; } }); }
+      const n = X.length, EP = [9, 21, 50, 100, 200], EC = {9: '#e0a526', 21: '#ef4444', 50: '#3b82f6', 100: '#a855f7', 200: 'var(--ink)'};
+      const btn = (v, cur, attr, lab) => `<button class="cbtn${cur === v ? ' on' : ''}" ${attr}="${v}">${lab}</button>`;
+      const bar = `<div style="display:flex;gap:6px;align-items:center;padding:6px 10px">${btn('H1', TF, 'data-matf', 'H1')}${btn('H4', TF, 'data-matf', 'H4')}<span style="width:10px"></span><button class="cbtn" data-maz="in" title="przybliż">＋</button><button class="cbtn" data-maz="out" title="oddal">－</button><button class="cbtn" data-maz="left" title="wstecz">◀</button><button class="cbtn" data-maz="right" title="do przodu">▶</button><button class="cbtn" data-maz="reset" title="ostatnie 120 świec">reset</button><span class="mut" style="font-size:11px">kółko = zoom · przeciągnij = przesuń · 2× klik = reset</span><span class="mut" style="font-size:11px;margin-left:8px">${EP.map(p => `<span style="color:${EC[p]}">━ EMA ${p}</span>`).join(' · ')} · pasmo = min–max EMA · ◆ skupisko · ▲▼ wybicie z pasma ± 0,5 ATR</span></div>`;
+      if (n < 60) $('maWinB').innerHTML = bar + `<p class="note" style="padding:10px">Za mało świec ${TF} (${n}).</p>`;
+      else {
+        const E = {}; for (const p of EP) { const a = 2 / (p + 1), v = [X[0].c]; for (let i = 1; i < n; i++) v.push(v[i - 1] + a * (X[i].c - v[i - 1])); E[p] = v; }
+        const TR = X.map((b, i) => i ? Math.max(b.h - b.l, Math.abs(b.h - X[i - 1].c), Math.abs(b.l - X[i - 1].c)) : b.h - b.l), ATR = TR.map((_, i) => { const a = TR.slice(Math.max(0, i - 13), i + 1); return a.reduce((s, v) => s + v, 0) / a.length; });
+        const HI = X.map((_, i) => Math.max(...EP.map(p => E[p][i]))), LO = X.map((_, i) => Math.min(...EP.map(p => E[p][i]))), SP = X.map((_, i) => (HI[i] - LO[i]) / ATR[i]);
+        const W0 = TF === 'H1' ? 100 : 30, cl = SP.map((s, i) => i >= W0 && s <= 1), ev = []; for (let i = W0 + 1; i < n; i++) if (cl[i] && !cl[i - 1]) { let bk = null; for (let q = i + 1; q < Math.min(n, i + 13); q++) { if (X[q].c > HI[i] + .5 * ATR[i]) { bk = [q, 1]; break; } if (X[q].c < LO[i] - .5 * ATR[i]) { bk = [q, -1]; break; } } ev.push({i, bk}); }
+        const hist = SP.slice(W0).slice().sort((a, b) => a - b), i0 = n - 1, pctl = hist.length ? 100 * hist.filter(v => v <= SP[i0]).length / hist.length : null;
+        const NV = Math.max(20, Math.min(n, Math.round(S.maN || 120))), off = Math.max(0, Math.min(n - 20, Math.round(S.maOff || 0))), e1 = n - 1 - off, s0 = Math.max(0, e1 - NV + 1), m = e1 - s0 + 1, W = 1000, L0 = 52, R0 = 112, pw = W - L0 - R0, cw = pw / m, xx = i => L0 + (i - s0 + .5) * cw, H1p = 330, Hs = 110, G = 16, top2 = H1p + G, Ht = top2 + Hs + 24;
+        const vals = []; for (let i = s0; i <= e1; i++) vals.push(X[i].h, X[i].l, ...EP.map(p => E[p][i])); const lo = Math.min(...vals), hi = Math.max(...vals), pad = (hi - lo) * .04, y = v => 10 + (hi + pad - v) / (hi - lo + 2 * pad) * (H1p - 20);
+        const sMax = Math.max(4, ...SP.slice(s0, e1 + 1)), ys = v => top2 + (sMax - Math.min(v, sMax)) / sMax * Hs;
+        let g = '';
+        { const stp = [1, 2, 5, 10, 20, 25, 50, 100, 200, 250, 500, 1000, 2000].map(q => q * TK * 10).find(q => (hi - lo) / q <= 7) || (hi - lo) / 6; for (let v = Math.ceil((lo - pad) / stp) * stp; v <= hi + pad; v += stp) g += `<line x1="${L0}" x2="${W - R0}" y1="${y(v).toFixed(1)}" y2="${y(v).toFixed(1)}" stroke="var(--line)" opacity=".5"/><text x="${L0 - 4}" y="${(y(v) + 3).toFixed(1)}" font-size="9" text-anchor="end" fill="var(--mut)">${PXF(v)}</text>`; }
+        // pasmo min–max EMA (mocniejsze, gdy skupisko)
+        for (let i = s0; i <= e1; i++) g += `<rect x="${(xx(i) - cw / 2).toFixed(1)}" y="${y(HI[i]).toFixed(1)}" width="${(cw + .3).toFixed(2)}" height="${Math.max(.6, y(LO[i]) - y(HI[i])).toFixed(1)}" fill="${cl[i] ? '#f59e0b' : 'var(--mut)'}" opacity="${cl[i] ? .28 : .08}"/>`;
+        for (let i = s0; i <= e1; i++) { const b = X[i], up = b.c >= b.o, col = up ? 'var(--buy)' : 'var(--sell)', x0 = xx(i); g += `<line x1="${x0.toFixed(1)}" x2="${x0.toFixed(1)}" y1="${y(b.h).toFixed(1)}" y2="${y(b.l).toFixed(1)}" stroke="${col}"/><rect x="${(x0 - cw * .35).toFixed(1)}" y="${y(Math.max(b.o, b.c)).toFixed(1)}" width="${(cw * .7).toFixed(1)}" height="${Math.max(.8, Math.abs(y(b.o) - y(b.c))).toFixed(1)}" fill="${col}" opacity=".8"/>`; }
+        for (const p of EP) g += `<path d="${E[p].slice(s0, e1 + 1).map((v, q) => (q ? 'L' : 'M') + xx(s0 + q).toFixed(1) + ',' + y(v).toFixed(1)).join('')}" fill="none" stroke="${EC[p]}" stroke-width="${p >= 100 ? 1.6 : 1.1}" opacity=".9"/>`;
+        for (const e of ev) { if (e.i < s0 || e.i > e1) continue; g += `<text x="${xx(e.i).toFixed(1)}" y="${(y(LO[e.i]) + 14).toFixed(1)}" font-size="11" text-anchor="middle" fill="#d97706">◆</text>`;
+          if (e.bk && e.bk[0] >= s0 && e.bk[0] <= e1) { const q = e.bk[0]; g += `<text x="${xx(q).toFixed(1)}" y="${(e.bk[1] > 0 ? y(X[q].l) + 12 : y(X[q].h) - 3).toFixed(1)}" font-size="11" text-anchor="middle" fill="${e.bk[1] > 0 ? 'var(--buy)' : 'var(--sell)'}">${e.bk[1] > 0 ? '▲' : '▼'}</text>`; } }
+        // etykiety po prawej: EMA + pasmo wybicia
+        { const lab = EP.map(p => [`EMA ${p}`, E[p][e1], EC[p]]).concat([['wybicie ↑', HI[e1] + .5 * ATR[e1], 'var(--buy)'], ['wybicie ↓', LO[e1] - .5 * ATR[e1], 'var(--sell)']]).sort((a, b) => b[1] - a[1]); let last = -1e9;
+          for (const [t, v, c] of lab) { if (v < lo - pad || v > hi + pad) continue; const yy = Math.max(y(v) + 3, last + 11); last = yy; g += `<text x="${W - R0 + 4}" y="${yy.toFixed(1)}" font-size="9.5" fill="${c}">${t} ${PXF(v)}</text>`; }
+          for (const v of [HI[e1] + .5 * ATR[e1], LO[e1] - .5 * ATR[e1]]) g += `<line x1="${(xx(e1) - 6 * cw).toFixed(1)}" x2="${W - R0}" y1="${y(v).toFixed(1)}" y2="${y(v).toFixed(1)}" stroke="var(--mut)" stroke-dasharray="4 3"/>`; }
+        // panel rozpiętości
+        g += `<rect x="${L0}" y="${ys(1).toFixed(1)}" width="${pw}" height="${(ys(0) - ys(1)).toFixed(1)}" fill="#f59e0b" opacity=".12"/>`;
+        for (const v of [0, 1, 2, 4].filter(v => v <= sMax)) g += `<line x1="${L0}" x2="${W - R0}" y1="${ys(v).toFixed(1)}" y2="${ys(v).toFixed(1)}" stroke="var(--line)"${v === 1 ? ' stroke-dasharray="4 3"' : ''}/><text x="${L0 - 4}" y="${(ys(v) + 3).toFixed(1)}" font-size="9" text-anchor="end" fill="var(--mut)">${v}</text>`;
+        g += `<path d="${SP.slice(s0, e1 + 1).map((v, q) => (q ? 'L' : 'M') + xx(s0 + q).toFixed(1) + ',' + ys(v).toFixed(1)).join('')}" fill="none" stroke="#d97706" stroke-width="1.4"/><text x="${L0 + 4}" y="${top2 + 10}" font-size="9.5" fill="var(--mut)">rozpiętość EMA / ATR14 (skupisko ≤ 1)</text><text x="${W - R0 + 4}" y="${(ys(SP[e1]) + 3).toFixed(1)}" font-size="10" font-weight="700" fill="#d97706">${SP[e1].toFixed(2).replace('.', ',')} ATR</text>`;
+        for (let i = s0; i <= e1; i += Math.max(1, Math.round(m / 10))) g += `<text x="${xx(i).toFixed(1)}" y="${Ht - 6}" font-size="9" text-anchor="middle" fill="var(--mut)">${X[i].lab}</text>`;
+        const cp = X[i0].c, fz = v => { const z = (v - cp) / ATR[i0]; return (z > 0 ? '+' : z < 0 ? '−' : '') + Math.abs(z).toFixed(2).replace('.', ','); };
+        const ord = EP.slice().sort((a, b) => E[b][i0] - E[a][i0]), stack = ord.join(' > ') === '9 > 21 > 50 > 100 > 200' ? 'wzrostowy (9 > 21 > 50 > 100 > 200)' : ord.join(' > ') === '200 > 100 > 50 > 21 > 9' ? 'spadkowy (200 > 100 > 50 > 21 > 9)' : 'mieszany';
+        const lastEv = ev.slice(-1)[0];
+        $('maWinB').innerHTML = bar + `<svg viewBox="0 0 ${W} ${Ht}" width="100%" style="display:block;cursor:grab;touch-action:none" id="maSvg" role="img" aria-label="Skupisko średnich ${TF} ${INST}">${g}</svg>`
+          + `<table class="tb" style="width:calc(100% - 20px);margin:6px 10px;font-size:12px"><tr><th>stan</th><th>rozpiętość</th><th>percentyl (historia ${TF})</th>${EP.map(p => `<th style="color:${EC[p]}">EMA ${p}</th>`).join('')}<th>pasmo wybicia</th></tr>`
+          + `<tr><td><b style="color:${cl[i0] ? '#d97706' : 'inherit'}">${cl[i0] ? 'SKUPISKO' : 'brak skupiska'}</b><br><span class="mut">układ ${stack}</span></td><td>${SP[i0].toFixed(2).replace('.', ',')} ATR<br><span class="mut">${PXF(HI[i0] - LO[i0])} pkt · ATR14 ${PXF(ATR[i0])}</span></td><td>${pctl == null ? '—' : pctl.toFixed(0) + '%'}</td>${EP.map(p => `<td>${PXF(E[p][i0])}<br><span class="mut">${fz(E[p][i0])} ATR</span></td>`).join('')}<td>↑ ${PXF(HI[i0] + .5 * ATR[i0])}<br>↓ ${PXF(LO[i0] - .5 * ATR[i0])}</td></tr></table>`
+          + `<div style="margin:2px 10px;font-size:12px">Skupisk ${TF} w historii DA Flow: <b>${ev.length}</b>${lastEv ? ` · ostatnie ${X[lastEv.i].lab}${lastEv.bk ? ` → wybicie ${lastEv.bk[1] > 0 ? 'w górę' : 'w dół'} ${X[lastEv.bk[0]].lab}` : ' → bez wybicia w 12 świecach'}` : ''}</div>`
+          + `<div style="margin:6px 10px;padding:8px 10px;border:1px solid var(--line);border-radius:6px;font-size:12px"><b>Test 28.11 (H1, 8 rynków, sesje DA Flow, zasady ustalone przed liczeniem, bootstrap po dniach):</b> skupisko (≤ 1 ATR) wystąpiło 32 razy (6% świec). Zakres 12 świec H1 po skupisku 3,89 ATR vs 4,19 dla wszystkich świec, −0,31 [−0,90; +0,43]; ruch zamknięcie–zamknięcie −0,26 [−0,88; +0,48]. Wybicie z pasma w 12 świecach w 97% przypadków, ale kontynuacja 6 świec po wybiciu nie lepsza niż poza skupiskiem: −0,08 ATR [−0,92; +0,89]. Kwintyle rozpiętości (4928 świec): najwęższe 20% → zakres 12 świec 3,90 ATR, najszersze 20% → 4,71. <b>Skupisko nie zapowiada większego ruchu ani lepszego wybicia</b>; próba mała (ok. 26 dni na rynek).</div>`
+          + `<p class="note" style="padding:2px 12px 8px">${TF} z sesji DA Flow (kubełki od 23:00). EMA 9/21/50/100/200 (EMA 200 na ${TF === 'H1' ? '~700' : '~180'} świecach – na początku historii jeszcze się stabilizuje; skupiska liczone od świecy ${W0}). Percentyl = miejsce bieżącej rozpiętości wśród wszystkich świec ${TF} instrumentu. Opis, nie sygnał.</p>`;
+        $('maWinPx').textContent = `${INST} · ${TF} · widok ${X[s0].lab} – ${X[e1].lab}${off ? ' (przesunięty)' : ''}`;
+        { const sv = $('maSvg'), setV = (nv, of) => { S.maN = Math.max(20, Math.min(n, Math.round(nv))); S.maOff = Math.max(0, Math.min(n - 20, Math.round(of))); save(); render(true); };
+          const pxBar = () => sv.getBoundingClientRect().width * cw / W;
+          sv.addEventListener('wheel', e => { e.preventDefault(); const f = e.deltaY < 0 ? 1 / 1.25 : 1.25, r = sv.getBoundingClientRect(), fx = Math.max(0, Math.min(1, ((e.clientX - r.left) / r.width * W - L0) / pw)), nv = Math.max(20, Math.min(n, Math.round(NV * f))), ctr = s0 + fx * m, ns0 = Math.round(ctr - fx * nv); setV(nv, n - 1 - (ns0 + nv - 1)); }, {passive: false});
+          let dr = null; sv.addEventListener('pointerdown', e => { dr = {x: e.clientX}; sv.setPointerCapture(e.pointerId); sv.style.cursor = 'grabbing'; });
+          sv.addEventListener('pointermove', e => { if (dr) sv.style.transform = `translateX(${e.clientX - dr.x}px)`; });
+          sv.addEventListener('pointerup', e => { if (!dr) return; const dx = e.clientX - dr.x; dr = null; sv.style.transform = ''; sv.style.cursor = 'grab'; if (Math.abs(dx) > 3) setV(NV, off + dx / pxBar()); });
+          sv.addEventListener('dblclick', () => setV(120, 0));
+          $('maWinB').querySelectorAll('[data-maz]').forEach(b => b.onclick = () => { const z = b.dataset.maz; if (z === 'in') setV(NV / 1.5, off); else if (z === 'out') setV(NV * 1.5, off); else if (z === 'left') setV(NV, off + NV / 3); else if (z === 'right') setV(NV, off - NV / 3); else setV(120, 0); }); }
+      }
+      $('maWinB').querySelectorAll('[data-matf]').forEach(b => b.onclick = () => { S.maTF = b.dataset.matf; save(); render(true); });
+    } } }
+
+  // v2.17 okno „CVD multi-timeframe (M5 / M15 / H1 / H4)” (28.11.2026, wzór od Tomka). Delta świecy M5 = suma (ask − bid) z komórek footprintu; dni z footprintem szacowanym (M1) = brak delty.
+  // M15 / H1 / H4 = świece z kubełków od 23:00, tylko zamknięte (schodkowo). CVD TF = suma delt N ostatnich świec (M5 12, M15 8, H1 6, H4 3), z = suma / √(suma kwadratów).
+  // Okno ważne, gdy świece ciągłe (odstęp końców ≤ interwał + 60 min). Zgodność = (ile TF z > +1) − (ile z < −1). A4 = pierwsze wejście zgodności ±4;
+  // DV2 = nowy 4-godz. szczyt (dołek) przy zgodności ≤ −2 (≥ +2), kontra. Test 28.11 w notce.
+  { const box = $('cvdWin'); if (box) { box.hidden = !S.cvw;
+    if (S.cvw) {
+      const lc = cols[cols.length - 1], cut = lc.parts ? lc.parts.slice(-1)[0].idx : (lc.last ?? lc.idx), ds = Object.keys(DATA).sort().filter(k => k <= S.day), X = [];
+      for (const k of ds) { const P = DATA[k], est = String(P.src || '').startsWith('M1 (footprint szacowany');
+        if (!P._dlt) { const dl = new Map(); for (const [i, , bd, ak] of P.cells || []) dl.set(i, (dl.get(i) || 0) + ak - bd); P._dlt = dl; }
+        const base = Date.parse(k + 'T00:00:00Z') / 6e4 - 60;
+        (P.boxes || []).forEach((b, i) => { if (!b || (k === S.day && i > cut)) return; const off = ((+b[0].slice(0, 2) - 23 + 24) % 24) * 60 + +b[0].slice(3, 5);
+          X.push({day: k, t: b[0].slice(0, 5), off, abs: base + off, o: b[1], h: b[2], l: b[3], c: b[4], d: est ? null : (P._dlt.get(i) || 0)}); }); }
+      const n = X.length;
+      if (n < 60) $('cvdWinB').innerHTML = '<p class="note" style="padding:10px">Za mało świec M5.</p>';
+      else {
+        const BR = S.cvBr !== false, CFG = [['M5', 5, 12], ['M15', 15, 8], ['H1', 60, 6], ['H4', 240, 3]], TFS = CFG.map(c => c[0]), Z = {};
+        for (const [tf, mins, N] of CFG) { const C = [];
+          for (let i = 0; i < n; i++) { const key = X[i].day + '|' + Math.floor(X[i].off / mins), c = C[C.length - 1];
+            if (c && c.key === key) { c.i1 = i; c.end = X[i].abs + 5; c.d = c.d == null || X[i].d == null ? null : c.d + X[i].d; } else C.push({key, i1: i, end: X[i].abs + 5, d: X[i].d}); }
+          // ostatnia świeca TF może być niezamknięta – zamknięta, gdy koniec ostatniej M5 domyka kubełek
+          const closed = j => j < C.length - 1 || (X[n - 1].off + 5) % mins === 0;
+          const zc = C.map((_, j) => { if (j < N - 1) return null; const w = C.slice(j - N + 1, j + 1); if (w.some(c => c.d == null)) return null; if (!BR) for (let q = 0; q < N - 1; q++) if (w[q + 1].end - w[q].end > mins + 60) return null;
+            const s = w.reduce((a, c) => a + c.d, 0), q2 = Math.sqrt(w.reduce((a, c) => a + c.d * c.d, 0)); return q2 ? s / q2 : 0; });
+          const v = X.map(() => null); let j = -1; for (let i = 0; i < n; i++) { while (j + 1 < C.length && C[j + 1].i1 <= i && closed(j + 1)) j++; v[i] = j >= 0 && (BR || X[i].abs + 5 - C[j].end <= mins + 60) ? zc[j] : null; } Z[tf] = v; }
+        const agr = X.map((_, i) => { const v = TFS.map(t => Z[t][i]); return v.some(z => z == null) ? null : v.filter(z => z > 1).length - v.filter(z => z < -1).length; });
+        const sig = []; let pDL = false, pDS = false;
+        for (let i = 1; i < n; i++) { const a = agr[i], pa = agr[i - 1]; let dl = false, ds_ = false;
+          if (a != null) { if (a === 4 && pa !== 4) sig.push([i, 'L']); if (a === -4 && pa !== -4) sig.push([i, 'S']);
+            if (i >= 48 && X[i].abs - X[i - 48].abs <= 48 * 5 + 60) { let mh = -Infinity, ml = Infinity; for (let q = i - 48; q < i; q++) { mh = Math.max(mh, X[q].h); ml = Math.min(ml, X[q].l); }
+              ds_ = X[i].h > mh && a <= -2; dl = X[i].l < ml && a >= 2; } }
+          if (ds_ && !pDS) sig.push([i, 'DS']); if (dl && !pDL) sig.push([i, 'DL']); pDS = ds_; pDL = dl; }
+        const NS = S.cvN || 3, days = [...new Set(X.map(b => b.day))].slice(-NS), s0 = X.findIndex(b => b.day === days[0]), m = n - s0;
+        const M15 = []; for (let i = s0; i < n; i++) { const k = X[i].day + '|' + Math.floor(X[i].off / 15), last = M15[M15.length - 1]; if (!last || last.k !== k) M15.push({k, i0: i, i1: i, o: X[i].o, h: X[i].h, l: X[i].l, c: X[i].c}); else { last.i1 = i; last.h = Math.max(last.h, X[i].h); last.l = Math.min(last.l, X[i].l); last.c = X[i].c; } }
+        const W = 1000, L0 = 50, R0 = 70, pw = W - L0 - R0, xx = i => L0 + (i - s0 + .5) / m * pw, H1p = 300, H2 = 190, H3 = 26, G = 14, top2 = H1p + G, top3 = top2 + H2 + G, Ht = top3 + H3 + 26, cw = pw / m;
+        const lo = Math.min(...X.slice(s0).map(b => b.l)), hi = Math.max(...X.slice(s0).map(b => b.h)), pad = (hi - lo) * .05, yP = v => 10 + (hi + pad - v) / (hi - lo + 2 * pad) * (H1p - 20);
+        const zMax = 3, yZ = v => top2 + (zMax - Math.max(-zMax, Math.min(zMax, v))) / (2 * zMax) * H2;
+        let g = '';
+        days.forEach((d, q) => { const a = X.findIndex(b => b.day === d), z = X.map(b => b.day).lastIndexOf(d); if (q) g += `<line x1="${(xx(a) - cw / 2).toFixed(1)}" x2="${(xx(a) - cw / 2).toFixed(1)}" y1="0" y2="${top3 + H3}" stroke="var(--line)"/>`;
+          const est = String(DATA[d].src || '').startsWith('M1 (footprint szacowany');
+          g += `<text x="${((xx(a) + xx(z)) / 2).toFixed(1)}" y="12" font-size="10" text-anchor="middle" fill="var(--mut)">Sesja ${d.slice(8)}.${d.slice(5, 7)}${DATA[d].niepelna ? ' · niepełna' : ''}${est ? ' · footprint szacowany – bez delty' : ''}</text>`; });
+        { const stp = [1, 2, 5, 10, 20, 25, 50, 100, 200, 250, 500, 1000].map(q => q * TK * 10).find(q => (hi - lo) / q <= 7) || (hi - lo) / 6; for (let v = Math.ceil((lo - pad) / stp) * stp; v <= hi + pad; v += stp) g += `<line x1="${L0}" x2="${W - R0}" y1="${yP(v).toFixed(1)}" y2="${yP(v).toFixed(1)}" stroke="var(--line)" opacity=".5"/><text x="${L0 - 4}" y="${(yP(v) + 3).toFixed(1)}" font-size="9" text-anchor="end" fill="var(--mut)">${PXF(v)}</text>`; }
+        for (const c of M15) { const up = c.c >= c.o, col = up ? 'var(--buy)' : 'var(--sell)', xa = xx(c.i0) - cw / 2, xb = xx(c.i1) + cw / 2, xm = (xa + xb) / 2, w = Math.max(1, (xb - xa) * .7);
+          g += `<line x1="${xm.toFixed(1)}" x2="${xm.toFixed(1)}" y1="${yP(c.h).toFixed(1)}" y2="${yP(c.l).toFixed(1)}" stroke="${col}"/><rect x="${(xm - w / 2).toFixed(1)}" y="${yP(Math.max(c.o, c.c)).toFixed(1)}" width="${w.toFixed(1)}" height="${Math.max(.8, Math.abs(yP(c.o) - yP(c.c))).toFixed(1)}" fill="${col}" opacity=".85"/>`; }
+        g += `<path d="${X.slice(s0).map((b, q) => (q ? 'L' : 'M') + xx(s0 + q).toFixed(1) + ',' + yP(b.c).toFixed(1)).join('')}" fill="none" stroke="var(--mut)" stroke-width=".6" opacity=".6"/>`;
+        const cp = X[n - 1].c; g += `<line x1="${L0}" x2="${W - R0}" y1="${yP(cp).toFixed(1)}" y2="${yP(cp).toFixed(1)}" stroke="var(--mut)" stroke-dasharray="1 3"/><text x="${W - R0 + 4}" y="${(yP(cp) + 3).toFixed(1)}" font-size="10" font-weight="700" fill="var(--ink)">${PXF(cp)}</text>`;
+        for (const [i, tp] of sig) { if (i < s0) continue; const X0 = xx(i).toFixed(1);
+          if (tp === 'L') g += `<text x="${X0}" y="${(yP(X[i].l) + 12).toFixed(1)}" font-size="11" text-anchor="middle" fill="var(--buy)">▲</text>`;
+          else if (tp === 'S') g += `<text x="${X0}" y="${(yP(X[i].h) - 3).toFixed(1)}" font-size="11" text-anchor="middle" fill="var(--sell)">▼</text>`;
+          else g += `<text x="${X0}" y="${(tp === 'DL' ? yP(X[i].l) + 12 : yP(X[i].h) - 3).toFixed(1)}" font-size="12" text-anchor="middle" fill="${tp === 'DL' ? '#3b82f6' : '#f59e0b'}">◇</text>`; }
+        // panel z-score
+        g += `<rect x="${L0}" y="${yZ(zMax).toFixed(1)}" width="${pw}" height="${(yZ(1) - yZ(zMax)).toFixed(1)}" fill="var(--buy)" opacity=".06"/><rect x="${L0}" y="${yZ(-1).toFixed(1)}" width="${pw}" height="${(yZ(-zMax) - yZ(-1)).toFixed(1)}" fill="var(--sell)" opacity=".06"/>`;
+        for (const v of [2, 1, 0, -1, -2]) g += `<line x1="${L0}" x2="${W - R0}" y1="${yZ(v).toFixed(1)}" y2="${yZ(v).toFixed(1)}" stroke="var(--line)"${Math.abs(v) === 1 ? ' stroke-dasharray="3 3"' : ''}/><text x="${L0 - 4}" y="${(yZ(v) + 3).toFixed(1)}" font-size="9" text-anchor="end" fill="var(--mut)">${v > 0 ? '+' + v : v}</text>`;
+        const RC = {M5: 'var(--mut)', M15: '#e0a526', H1: '#3b82f6', H4: '#a855f7'}, RW = {M5: .8, M15: 1.2, H1: 1.6, H4: 2};
+        for (const tf of TFS) { let p = '', on = false; for (let i = s0; i < n; i++) { const v = Z[tf][i]; if (v == null) { on = false; continue; } p += (on ? 'L' : 'M') + (xx(i) - cw / 2).toFixed(1) + ',' + yZ(v).toFixed(1) + 'H' + (xx(i) + cw / 2).toFixed(1); on = true; } g += `<path d="${p}" fill="none" stroke="${RC[tf]}" stroke-width="${RW[tf]}"/>`; }
+        { const lab = TFS.map(tf => [tf, Z[tf][n - 1]]).filter(x => x[1] != null).sort((a, b) => b[1] - a[1]); let last = -1e9; for (const [tf, v] of lab) { const yy = Math.max(yZ(v) + 3, last + 11); last = yy; g += `<text x="${W - R0 + 4}" y="${yy.toFixed(1)}" font-size="10" font-weight="700" fill="${RC[tf]}">${tf} ${v > 0 ? '+' : ''}${v.toFixed(1).replace('.', ',')}</text>`; } }
+        for (let i = s0; i < n; i++) { const a = agr[i]; if (a == null) continue; const col = a > 0 ? 'var(--buy)' : a < 0 ? 'var(--sell)' : 'var(--mut)', op = a === 0 ? .15 : .2 + Math.abs(a) * .18; g += `<rect x="${(xx(i) - cw / 2).toFixed(1)}" y="${top3}" width="${(cw + .3).toFixed(2)}" height="${H3}" fill="${col}" opacity="${op.toFixed(2)}"/>`; }
+        g += `<text x="${L0 - 4}" y="${top3 + H3 / 2 + 3}" font-size="9" text-anchor="end" fill="var(--mut)">zgodn.</text>`;
+        for (let i = s0; i < n; i += Math.max(1, Math.round(m / 12))) g += `<text x="${xx(i).toFixed(1)}" y="${Ht - 6}" font-size="9" text-anchor="middle" fill="var(--mut)">${X[i].t}</text>`;
+        const cur = agr[n - 1], nv = sig.filter(s => s[0] >= s0), cnt = tp => nv.filter(s => s[1] === tp).length, ls = sig.filter(s => s[1] === 'L' || s[1] === 'S').slice(-1)[0];
+        const btn = v => `<button class="cbtn${NS === v ? ' on' : ''}" data-cvn="${v}">${v === 1 ? '1 sesja' : v + ' sesje'}</button>`;
+        $('cvdWinB').innerHTML = `<div style="display:flex;gap:6px;align-items:center;padding:6px 10px">${btn(1)}${btn(3)}${btn(5)}<label class="mut" style="font-size:11px;margin-left:8px" title="Włączone: okno CVD łączy świece przez przerwy w handlu (święto, wczesne zamknięcie, przerwa dzienna) – liczy ostatnie N świec z danymi. Wyłączone: luka > 60 min przerywa linię (jak w teście 28.11)."><input type="checkbox" data-cvbr${BR ? ' checked' : ''}> łącz przez przerwy w handlu</label><span class="mut" style="font-size:11px;margin-left:8px">CVD z-score: <span style="color:var(--mut)">━ M5 (12)</span> · <span style="color:#e0a526">━ M15 (8)</span> · <span style="color:#3b82f6">━ H1 (6)</span> · <span style="color:#a855f7">━ H4 (3)</span> · <span style="color:var(--buy)">▲</span> A4 long (${cnt('L')}) · <span style="color:var(--sell)">▼</span> A4 short (${cnt('S')}) · <span style="color:#3b82f6">◇</span> DV2 long (${cnt('DL')}) · <span style="color:#f59e0b">◇</span> DV2 short (${cnt('DS')})</span></div>`
+          + `<svg viewBox="0 0 ${W} ${Ht}" width="100%" style="display:block" role="img" aria-label="CVD wielu interwałów ${INST}">${g}</svg>`
+          + `<table class="tb" style="width:calc(100% - 20px);margin:6px 10px;font-size:12px"><tr><th>CVD z-score</th>${TFS.map(t => `<th>${t}</th>`).join('')}<th>zgodność</th><th>ostatni A4</th></tr><tr><td>teraz</td>${TFS.map(t => { let k = n - 1; while (k >= 0 && Z[t][k] == null) k--; const v = k >= 0 ? Z[t][k] : null; return `<td style="color:${v > 1 ? 'var(--buy)' : v < -1 ? 'var(--sell)' : 'inherit'}">${v == null ? '—' : (v > 0 ? '+' : '') + v.toFixed(2).replace('.', ',')}${k >= 0 && k < n - 1 ? `<br><span class="mut">ostatnia ważna ${X[k].t} (luka)</span>` : ''}</td>`; }).join('')}<td><b style="color:${cur > 0 ? 'var(--buy)' : cur < 0 ? 'var(--sell)' : 'inherit'}">${cur == null ? '—' : (cur > 0 ? '+' : '') + cur}</b> / 4</td><td>${ls ? `${ls[1] === 'L' ? '▲ long' : '▼ short'} ${X[ls[0]].day.slice(8)}.${X[ls[0]].day.slice(5, 7)} ${X[ls[0]].t} @ ${PXF(X[ls[0]].c)}` : '—'}</td></tr></table>`
+          + `<div style="margin:4px 10px;padding:8px 10px;border:1px solid var(--line);border-radius:6px;font-size:12px"><b>Test 28.11 (8 rynków, 26 sesji DA Flow każdy, zasady ustalone przed liczeniem, wynik w ATR5 ponad średnią sesji, bootstrap po sesjach):</b> A4 long – tylko 38 wejść, 60 min +0,02 ATR [−0,03; +0,07] – za mało. A4 short – 824 wejścia, 60 min +0,013 ATR [+0,001; +0,026], 120 min +0,028 [+0,005; +0,051] – istotne, ale bardzo małe (jak TA55 short w oknie RSI; miesiąc spadków, 16 porównań). DV2 short (kontra) – 306, 60 min −0,001 [−0,019; +0,019] – <b>bez przewagi</b>; DV2 long – 20, za mało.</div>`
+          + `<p class="note" style="padding:2px 12px 8px">Delta = paczka DA Flow (komórki footprintu), bez dni z footprintem szacowanym. CVD każdego TF = krocząca suma delty N zamkniętych świec TF, z-score = suma / √(suma kwadratów). „Łącz przez przerwy w handlu” (domyślnie włączone) = okno liczy ostatnie N świec z danymi, także przez przerwę świąteczną, wczesne zamknięcie i przerwę dzienną; po wyłączeniu luka > 60 min przerywa linię (np. H4 wymaga 12 h bez luki) – tak liczony był test. Zgodność (pasek) = ile TF ma z > +1 minus ile z < −1, od −4 do +4. A4 = pierwsze wejście zgodności ±4; DV2 = nowy 4-godz. szczyt / dołek bez potwierdzenia CVD (zgodność ≤ −2 / ≥ +2), kontra. Opis, nie sygnał.</p>`;
+        $('cvdWinB').querySelectorAll('[data-cvn]').forEach(b => b.onclick = () => { S.cvN = +b.dataset.cvn; save(); render(true); });
+        { const cb = $('cvdWinB').querySelector('[data-cvbr]'); if (cb) cb.onchange = () => { S.cvBr = cb.checked; save(); render(true); }; }
+        $('cvdWinPx').textContent = `${INST} · ${days[0].slice(8)}.${days[0].slice(5, 7)}–${S.day.slice(8)}.${S.day.slice(5, 7)} · do ${X[n - 1].t}`;
+      } } } }
+
+  // v2.18 okno „Siła 8 walut” (29.11.2026). Dane: data/fx8.json (7 par z USD: Barchart D1 + zamknięcia sesji DA Flow + H1 sesji DA Flow; budowane tools/build_fx8.py).
+  // Siła waluty z L sesji = log-zwrot waluty vs USD − średnia 8 walut (USD = 0), w pb. Para = różnica sił (baza − kwotowana). Liczone do sesji w widoku (S.day).
+  { const box = $('fxWin'); if (box) { box.hidden = !S.fxw;
+    if (S.fxw) { const B = $('fxWinB');
+      if (window.FX8 === undefined) { window.FX8 = null; B.innerHTML = '<p class="note" style="padding:10px">Wczytywanie kursów…</p>'; fetch('data/fx8.json').then(r => r.json()).then(j => { window.FX8 = j; render(true); }).catch(() => { window.FX8 = {err: 1}; render(true); }); }
+      else if (!window.FX8) B.innerHTML = '<p class="note" style="padding:10px">Wczytywanie kursów…</p>';
+      else if (window.FX8.err) B.innerHTML = '<p class="note" style="padding:10px">Brak pliku data/fx8.json.</p>';
+      else {
+        const CUR = ['EUR', 'GBP', 'AUD', 'NZD', 'USD', 'CAD', 'CHF', 'JPY'], PR = {EUR: ['EURUSD', 1], GBP: ['GBPUSD', 1], AUD: ['AUDUSD', 1], NZD: ['NZDUSD', 1], JPY: ['USDJPY', -1], CHF: ['USDCHF', -1], CAD: ['USDCAD', -1]};
+        const CC = {EUR: '#3b82f6', GBP: '#a855f7', AUD: '#f59e0b', NZD: '#14b8a6', USD: 'var(--ink)', CAD: '#ef4444', CHF: '#10b981', JPY: '#ec4899'};
+        const dm = {}; for (const c in PR) dm[c] = new Map((window.FX8.daily[PR[c][0]] || []).map(r => [r[0], r[1]]));
+        const dates = [...dm.EUR.keys()].filter(d => d <= S.day && Object.values(dm).every(m => m.has(d))).sort();
+        const lv = (c, d) => c === 'USD' ? 0 : PR[c][1] * Math.log(dm[c].get(d)), Lsel = S.fxL || 5, t = dates.length - 1;
+        if (t < 21) B.innerHTML = '<p class="note" style="padding:10px">Za mało sesji.</p>';
+        else {
+          const strength = (t1, t0) => { const st = {}; for (const c of CUR) st[c] = (lv(c, dates[t1]) - lv(c, dates[t0])) * 1e4; const m = CUR.reduce((a, c) => a + st[c], 0) / 8; for (const c of CUR) st[c] -= m; return st; };
+          const st = strength(t, t - Lsel), rk = CUR.slice().sort((a, b) => st[b] - st[a]);
+          const pname = (a, b) => CUR.indexOf(a) < CUR.indexOf(b) ? [a + b, 1] : [b + a, -1], DAI = new Set([...document.querySelectorAll('#inst option')].map(o => o.value));
+          const btn = v => `<button class="cbtn${Lsel === v ? ' on' : ''}" data-fxl="${v}">${v === 1 ? '1 sesja' : v === 5 ? '5 sesji (tydzień)' : '20 sesji (miesiąc)'}</button>`;
+          // ranking
+          const W = 1000, rowH = 22, Hr = 8 * rowH + 10, mx = Math.max(10, ...CUR.map(c => Math.abs(st[c]))), x0 = 160, xw = 300, xs = v => x0 + xw / 2 + v / mx * (xw / 2 - 52);
+          let g = `<line x1="${x0 + xw / 2}" x2="${x0 + xw / 2}" y1="0" y2="${Hr}" stroke="var(--line)"/>`;
+          rk.forEach((c, q) => { const v = st[c], y = 6 + q * rowH; g += `<text x="${x0 - 8}" y="${y + 14}" font-size="12" font-weight="700" text-anchor="end" fill="${CC[c]}">${q + 1}. ${c}</text><rect x="${Math.min(xs(0), xs(v)).toFixed(1)}" y="${y + 3}" width="${Math.abs(xs(v) - xs(0)).toFixed(1)}" height="${rowH - 7}" fill="${v >= 0 ? 'var(--buy)' : 'var(--sell)'}" opacity=".75"/><text x="${(v >= 0 ? xs(v) + 4 : xs(v) - 4).toFixed(1)}" y="${y + 14}" font-size="10.5" text-anchor="${v >= 0 ? 'start' : 'end'}" fill="var(--ink)">${v > 0 ? '+' : ''}${v.toFixed(0)} pb</text>`; });
+          // krzywe sił: 20 sesji dziennie albo H1 ostatniej sesji (dla L = 1)
+          const x1 = 520, w1 = W - x1 - 60, top = 6, hh = Hr - 12; let pts = {}, labs = [];
+          if (Lsel === 1) { const hm = {}; for (const c in PR) hm[c] = new Map((window.FX8.h1[PR[c][0]] || []).filter(r => r[0].slice(0, 10) === dates[t]).map(r => [r[0], r[1]]));
+            const ho = k => (+k.slice(11, 13) - 23 + 24) % 24; labs = [...hm.EUR.keys()].filter(k => Object.values(hm).every(m => m.has(k))).sort((p, q) => ho(p) - ho(q)); const base = {}; for (const c of CUR) base[c] = lv(c, dates[t - 1]);
+            for (const c of CUR) pts[c] = labs.map(k => c === 'USD' ? 0 : (PR[c][1] * Math.log(hm[c].get(k)) - base[c]) * 1e4);
+            for (let q = 0; q < labs.length; q++) { const m = CUR.reduce((a, c) => a + pts[c][q], 0) / 8; for (const c of CUR) pts[c][q] -= m; } labs = labs.map(k => k.slice(11) + 'h'); }
+          else { const ix = []; for (let q = t - 20; q <= t; q++) ix.push(q); labs = ix.map(q => dates[q].slice(8) + '.' + dates[q].slice(5, 7)); for (const c of CUR) pts[c] = ix.map(q => 0); ix.forEach((q, k) => { const s2 = strength(q, t - 20); for (const c of CUR) pts[c][k] = s2[c]; }); }
+          const all = CUR.flatMap(c => pts[c]), pm = Math.max(10, ...all.map(Math.abs)), px = k => x1 + k / Math.max(1, labs.length - 1) * w1, py = v => top + (pm - v) / (2 * pm) * hh;
+          g += `<line x1="${x1}" x2="${x1 + w1}" y1="${py(0).toFixed(1)}" y2="${py(0).toFixed(1)}" stroke="var(--line)"/><text x="${x1}" y="${top + 9}" font-size="9.5" fill="var(--mut)">${Lsel === 1 ? 'sesja ' + dates[t].slice(8) + '.' + dates[t].slice(5, 7) + ' – H1, od zamknięcia poprzedniej' : 'skumulowana siła z 20 sesji'} (pb)</text>`;
+          if (labs.length > 1) { for (const c of CUR) g += `<path d="${pts[c].map((v, k) => (k ? 'L' : 'M') + px(k).toFixed(1) + ',' + py(v).toFixed(1)).join('')}" fill="none" stroke="${CC[c]}" stroke-width="${c === 'USD' ? 1.6 : 1.3}"/>`;
+            const end = CUR.map(c => [c, pts[c][pts[c].length - 1]]).sort((a, b) => b[1] - a[1]); let last = -1e9; for (const [c, v] of end) { const yy = Math.max(py(v) + 3, last + 10); last = yy; g += `<text x="${x1 + w1 + 4}" y="${yy.toFixed(1)}" font-size="9.5" font-weight="700" fill="${CC[c]}">${c}</text>`; }
+            for (const k of [0, Math.floor((labs.length - 1) / 2), labs.length - 1]) g += `<text x="${px(k).toFixed(1)}" y="${Hr + 2}" font-size="9" text-anchor="middle" fill="var(--mut)">${labs[k]}</text>`; }
+          else g += `<text x="${x1 + 10}" y="${top + 40}" font-size="11" fill="var(--mut)">brak świec H1 tej sesji dla wszystkich 7 par</text>`;
+          // macierz 8×8
+          const cell = (a, b) => { if (a === b) return '<td></td>'; const v = st[a] - st[b], [pn] = pname(a, b), al = Math.min(1, Math.abs(v) / Math.max(20, mx * 1.2)); return `<td title="${a} vs ${b} (${pn})" style="text-align:center;background:${v >= 0 ? `rgba(16,163,74,${(al * .55).toFixed(2)})` : `rgba(220,38,38,${(al * .55).toFixed(2)})`}">${v > 0 ? '+' : ''}${v.toFixed(0)}</td>`; };
+          const mat = `<table class="tb" style="margin:6px 10px;font-size:11.5px;border-collapse:collapse"><tr><th style="font-size:10px">wiersz − kolumna (pb)</th>${rk.map(c => `<th style="color:${CC[c]};text-align:center">${c}</th>`).join('')}</tr>${rk.map(a => `<tr><th style="color:${CC[a]}">${a}</th>${rk.map(b => cell(a, b)).join('')}</tr>`).join('')}</table>`;
+          // największe różnice
+          const prs = []; for (let i = 0; i < 8; i++) for (let j = i + 1; j < 8; j++) { const a = CUR[i], b = CUR[j]; prs.push({p: a + b, v: st[a] - st[b]}); } prs.sort((a, b) => Math.abs(b.v) - Math.abs(a.v));
+          const top3 = prs.slice(0, 5).map(o => `<b>${o.p}</b> ${o.v > 0 ? '↑' : '↓'} ${o.v > 0 ? '+' : ''}${o.v.toFixed(0)} pb${DAI.has(o.p) ? ' <span class="mut">(w DA Flow)</span>' : ''}`).join(' · ');
+          B.innerHTML = `<div style="display:flex;gap:6px;align-items:center;padding:6px 10px">${btn(1)}${btn(5)}${btn(20)}<span class="mut" style="font-size:11px;margin-left:8px">siła = zwrot waluty vs koszyk 8 walut, do sesji ${dates[t].slice(8)}.${dates[t].slice(5, 7)} (zamknięcie)</span></div>`
+            + `<svg viewBox="0 0 ${W} ${Hr + 8}" width="100%" style="display:block" role="img" aria-label="Siła 8 walut">${g}</svg>`
+            + `<div style="margin:4px 10px;font-size:12px">Największe różnice sił (para = najsilniejsza − najsłabsza): ${top3}</div>` + mat
+            + `<div style="margin:6px 10px;padding:8px 10px;border:1px solid var(--line);border-radius:6px;font-size:12px"><b>Test 29.11 (Barchart, 7 par z USD, 5000 sesji 2007–2026, zasady ustalone przed liczeniem, bez kosztów, bootstrap po okresach):</b> para najsilniejsza − najsłabsza w następnym tygodniu: siła z 5 sesji +1,6 pb [−9,9; +12,7], 51% trafień (998 tygodni); siła z 20 sesji −7,3 pb [−19,3; +5,0]; miesięcznie (20 → 20) −9,1 pb [−47,6; +29,8]; siła z 60 sesji → miesiąc +8,0 pb [−33,4; +52,4]. Koszyk 2 najsilniejsze − 2 najsłabsze podobnie (−1,7 … +11,7 pb, wszystkie przedziały obejmują zero), połowy próby niespójne. <b>Siła walut nie przewiduje dalszego ruchu</b> – to sito do wyboru par do obserwacji, nie sygnał.</div>`
+            + `<p class="note" style="padding:2px 12px 8px">Siła z 7 par z USD (EURUSD, GBPUSD, AUDUSD, NZDUSD, USDJPY, USDCHF, USDCAD): log-zwrot waluty wobec USD minus średnia 8 walut; każda z 28 par = różnica sił bazowej i kwotowanej (pb, przybliżenie przez log-zwroty). Zamknięcia: Barchart D1 przed 16.10, dalej sesje DA Flow (22:00). Dane Barchart – do własnego użytku. Opis, nie sygnał.</p>`;
+          B.querySelectorAll('[data-fxl]').forEach(b => b.onclick = () => { S.fxL = +b.dataset.fxl; save(); render(true); });
+          $('fxWinPx').textContent = `${Lsel === 1 ? '1 sesja' : Lsel + ' sesji'} · do ${dates[t].slice(8)}.${dates[t].slice(5, 7)} · ${rk[0]} najsilniejszy, ${rk[7]} najsłabszy`;
+        } } } } }
+
+  // v2.21 okno „Zmienność i wielkość pozycji (ATR)” (29.11.2026). D1: Barchart (data/ichi.json) przeskalowany + sesje DA Flow (jak okno Ichimoku); dzień bieżący do świecy w widoku.
+  // ATR(n) = średnia TR z n sesji. Reżim = ATR20 / ATR(długi, do 220 sesji). Mnożnik pozycji = ATR(długi) / ATR20, obcięty do 0,5–2.
+  // Kalkulator: lots = (kapitał × ryzyko %) / (stop w pkt × wartość 1 pkt dla 1 lota); stop = k × ATR5 (dzienny). Opis i narzędzie, nie sygnał.
+  { const box = $('atWin'); if (box) { box.hidden = !S.atw;
+    if (S.atw) { const B = $('atWinB');
+      if (window.ICHD === undefined) { window.ICHD = null; fetch('data/ichi.json').then(r => r.json()).then(j => { window.ICHD = j; render(true); }).catch(() => { window.ICHD = {err: 1}; render(true); }); }
+      const lc = cols[cols.length - 1], cut = lc.parts ? lc.parts.slice(-1)[0].idx : (lc.last ?? lc.idx), ds = Object.keys(DATA).sort().filter(k => k <= S.day);
+      const daily = k => { const bx = (DATA[k].boxes || []).map((b, i) => [b, i]).filter(([b, i]) => b && (k !== S.day || i <= cut)).map(x => x[0]); return bx.length ? [k, bx[0][1], Math.max(...bx.map(b => b[2])), Math.min(...bx.map(b => b[3])), bx[bx.length - 1][4]] : null; };
+      const loc = ds.map(daily).filter(Boolean); let Rr = loc, srcTxt = 'tylko sesje DA Flow', nBC = 0, fTR = 1;
+      if (window.ICHD && !window.ICHD.err) { const src = (window.ICHD.d || {})[INST] || [], f0 = loc.length ? loc[0][0] : '9999', sm = new Map(src.map(r => [r[0], r])), rat = loc.filter(r => sm.has(r[0])).map(r => r[4] / sm.get(r[0])[4]).sort((a, b) => a - b);
+        if (rat.length) { const q = rat[Math.floor(rat.length / 2)]; const bcp = src.filter(r => r[0] < f0).map(r => [r[0], r[1] * q, r[2] * q, r[3] * q, r[4] * q]); nBC = bcp.length; Rr = bcp.concat(loc);
+          // korekta definicji: zakres sesji DA Flow (23:00–22:00) vs dzień Barchart (np. sesja kasowa) – mediana ilorazów TR wspólnych dni, obcięta 0,7–1,5
+          const tr = (a, p) => Math.max(a[2] - a[3], Math.abs(a[2] - p[4]), Math.abs(a[3] - p[4])), rr = []; for (let j = 1; j < loc.length; j++) { const b = sm.get(loc[j][0]), bi = src.findIndex(r => r[0] === loc[j][0]); if (b && bi > 0) { const t2 = tr(b, src[bi - 1]); if (t2 > 0) rr.push(tr(loc[j], loc[j - 1]) / t2); } }
+          if (rr.length >= 10) { rr.sort((x, y) => x - y); fTR = Math.max(.7, Math.min(1.5, rr[Math.floor(rr.length / 2)])); }
+          srcTxt = `Barchart D1 (cena ×${q.toFixed(4).replace('.', ',')}, zakres ×${fTR.toFixed(2).replace('.', ',')} – korekta do sesji 23:00–22:00) + sesje DA Flow`; } }
+      const n = Rr.length;
+      if (n < 25) B.innerHTML = `<p class="note" style="padding:10px">${window.ICHD === null ? 'Wczytywanie danych dziennych…' : 'Za mało sesji D1.'}</p>`;
+      else {
+        const TR = Rr.map((r, i) => (i ? Math.max(r[2] - r[3], Math.abs(r[2] - Rr[i - 1][4]), Math.abs(r[3] - Rr[i - 1][4])) : r[2] - r[3]) * (i < nBC ? fTR : 1));
+        const atr = (i, p) => { const a = TR.slice(Math.max(1, i - p + 1), i + 1); return a.reduce((s, v) => s + v, 0) / a.length; };
+        const i0 = n - 1, LONG = Math.min(220, n - 21), a5 = atr(i0, 5), a20 = atr(i0, 20), aL = atr(i0, LONG), ratio = a20 / aL, mult = Math.max(.5, Math.min(2, aL / a20));
+        const hist = []; for (let i = 20; i <= i0; i++) hist.push(atr(i, 20)); const pct = 100 * hist.filter(v => v <= a20).length / hist.length;
+        // ATR M5 (14 świec) z bieżącej sesji
+        const bx = (D.boxes || []).filter((b, i) => b && i <= cut), trm = bx.map((b, i) => i ? Math.max(b[2] - b[3], Math.abs(b[2] - bx[i - 1][4]), Math.abs(b[3] - bx[i - 1][4])) : b[2] - b[3]).slice(-14), aM5 = trm.length ? trm.reduce((s, v) => s + v, 0) / trm.length : null;
+        // wykres ATR20 i ATR długi z ostatnich 120 sesji
+        const s0 = Math.max(20, n - 120), W = 1000, H = 190, L0 = 50, R0 = 120, pw = W - L0 - R0, xs = i => L0 + (i - s0) / Math.max(1, i0 - s0) * pw;
+        const A20 = [], AL = []; for (let i = s0; i <= i0; i++) { A20.push(atr(i, 20)); AL.push(atr(i, Math.min(LONG, i))); } const mx = Math.max(...A20, ...AL) * 1.08, ys = v => 10 + (1 - v / mx) * (H - 34);
+        let g = ''; for (const v of [0, mx / 2, mx]) g += `<line x1="${L0}" x2="${W - R0}" y1="${ys(v).toFixed(1)}" y2="${ys(v).toFixed(1)}" stroke="var(--line)" opacity=".6"/><text x="${L0 - 4}" y="${(ys(v) + 3).toFixed(1)}" font-size="9" text-anchor="end" fill="var(--mut)">${PXF(v)}</text>`;
+        for (let i = s0; i < i0; i++) if (A20[i - s0] > AL[i - s0]) g += `<rect x="${xs(i).toFixed(1)}" y="10" width="${Math.max(.5, xs(i + 1) - xs(i)).toFixed(1)}" height="${H - 34}" fill="var(--sell)" opacity=".07"/>`;
+        g += `<path d="${A20.map((v, k) => (k ? 'L' : 'M') + xs(s0 + k).toFixed(1) + ',' + ys(v).toFixed(1)).join('')}" fill="none" stroke="#e0a526" stroke-width="1.8"/><path d="${AL.map((v, k) => (k ? 'L' : 'M') + xs(s0 + k).toFixed(1) + ',' + ys(v).toFixed(1)).join('')}" fill="none" stroke="#3b82f6" stroke-width="1.6"/>`;
+        g += `<text x="${W - R0 + 4}" y="${(ys(a20) + 3).toFixed(1)}" font-size="10" font-weight="700" fill="#e0a526">ATR20 ${PXF(a20)}</text><text x="${W - R0 + 4}" y="${(ys(aL) + 14).toFixed(1)}" font-size="10" font-weight="700" fill="#3b82f6">ATR${LONG} ${PXF(aL)}</text>`;
+        for (const k of [s0, Math.round((s0 + i0) / 2), i0]) g += `<text x="${xs(k).toFixed(1)}" y="${H - 8}" font-size="9" text-anchor="middle" fill="var(--mut)">${Rr[k][0].slice(8)}.${Rr[k][0].slice(5, 7)}</text>`;
+        // kalkulator
+        const cap = S.atCap ?? 100000, rk = S.atRisk ?? .5, pv = (S.atPV || {})[INST] ?? 1, kk = S.atK ?? .1, useM = S.atM !== false;
+        const stopPts = kk * a5, riskAmt = cap * rk / 100, lots = stopPts > 0 && pv > 0 ? riskAmt / (stopPts * pv) : 0, lotsM = lots * (useM ? mult : 1);
+        const f2 = v => v == null ? '—' : v.toLocaleString('pl-PL', {maximumFractionDigits: 2});
+        const inp = (id, v, step, w) => `<input type="number" id="${id}" value="${v}" step="${step}" style="width:${w || 90}px">`;
+        B.innerHTML = `<div style="display:flex;flex-wrap:wrap;gap:10px;padding:8px 10px;font-size:12.5px">`
+          + `<div style="border:1px solid var(--line);border-radius:6px;padding:6px 10px"><div class="mut" style="font-size:11px">reżim zmienności</div><b style="color:${ratio > 1 ? 'var(--sell)' : 'var(--buy)'}">${ratio > 1.15 ? 'ROŚNIE' : ratio < .85 ? 'MALEJE' : 'NORMALNA'}</b> · ATR20 / ATR${LONG} = ${f2(ratio)}<br><span class="mut">ATR20 wyżej niż w ${pct.toFixed(0)}% sesji historii</span></div>`
+          + `<div style="border:1px solid var(--line);border-radius:6px;padding:6px 10px"><div class="mut" style="font-size:11px">ATR (pkt)</div>M5 (14 świec) <b>${aM5 == null ? '—' : PXF(aM5)}</b> · D1: ATR5 <b>${PXF(a5)}</b> · ATR20 <b>${PXF(a20)}</b> · ATR${LONG} <b>${PXF(aL)}</b></div>`
+          + `<div style="border:1px solid var(--line);border-radius:6px;padding:6px 10px"><div class="mut" style="font-size:11px">mnożnik pozycji (ATR${LONG} / ATR20, 0,5–2)</div><b>× ${f2(mult)}</b> <span class="mut">${mult < 1 ? '– zmienność podwyższona, mniejsza pozycja' : mult > 1 ? '– zmienność niska, większa pozycja' : ''}</span></div></div>`
+          + `<svg viewBox="0 0 ${W} ${H}" width="100%" style="display:block" role="img" aria-label="ATR20 i ATR długi">${g}</svg>`
+          + `<table class="tb" style="width:calc(100% - 20px);margin:6px 10px;font-size:12px"><tr><th>odległość</th>${[.05, .1, .15, .25, .5, 1].map(k => `<th>${String(k).replace('.', ',')} × ATR5</th>`).join('')}<th>1 × ATR M5</th><th>2 × ATR M5</th></tr><tr><td>punkty</td>${[.05, .1, .15, .25, .5, 1].map(k => `<td>${PXF(k * a5)}</td>`).join('')}<td>${aM5 == null ? '—' : PXF(aM5)}</td><td>${aM5 == null ? '—' : PXF(2 * aM5)}</td></tr></table>`
+          + `<div style="margin:6px 10px;padding:8px 10px;border:1px solid var(--line);border-radius:6px;font-size:12.5px"><b>Kalkulator wielkości pozycji</b> · kapitał ${inp('atCap', cap, 1000, 110)} · ryzyko na transakcję ${inp('atRisk', rk, .1, 60)} % · stop = ${inp('atK', kk, .05, 60)} × ATR5 · wartość 1 pkt dla 1 lota (${INST}) ${inp('atPV', pv, .01, 70)} <label style="margin-left:8px"><input type="checkbox" id="atM"${useM ? ' checked' : ''}> stosuj mnożnik zmienności</label>`
+          + `<div style="margin-top:6px">ryzyko <b>${f2(riskAmt)}</b> · stop <b>${PXF(stopPts)} pkt</b> · wielkość bazowa <b>${f2(lots)} lota</b>${useM ? ` · po mnożniku × ${f2(mult)} = <b>${f2(lotsM)} lota</b> (ryzyko ${f2(lotsM * stopPts * pv)})` : ''}</div><div class="mut" style="font-size:11px;margin-top:3px">Wartość punktu i minimalny lot sprawdź w specyfikacji instrumentu w Capital.com – kalkulator ich nie zna; wartości zapisują się osobno dla każdego instrumentu.</div></div>`
+          + `<div style="margin:6px 10px;padding:8px 10px;border:1px solid var(--line);border-radius:6px;font-size:12px"><b>Test 29.11 (SPX dzienne 2007–2026, zasady ustalone przed liczeniem):</b> zmienność z 20 sesji przewiduje zmienność kolejnych 20 (korelacja 0,62, 248 okresów) – ATR dobrze mierzy, jaki ruch jest „normalny”. Ekspozycja skalowana zmiennością (min(2, σ252 / σ20), ta sama średnia ekspozycja) vs stała: zwrot 9,7% vs 8,9% rocznie, zmienność 16,0% vs 19,9%, maks. obsunięcie 41,8% vs 52,6%, Sharpe 0,61 vs 0,45 – różnica +0,16 [−0,04; +0,36]. <b>Skalowanie zmiennością wyrównuje ryzyko i tnie obsunięcia; samo nie tworzy przewagi kierunkowej.</b> Stop w ATR (zamiast stałych punktów) to ten sam pomysł – wszystkie nasze testy już liczą w ATR5.</div>`
+          + `<p class="note" style="padding:2px 12px 8px">D1: ${srcTxt}. ATR(n) = średnia True Range z n sesji (dla D1 sesje DA Flow 23:00–22:00). Tło na wykresie = ATR20 > ATR długi (zmienność rośnie). Opis i narzędzie, nie sygnał.</p>`;
+        const num = id => { const v = parseFloat($(id).value); return isFinite(v) ? v : null; };
+        $('atCap').onchange = () => { S.atCap = num('atCap'); save(); render(true); }; $('atRisk').onchange = () => { S.atRisk = num('atRisk'); save(); render(true); };
+        $('atK').onchange = () => { S.atK = num('atK'); save(); render(true); }; $('atPV').onchange = () => { S.atPV = {...(S.atPV || {}), [INST]: num('atPV')}; save(); render(true); };
+        $('atM').onchange = e => { S.atM = e.target.checked; save(); render(true); };
+        $('atWinPx').textContent = `${INST} · D1 do ${Rr[i0][0].slice(8)}.${Rr[i0][0].slice(5, 7)} · ATR5 ${PXF(a5)}`;
+      } } } }
+
+  // v2.3 okno „Footprint na poziomie: świeca teraz vs świeca źródłowa” (wzór: raport godzinowy silnika). Pas ± 0,3 ATR wokół poziomu, footprint H1 (kubełki od 23:00):
+  // „teraz” = godzina ostatniego dotknięcia poziomu dziś (do świecy w widoku), „źródło” = godzina, w której poziom powstał (PDH/PDL, ONH/ONL, IBH/IBL – świeca ekstremum; VA D-1 – ostatnie dotknięcie w sesji D-1).
+  // Delta na poziomie – do czytania jako weto, nie sygnał wejścia (status: opis).
+  { const box = $('flWin'); if (box) { box.hidden = !S.flw;
+    if (S.flw) {
+      const ds = Object.keys(DATA).sort(), jd = ds.indexOf(S.day), Pk = jd > 0 ? ds[jd - 1] : null, P = Pk ? DATA[Pk] : null, lc = cols[cols.length - 1], lastI = lc.parts ? lc.parts.slice(-1)[0].idx : (lc.last ?? lc.idx);
+      const rthOf = k => { const b = (DATA[k].boxes || []).filter(x => x && x[9]); return b.length ? {H: Math.max(...b.map(x => x[2])), L: Math.min(...b.map(x => x[3])), C: b[b.length - 1][4]} : null; };
+      const rr = ds.slice(Math.max(0, jd - 6), jd).map(rthOf).filter(Boolean); let atr = null; if (rr.length >= 2) { const tr = []; for (let q = 1; q < rr.length; q++) tr.push(Math.max(rr[q].H - rr[q].L, Math.abs(rr[q].H - rr[q - 1].C), Math.abs(rr[q].L - rr[q - 1].C))); atr = tr.reduce((a, b) => a + b, 0) / tr.length; }
+      const LV = [];   // [nazwa, cena, dzień źródła, indeks świecy źródła]
+      const ext = (Dd, idxs, hi) => { let best = null; for (const i of idxs) { const b = Dd.boxes[i]; if (!b) continue; const v = hi ? b[2] : b[3]; if (best == null || (hi ? v > Dd.boxes[best][2] : v < Dd.boxes[best][3])) best = i; } return best; };
+      if (P) { const ri = P.boxes.map((b, i) => b && b[9] ? i : -1).filter(i => i >= 0);
+        if (ri.length) { const h = ext(P, ri, true), l = ext(P, ri, false); LV.push(['PDH', P.boxes[h][2], Pk, h], ['PDL', P.boxes[l][3], Pk, l]);
+          const m = new Map(); for (const [i, p, bd, ak] of P.cells) if (P.boxes[i] && P.boxes[i][9]) { const k = Q(Math.floor(p / TK + 1e-9) * TK); m.set(k, (m.get(k) || 0) + bd + ak); }
+          const ks = [...m.keys()].sort((a, b) => a - b), vs = ks.map(k => m.get(k)), tot = vs.reduce((a, b) => a + b, 0);
+          if (ks.length) { let pi = vs.indexOf(Math.max(...vs)), a0 = pi, a1 = pi, ac = vs[pi]; while (ac < .7 * tot && (a0 > 0 || a1 < ks.length - 1)) { const up = a1 < ks.length - 1 ? vs[a1 + 1] : -1, dn = a0 > 0 ? vs[a0 - 1] : -1; if (up >= dn) ac += vs[++a1]; else ac += vs[--a0]; }
+            const lastTouch = v => { for (let q = ri.length - 1; q >= 0; q--) { const b = P.boxes[ri[q]]; if (b[3] <= v && b[2] >= v) return ri[q]; } return ri[ri.length - 1]; };
+            for (const [nm, v] of [['VAH D-1', ks[a1] + TK], ['POC D-1', ks[pi] + TK / 2], ['VAL D-1', ks[a0]]]) LV.push([nm, v, Pk, lastTouch(v)]); }
+          const post = P.boxes.map((b, i) => b && i > ri[ri.length - 1] ? i : -1).filter(i => i >= 0), pre = D.boxes.map((b, i) => b && !b[9] && i < D.boxes.findIndex(x => x && x[9]) ? i : -1).filter(i => i >= 0);
+          const cand = [...post.map(i => [Pk, i, P.boxes[i]]), ...pre.map(i => [S.day, i, D.boxes[i]])];
+          if (cand.length) { const h = cand.reduce((a, c) => c[2][2] > a[2][2] ? c : a), l = cand.reduce((a, c) => c[2][3] < a[2][3] ? c : a); LV.push(['ONH', h[2][2], h[0], h[1]], ['ONL', l[2][3], l[0], l[1]]); } } }
+      const ib = ibIdx(D.boxes, lastI); if (ib) { const h = ext(D, ib, true), l = ext(D, ib, false); LV.push(['IBH', D.boxes[h][2], S.day, h], ['IBL', D.boxes[l][3], S.day, l]); }
+      if (!LV.length || !atr) { $('flWinB').innerHTML = '<p class="note">Brak poziomów albo za mało sesji do ATR dla tej sesji.</p>'; }
+      else {
+        const sel = LV.find(l => l[0] === S.flL) || LV[0], [nm, lv, sk, si] = sel, band = .3 * atr, zone = .05 * atr, bn = Math.max(TK, S.flB || bin);
+        const hourCells = (Dd, idx, upto) => { const hb = Math.floor(mmS(Dd.boxes[idx][0]) / 60), ids = new Set(); Dd.boxes.forEach((b, i) => { if (b && Math.floor(mmS(b[0]) / 60) === hb && (upto == null || i <= upto)) ids.add(i); });
+          const m = new Map(); let H = -Infinity, L = Infinity, t0 = null, t1 = null; for (const i of [...ids].sort((a, b) => a - b)) { const b = Dd.boxes[i]; H = Math.max(H, b[2]); L = Math.min(L, b[3]); t0 = t0 || b[0]; t1 = b[0]; }
+          for (const [i, p, bd, ak] of Dd.cells) if (ids.has(i) && Math.abs(p - lv) <= band) { const k = Q(Math.floor(p / bn + 1e-9) * bn), z = m.get(k) || {b: 0, a: 0}; z.b += bd; z.a += ak; m.set(k, z); }
+          return {m, H, L, t: `${(t0 || '').slice(0, 5)}–${(t1 || '').slice(0, 5)}`, day: Dd === D ? S.day : sk}; };
+        let ti = null; for (let i = lastI; i >= 0; i--) { const b = D.boxes[i]; if (b && b[3] <= lv && b[2] >= lv) { ti = i; break; } }
+        const A = ti != null ? hourCells(D, ti, lastI) : null, Bs = hourCells(DATA[sk], si, null);
+        const ladder = (X, lab) => { if (!X) return `<div class="flc"><b>${lab}</b><p class="mut">Dziś cena nie dotknęła poziomu (do świecy w widoku).</p></div>`;
+          const ks = [...X.m.keys()].sort((a, b) => b - a), vm = Math.max(1, ...[...X.m.values()].map(z => z.a + z.b)); let sb = 0, sa = 0; for (const z of X.m.values()) { sb += z.b; sa += z.a; }
+          return `<div class="flc"><b>${lab}</b> <span class="mut">${X.day.slice(8)}.${X.day.slice(5, 7)} ${X.t} · H1 H ${PXF(X.H)} L ${PXF(X.L)}</span><table class="zgt flt"><tr><th>cena</th><th>bid × ask</th><th>wolumen</th><th>Δ</th></tr>`
+            + ks.map(k => { const z = X.m.get(k), d = z.a - z.b, inZ = Math.abs(k + bn / 2 - lv) <= Math.max(zone, bn / 2); return `<tr class="${inZ ? 'flz' : ''}"><td>${PXF(k)}</td><td><span class="sell">${z.b}</span> × <span class="buy">${z.a}</span></td><td><span class="krb" style="width:90px"><i style="left:0;width:${(z.a + z.b) / vm * 100}%;background:var(--bar)"></i></span> ${z.a + z.b}</td><td class="${d > 0 ? 'buy' : d < 0 ? 'sell' : ''}">${d > 0 ? '+' : ''}${d}</td></tr>`; }).join('')
+            + `</table><div class="dls">w pasie: bid ${fmt(sb)} × ask ${fmt(sa)} · Δ <b class="${sa - sb >= 0 ? 'buy' : 'sell'}">${fmt(sa - sb, 1)}</b> (${sb + sa ? Math.round((sa - sb) / (sb + sa) * 100) : 0}% wolumenu)</div></div>`; };
+        const h = `<div class="dls krc"><label>poziom <select id="flL">${LV.map(l => `<option value="${l[0]}"${l[0] === nm ? ' selected' : ''}>${l[0]} ${PXF(l[1])}</option>`).join('')}</select></label><span class="seg" id="flB">${[TK, TK * 2, TK * 5].map(v => `<button data-v="${v}" aria-pressed="${Math.abs(v - bn) < 1e-9}">krok ${PXF(v)}</button>`).join('')}</span><span class="mut">pas ± 0,3 ATR (${PXF(band)}) · ramka = strefa poziomu ± 0,05 ATR</span></div>`
+          + `<div class="flg">${ladder(A, 'Teraz – godzina ostatniego dotknięcia')}${ladder(Bs, 'Źródło – godzina powstania poziomu')}</div>`
+          + `<p class="note">Footprint H1 (godziny od 23:00) w pasie ± 0,3 ATR5 sesji kasowej wokół poziomu. „Teraz” – ostatnia godzina dziś, w której świeca M5 dotknęła poziomu, do świecy w widoku. „Źródło” – godzina świecy, w której powstało ekstremum (PDH/PDL, ONH/ONL, IBH/IBL); dla VAH/POC/VAL D-1 – ostatnie dotknięcie w sesji kasowej D-1. Delta na poziomie: weto, nie sygnał wejścia. Dane flex (rekonstrukcja). Status: <b>opis</b>.</p>`;
+        $('flWinB').innerHTML = h; $('flWinPx').innerHTML = `${INST} · ${nm} ${PXF(lv)}`;
+        $('flL').onchange = e => { S.flL = e.target.value; save(); render(true); };
+        box.querySelectorAll('#flB button').forEach(b => b.onclick = () => { S.flB = +b.dataset.v; save(); render(true); }); } } } }
 
   // v1.9 okno „Cena 10 sesji z profilami”: wykres liniowy M15 / M30 / H1 (zamknięcia) z ostatnich 10 sesji; nakładki VA 70% i POC liczone z flexu DA:
   // 24 h = kroczące 288 świec 5 min, 1 / 2 / 3 / 5 dni = profil złożony z N poprzednich pełnych dób DA (stały w ciągu doby), doba = profil bieżącej doby narastająco.
@@ -1984,16 +3946,27 @@ function render(keep) {
     if (S.inw) {
       const iv = [15, 30, 60].includes(S.inIv) ? S.inIv : 30, k = iv / 5, B = D.boxes, last = Math.min(B.length - 1, RLd), dl = new Array(B.length).fill(0), vo = new Array(B.length).fill(0);
       for (const c of D.cells) { if (c[0] > last) continue; dl[c[0]] += c[3] - c[2]; vo[c[0]] += c[2] + c[3]; }
+      // v2.6: tam, gdzie mamy sumy świecy z DA (summary minut → pola 16/17 boksu), bierzemy je zamiast sumy z footprintu (flex zaniża wolumen o ~9–15%)
+      let nSum = 0; for (let i = 0; i <= last; i++) if (B[i] && B[i][16] != null && B[i][17] != null) { dl[i] = B[i][16]; vo[i] = B[i][17]; nSum++; }
       const dd = []; let cum = 0;
-      for (let s0 = 0; s0 <= last; s0 += k) { const idx = []; for (let i = s0; i < Math.min(s0 + k, last + 1); i++) if (B[i]) idx.push(i); if (!idx.length) continue;
-        const x = {lab: B[idx[0]][0], o: B[idx[0]][1], h: Math.max(...idx.map(i => B[i][2])), l: Math.min(...idx.map(i => B[i][3])), c: B[idx[idx.length - 1]][4], dl: idx.reduce((a, i) => a + dl[i], 0), vol: idx.reduce((a, i) => a + vo[i], 0), cur: s0 + k - 1 > last, rth: idx.some(i => B[i][9] === 1)};
+      // v2.6 poprawka: świece 15/30/60 min wg zegara (pełne godziny, :00/:30), a nie co k kolejnych świec 5 min – doba DA zaczyna się np. o 23:05/23:06 i ma luki, więc stare kubełki były przesunięte
+      const tod = t => mmS(t), GB = new Map();   // minuty od 23:00 PL
+      for (let i = 0; i <= last; i++) { if (!B[i]) continue; const q = Math.floor(tod(B[i][0]) / iv); if (!GB.has(q)) GB.set(q, []); GB.get(q).push(i); }
+      const lastQ = B[last] ? Math.floor(tod(B[last][0]) / iv) : null, lastEnd = B[last] ? tod(B[last][0]) + 5 : null;
+      for (const [q, idx] of [...GB].sort((a, b) => a[0] - b[0])) { const m0 = q * iv, mm_ = (23 * 60 + m0) % 1440;
+        const x = {lab: String(Math.floor(mm_ / 60)).padStart(2, '0') + ':' + String(mm_ % 60).padStart(2, '0'), o: B[idx[0]][1], h: Math.max(...idx.map(i => B[i][2])), l: Math.min(...idx.map(i => B[i][3])), c: B[idx[idx.length - 1]][4], dl: idx.reduce((a, i) => a + dl[i], 0), vol: idx.reduce((a, i) => a + vo[i], 0), cur: q === lastQ && lastEnd < m0 + iv, rth: idx.some(i => B[i][9] === 1)};
         cum += x.dl; x.cum = cum; dd.push(x); }
+      // v2.6: H1 jak w DA – godziny z Scalping DA (summary H1: delta, wolumen, OHLC), gdy są zapisane dla dnia; w odtwarzaniu tylko godziny do bieżącej świecy
+      const H1 = D.h1da; let useH1 = false, fpH = null;
+      if (iv === 60 && H1 && Object.keys(H1).length) { const cutT = B[last] ? mmS(B[last][0]) : 1e9, ks = Object.keys(H1).sort((a, b) => mmS(a) - mmS(b)).filter(h => !Number.isFinite(RL) || mmS(h) <= cutT);
+        fpH = new Map(dd.map(x => [x.lab, x])); dd.length = 0; cum = 0; useH1 = true;
+        ks.forEach((h, j) => { const v = H1[h], f = fpH.get(h); const x = {lab: h, o: v[2], h: v[3], l: v[4], c: v[5], dl: v[0], vol: v[1], cur: j === ks.length - 1 && D.niepelna, rth: mmS(h) >= mmS('15:30') - 30 && mmS(h) < mmS('22:00'), fdl: f ? f.dl : null, fvol: f ? f.vol : null}; cum += x.dl; x.cum = cum; dd.push(x); }); }
       relVol(dd);
       const n = dd.length, pos = dd.filter(x => x.dl > 0).length, vt = dd.reduce((a, x) => a + x.vol, 0), lx = dd[n - 1];
       $('inWinPx').innerHTML = `${INST} · ${S.day.slice(8)}.${S.day.slice(5, 7)} · ${n} świec ${iv} min${Number.isFinite(RL) ? ' · do ' + LT : ''}`;
       $('inWinB').innerHTML = `<div class="dls"><span class="seg">${[15, 30, 60].map(v => `<button data-iv="${v}" class="${v === iv ? 'on' : ''}">${v} min</button>`).join('')}</span><span>CVD doby <b class="${cum >= 0 ? 'buy' : 'sell'}">${fmN(cum)}</b></span><span>delta/wolumen <b>${(vt ? cum / vt * 100 : 0).toFixed(1)}%</b></span><span>świece z dodatnią deltą <b>${pos}/${n}</b></span><span>wolumen ostatniej świecy${lx && lx.cur ? ' (niepełna)' : ''} <b>${lx && lx.rv ? (lx.rv * 100).toFixed(0) + '% średniej' : '–'}</b></span></div>`
         + flowPanels(dd, {unit: `świecy ${iv} min w tej sesji`, ohlcT: `Cena – OHLC ${iv} min`, dT: `Delta ${iv} min`, cT: 'Delta skumulowana (CVD od początku doby)', vT: `Wolumen ${iv} min`, every: Math.max(1, Math.ceil(n / 8))})
-        + `<p class="note">Świece ${iv} min złożone ze świec 5 min wybranej sesji (doba wg danych DA, od ${dd.length ? dd[0].lab : '–'}). Delta = ask − bid, wolumen = bid + ask z footprintu, CVD = suma delty od początku doby. Średnia wolumenu = średnia świec ${iv} min tej sesji bez ostatniej niepełnej (jaśniejszej) świecy. W odtwarzaniu liczone do bieżącej świecy. Najedź na świecę po szczegóły. Opis przepływu, nie sygnał.</p>`;
+        + `<p class="note">${useH1 ? `<b>Źródło: H1 ze Scalping DA</b> (delta, wolumen i OHLC godziny dokładnie jak w DA; ${D.h1da_src || ''}). Dla porównania suma z footprintu DA Flow: ${(() => { const q = dd.filter(x => x.fvol); const a = q.reduce((s_, x) => s_ + x.fvol, 0), b = q.reduce((s_, x) => s_ + x.vol, 0); return q.length ? 'wolumen ' + (100 * (a / b - 1)).toFixed(1).replace('.', ',') + '% względem DA w ' + q.length + ' godzinach' : '–'; })()} – footprint (eksport i flex) gubi część wolumenu, więc do delty i wolumenu godzinowego bierzemy DA. ` : ''}Świece ${iv} min wg zegara (od pełnej godziny / półgodziny, etykieta = początek świecy, czas PL)${useH1 ? '' : `, złożone ze świec 5 min wybranej sesji (doba wg danych DA, od ${dd.length ? dd[0].lab : '–'})`}. Delta = ask − bid, wolumen = bid + ask${useH1 ? ' (DA H1)' : nSum ? ` – dla ${nSum} świec 5 min z sum minutowych DA, dla reszty z footprintu (zaniża wolumen o ok. 4–15%; 60 min z DA H1, gdy zapisane)` : ' z footprintu (zaniża wolumen o ok. 4–15% względem DA; 60 min z DA H1, gdy zapisane)'}, CVD = suma delty od początku doby. Średnia wolumenu = średnia świec ${iv} min tej sesji bez ostatniej niepełnej (jaśniejszej) świecy. W odtwarzaniu liczone do bieżącej świecy. Najedź na świecę po szczegóły. Opis przepływu, nie sygnał.</p>`;
       box.querySelectorAll('[data-iv]').forEach(b => b.onclick = () => { S.inIv = +b.dataset.iv; save(); render(true); }); } }
   $('djWin').hidden = !S.djw; if (S.djw) djRender();
   // okno footprintu wielu interwałów (v1.2): ostatnie N świec 5 / 15 / 30 / 60 min obok siebie, wspólna oś ceny i celownik, poziomy z wagą ≥ 2 przez wszystkie kolumny
@@ -2199,7 +4172,7 @@ function render(keep) {
   if (typeof tick === 'function') tick();
   const tot = cols.reduce((a, c) => a + c.d, 0), vol = cols.reduce((a, c) => a + c.v, 0), last = cols[cols.length - 1];
   $('sum').innerHTML = (S.bin === 'auto' ? `<span>Krok auto: <b>${bin} pkt</b></span>` : '') + `<span>Ostatnia cena: <b>${PXF(LP)}</b> (${LT}${last.ap ? '*' : ''})</span><span>Świec: <b>${cols.length}</b></span><span>Zakres: <b>${PXF(Math.min(...cols.map(c => c.L)))}–${PXF(Math.max(...cols.map(c => c.H)))}</b></span>${M1 ? '<span>M1: świece i acc Δ z eksportu DA (bez bid × ask)</span>' : `<span>Wolumen: <b>${fmt(vol)}</b></span><span>Delta: <b style="color:${tot >= 0 ? C.buy : C.sell}">${fmt(tot, 1)}</b></span>`}` +
-    (last.vah != null ? `<span>VA dzienna na końcu: <b>${last.val}–${last.vah}</b>, POC <b>${last.poc}</b></span>` : '') + `<span>Stref imbalansów: <b>${nz}</b>${S.cz ? ` + z poprzednich sesji: <b>${ncz}</b>${ncz_out ? ` (i ${ncz_out} poza zakresem cen wykresu)` : ''}` : ''}</span><span>Dywergencji: <b>${ndiv}</b></span>${S.ua && !M1 ? `<span>Niedokończonych aukcji: <b>${nua}</b> (otwartych: <b>${nuaOpen}</b>)</span>` : ''}` + (() => { const st = cols.map(vixState).filter(Boolean); return st.length ? `<span>VIX: <b>${st.filter(q => q.s > 0).length}</b> ✓ / <b>${st.filter(q => q.s < 0).length}</b> ✗ z ${st.length} świec</span>` : `<span>VIX: brak danych w tym zakresie</span>`; })() + `` + (cols.some(c => c.ap) ? `<span>* zamknięcie przybliżone (flex)</span>` : '') + (S.ea && !M1 ? `<span>Wyczerpanie: <b>${nW}</b> · absorpcja: <b>${nA}</b></span>` : '') + (S.ew !== false && !M1 ? `<span>DVMZ (duży wolumen, mały zakres): <b>${nE}</b></span>` : '') + vwTxt + gapTxt + atrTxt + optTxt + (S.sel && S.sel.day === S.day ? `<span>Zaznaczenie: <b>${D.boxes[S.sel.a][0]}–${D.boxes[S.sel.b][0]}</b> <button id="selClr" style="font:inherit;font-size:12px;padding:1px 6px;border:1px solid var(--line);border-radius:4px;background:var(--panel);color:var(--ink);cursor:pointer">wyczyść (Esc)</button></span>` : '');
+    (last.vah != null ? `<span>VA dzienna na końcu: <b>${last.val}–${last.vah}</b>, POC <b>${last.poc}</b></span>` : '') + `<span>Stref imbalansów: <b>${nz}</b>${S.cz ? ` + z poprzednich sesji: <b>${ncz}</b>${ncz_out ? ` (i ${ncz_out} poza zakresem cen wykresu)` : ''}` : ''}</span><span>Dywergencji: <b>${ndiv}</b></span>${S.ua && !M1 ? `<span>Niedokończonych aukcji: <b>${nua}</b> (otwartych: <b>${nuaOpen}</b>)</span>` : ''}` + (() => { const st = cols.map(vixState).filter(Boolean); return st.length ? `<span>VIX: <b>${st.filter(q => q.s > 0).length}</b> ✓ / <b>${st.filter(q => q.s < 0).length}</b> ✗ z ${st.length} świec</span>` : `<span>VIX: brak danych w tym zakresie</span>`; })() + `` + (cols.some(c => c.ap) ? `<span>* zamknięcie przybliżone (flex)</span>` : '') + (S.ea && !M1 ? `<span>Wyczerpanie: <b>${nW}</b> · absorpcja: <b>${nA}</b></span>` : '') + (S.ew !== false && !M1 ? `<span>DVMZ (duży wolumen, mały zakres): <b>${nE}</b></span>` : '') + vwTxt + gapTxt + atrTxt + planTxt + optTxt + (S.sel && S.sel.day === S.day ? `<span>Zaznaczenie: <b>${D.boxes[S.sel.a][0]}–${D.boxes[S.sel.b][0]}</b> <button id="selClr" style="font:inherit;font-size:12px;padding:1px 6px;border:1px solid var(--line);border-radius:4px;background:var(--panel);color:var(--ink);cursor:pointer">wyczyść (Esc)</button></span>` : '');
 }
 // link z Delta Navigatora: #inst=US500&day=2026-11-06&t=14:00 – instrument, dzień i odtwarzanie do tej godziny (PL)
 try { const H = new URLSearchParams((location.hash || '').slice(1)); if (H.get('inst') && INSTS[H.get('inst')]) S.inst = H.get('inst'); if (/^\d{4}-\d\d-\d\d$/.test(H.get('day') || '')) S.day = H.get('day'); if (/^\d\d:\d\d$/.test(H.get('t') || '')) { S.rp = true; S.rpT = H.get('t'); } } catch (e) {}
@@ -2281,7 +4254,7 @@ function djCompute(inst, DATA_) {
       if (pr.length) LV.push(['D-1', Math.max(...pr.map(b => b[2])), 0], ['D-1', Math.min(...pr.map(b => b[3])), 0], ['D-1', pr[pr.length - 1][4], 0]);
       const v = djVA(P, TK_); if (v) v.forEach(x => LV.push(['D-1 VA', x, 0])); }
     if (fr) LV.push(['noc', Math.max(...H.slice(0, fr)), fr], ['noc', Math.min(...L.slice(0, fr)), fr]);
-    if (rth.length >= 12) { const ib = rth.slice(0, 12); LV.push(['IB', Math.max(...ib.map(i => H[i])), ib[11] + 1], ['IB', Math.min(...ib.map(i => L[i])), ib[11] + 1]); }
+    { const ib = ibIdx(B, Infinity); if (ib) LV.push(['IB', Math.max(...ib.map(i => H[i])), ib[ib.length - 1] + 1], ['IB', Math.min(...ib.map(i => L[i])), ib[ib.length - 1] + 1]); }
     const vw = new Float64Array(n).fill(NaN); if (fr != null) { let a = 0, b = 0; for (let i = fr; i < n; i++) { a += pv[i]; b += vo[i]; vw[i] = b > 0 ? a / b : NaN; } }
     const ng = (i, lo, hi) => { const tol = .25 * atr[i], g = new Set(); for (const [nm, x, st] of LV) if (i >= st && lo - tol <= x && x <= hi + tol) g.add(nm);
       for (const x of [B[i][5], B[i][6], B[i][7]]) if (x != null && lo - tol <= x && x <= hi + tol) g.add('VA dzienna');
@@ -2332,7 +4305,7 @@ async function djRender() {
     const insts = ALL ? Object.keys(INSTS).filter(k => k !== 'VIX' && CACHE[k]) : [INST], VR = [];
     for (const k of insts) { const DD = k === INST ? DATA : CACHE[k]; if (!DD) continue; DJ_CACHE['vp_' + k] = DJ_CACHE['vp_' + k] || Object.keys(DD).sort().flatMap(d => vpDay(DD[d], vpA(DD, d)).map(g => ({...g, inst: k, d})));
       VR.push(...DJ_CACHE['vp_' + k]); }
-    const vLast = VR.reduce((m, g) => g.d > m ? g.d : m, ''), done = VR.filter(g => g.jx != null || g.d < vLast), grp = [['W1 z klatką LVN (obserwacja)', g => g.typ === 'W1' && g.kl], ['W1 z klatką, bez 90 min od otwarcia', g => g.typ === 'W1' && g.kl && !g.o90], ['W1 bez klatki (opis)', g => g.typ === 'W1' && !g.kl], ['W2 z klatką LVN', g => g.typ === 'W2' && g.kl], ['P1 z agresją (zbieranie danych)', g => g.typ === 'P1' && g.agr]];
+    const vLast = VR.reduce((m, g) => g.d > m ? g.d : m, ''), done = VR.slice() /* 18.11: sesje z eksportów są zamknięte – liczymy też nietrafione z ostatniej sesji (wcześniej pomijane → zawyżona trafność) */, grp = [['W1 z klatką LVN (obserwacja)', g => g.typ === 'W1' && g.kl], ['W1 z klatką, bez 90 min od otwarcia', g => g.typ === 'W1' && g.kl && !g.o90], ['W1 bez klatki (opis)', g => g.typ === 'W1' && !g.kl], ['W2 z klatką LVN', g => g.typ === 'W2' && g.kl], ['P1 z agresją (zbieranie danych)', g => g.typ === 'P1' && g.agr]];
     const pk = g => { const sp = vpSpread(g.inst, g.t, g.rth); return sp == null ? null : g.res - sp; };
     const row = (lab, a, extra) => { const w = a.filter(g => g.jx != null), nl = a.filter(g => g.jx == null), m = avg(a.map(g => g.resA - .01)), u = a.map(pk).filter(v => v != null);
       return `<tr${extra || ''}><td>${lab}</td><td class="n">${a.length}</td><td class="n">${a.length ? Math.round(w.length / a.length * 100) + '%' : '–'}</td><td class="n ${cls(m)}"><b>${f2(m)}</b></td><td class="n">${nl.length ? f2(avg(nl.map(g => g.resA))) : '–'}</td><td class="n">${a.length ? Math.round(a.filter(g => g.mae >= .5).length / a.length * 100) + '%' : '–'}</td><td class="n ${cls(avg(u))}">${u.length ? `${f2(avg(u))} <span class="mut">(${u.length})</span>` : '–'}</td><td class="n">${u.length ? (u.reduce((x, y) => x + y, 0) >= 0 ? '+' : '−') + Math.abs(u.reduce((x, y) => x + y, 0)).toFixed(0) : '–'}</td></tr>`; };
@@ -2379,7 +4352,7 @@ function loadUS500Updates() {
 }
 loadUS500Updates();
 if (!window._dafTodayPoll) window._dafTodayPoll = setInterval(loadUS500Updates, 60000);
-function tick() { const e = document.getElementById('clk'); if (e) e.textContent = new Date().toLocaleTimeString('pl-PL', {hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Warsaw'}); }
+function tick() { const e = document.getElementById('clk'); if (e) { const n = new Date(), f = tz => n.toLocaleTimeString('pl-PL', {hour: '2-digit', minute: '2-digit', timeZone: tz}); e.textContent = `${f('Europe/Warsaw')} PL · ${f('UTC')} UTC`; } }
 tick(); setInterval(tick, 15000); addEventListener('online', () => render(true)); addEventListener('offline', () => render(true));
 $('wrap').addEventListener('scroll', () => { const g = document.getElementById('lvlab'); if (g) g.setAttribute('transform', `translate(${$('wrap').scrollLeft},0)`); }, {passive: true});
 let _rt; addEventListener('resize', () => { if (S.bin !== 'auto') return; clearTimeout(_rt); _rt = setTimeout(() => render(), 200); });
@@ -2654,12 +4627,12 @@ function paintHvnWin(){
   cH.onmousemove = onH; cH.onpointermove = onH; cH.onmouseleave = leaveHvnXh; cH.onpointerleave = leaveHvnXh;
   cP.onmousemove = onP; cP.onpointermove = onP; cP.onmouseleave = leaveHvnXh; cP.onpointerleave = leaveHvnXh;
 }
-addEventListener('resize', () => { if (S.hvw && HVN && !HVN.err) paintHvnWin(); if (S.ctw && CTA && !CTA.err) paintCtaWin(); });
+addEventListener('resize', () => { if (S.hvw && HVN && !HVN.err) paintHvnWin(); if (S.cta && CTA && !CTA.err) paintCtaWin(); });
 
 function ctaLoad(){
   if (CTA_ST) return;
   CTA_ST = 1;
-  const apply = j => { CTA = j; if (S.ctw) drawCtaWin(); };
+  const apply = j => { CTA = j; if (S.cta) drawCtaWin(); };
   const fromEmbed = () => {
     try {
       const el = document.getElementById('cta');
@@ -2673,7 +4646,7 @@ function ctaLoad(){
     .catch(() => {
       const j = fromEmbed();
       if (j) apply(j);
-      else { CTA = {err: 1}; if (S.ctw) drawCtaWin(); }
+      else { CTA = {err: 1}; if (S.cta) drawCtaWin(); }
     });
 }
 function ctaNum(v, d){
@@ -2779,15 +4752,15 @@ function ctaVsHtml(D){
 }
 function drawCtaWin(){
 
-  const box = $('ctWin'); if (!box) return;
-  box.hidden = !S.ctw;
-  if (!S.ctw) return;
-  if (!CTA) { ctaLoad(); $('ctWinPx').textContent = 'wczytywanie…'; $('ctWinB').innerHTML = '<p class="ctnote">Wczytywanie data/US500_cta.json…</p>'; return; }
-  if (CTA.err) { $('ctWinPx').textContent = 'brak danych'; $('ctWinB').innerHTML = '<p class="ctnote">Nie udało się wczytać data/US500_cta.json.</p>'; return; }
+  const box = $('ctaWin'); if (!box) return;
+  box.hidden = !S.cta;
+  if (!S.cta) return;
+  if (!CTA) { ctaLoad(); $('ctaWinPx').textContent = 'wczytywanie…'; $('ctaWinB').innerHTML = '<p class="ctnote">Wczytywanie data/US500_cta.json…</p>'; return; }
+  if (CTA.err) { $('ctaWinPx').textContent = 'brak danych'; $('ctaWinB').innerHTML = '<p class="ctnote">Nie udało się wczytać data/US500_cta.json.</p>'; return; }
   const D = CTA, tr = D.trend || {}, vo = D.vol || {}, fl = D.flow || {}, sm = D.summary || {}, src = D.sources || {};
   const fd = d => d ? `${String(d).slice(8,10)}.${String(d).slice(5,7)}.${String(d).slice(0,4)}` : '';
   const badge = D.sesja_niepelna ? '<span class="ctbadge">sesja niepełna</span>' : '';
-  $('ctWinPx').innerHTML = `${fd(src.us500_local && src.us500_local.from)}–${fd(D.session)} · cena ${ctaNum(D.price, 2)} · ${D.price_ts_pl || D.asof_pl || ''} PL${badge}`;
+  $('ctaWinPx').innerHTML = `${fd(src.us500_local && src.us500_local.from)}–${fd(D.session)} · cena ${ctaNum(D.price, 2)} · ${D.price_ts_pl || D.asof_pl || ''} PL${badge}`;
   const lab = sm.label || '—';
   const kind = /kupowania/.test(lab) ? 'ctbuy' : (/sprzedawania/.test(lab) ? 'ctsell' : 'ctneu');
   const smaRows = [20, 50, 100, 200].map(n => {
@@ -2801,7 +4774,7 @@ function drawCtaWin(){
   const nf = tr.nearest_flip;
   const loc = src.us500_local || {}, gspc = src.gspc_public || {}, vx = src.vix || {}, del = src.delta || {};
   const chg5 = vo.exposure_chg_5d, chgLab = chg5 == null ? '–' : `${ctaSigned(chg5, 3)} (${chg5 < 0 ? 'spada — presja na redukcję ekspozycji' : (chg5 > 0 ? 'rośnie — presja na zwiększenie ekspozycji' : 'bez zmiany')})`;
-  $('ctWinB').innerHTML = `
+  $('ctaWinB').innerHTML = `
     <div class="ctsum ${kind}"><b>${lab}</b><span>trend ${ctaSigned(sm.from_trend, 2)} · noga vol-control ${ctaSigned(sm.from_vol, 2)} · łącznie ${ctaSigned(sm.combined, 2)} (skala −1…+1)</span></div>
     ${ctaVsHtml(D)}
     <p class="ctdisc">${sm.disclaimer || ''}</p>
@@ -3650,663 +5623,3 @@ function p2BindToolbar() {
   if ($('p2Zs')) $('p2Zs').onchange = e => { P2Z.scaleView = e.target.checked; paintP2Win(); };
 }
 p2BindToolbar();
-
-/* v1.19 okno RSI multi-TF — liczone ze świec 5 min (boxes) bieżącego instrumentu.
-   Wyższe interwały tylko z zamkniętych świec (bez look-ahead). Opis, nie sygnał. */
-function rsLastSundayUTC(y, month0) {
-  const d = new Date(Date.UTC(y, month0 + 1, 0));
-  d.setUTCDate(d.getUTCDate() - d.getUTCDay());
-  return d;
-}
-function rsWarsawToUtcMs(y, mo, d, h, mi) {
-  const start = rsLastSundayUTC(y, 2); start.setUTCHours(1, 0, 0, 0);
-  const end = rsLastSundayUTC(y, 9); end.setUTCHours(1, 0, 0, 0);
-  const cet = Date.UTC(y, mo - 1, d, h - 1, mi, 0);
-  const cest = cet >= start.getTime() && cet < end.getTime();
-  return Date.UTC(y, mo - 1, d, h - (cest ? 2 : 1), mi, 0);
-}
-function rsBoxMs(session, hhmm) {
-  const [H, M] = String(hhmm).split(':').map(Number);
-  const [Y, Mo, D] = session.split('-').map(Number);
-  const dt = new Date(Date.UTC(Y, Mo - 1, D));
-  if (H >= 23) dt.setUTCDate(dt.getUTCDate() - 1);
-  return rsWarsawToUtcMs(dt.getUTCFullYear(), dt.getUTCMonth() + 1, dt.getUTCDate(), H, M);
-}
-function rsFloor(ms, minutes) { const s = minutes * 6e4; return Math.floor(ms / s) * s; }
-function rsWilder(closes, n, minBars) {
-  n = n || 14; minBars = minBars || 20;
-  const N = closes.length, out = new Array(N).fill(NaN);
-  if (N <= n) return out;
-  let ag = 0, al = 0;
-  for (let i = 1; i <= n; i++) { const d = closes[i] - closes[i - 1]; if (d > 0) ag += d; else al -= d; }
-  ag /= n; al /= n;
-  const rs = () => al === 0 ? 100 : 100 - 100 / (1 + ag / al);
-  out[n] = rs();
-  for (let k = n + 1; k < N; k++) {
-    const d = closes[k] - closes[k - 1];
-    ag = (ag * (n - 1) + (d > 0 ? d : 0)) / n;
-    al = (al * (n - 1) + (d < 0 ? -d : 0)) / n;
-    out[k] = rs();
-  }
-  for (let i = 0; i < minBars && i < N; i++) out[i] = NaN;
-  return out;
-}
-function rsResample(bars, minutes) {
-  const map = new Map();
-  for (const b of bars) {
-    const k = rsFloor(b.ms, minutes);
-    let g = map.get(k);
-    if (!g) { g = { ms: k, O: b.O, H: b.H, L: b.L, C: b.C }; map.set(k, g); }
-    else { if (b.H > g.H) g.H = b.H; if (b.L < g.L) g.L = b.L; g.C = b.C; }
-  }
-  return [...map.values()].sort((a, b) => a.ms - b.ms).map(g => { g.end = g.ms + minutes * 6e4; return g; });
-}
-function rsAsof(tf, vals, tEnd) {
-  let lo = 0, hi = tf.length - 1, i = -1;
-  while (lo <= hi) { const m = (lo + hi) >> 1; if (tf[m].end <= tEnd) { i = m; lo = m + 1; } else hi = m - 1; }
-  return i >= 0 ? vals[i] : NaN;
-}
-function rsCollectBars(data) {
-  const days = Object.keys(data).filter(k => data[k] && Array.isArray(data[k].boxes)).sort();
-  const bars = [];
-  for (const day of days) {
-    for (const b of data[day].boxes) {
-      if (!b || b[0] == null || b[1] == null) continue;
-      const ms = rsFloor(rsBoxMs(day, b[0]), 5);
-      bars.push({ day, t: b[0], ms, O: +b[1], H: +b[2], L: +b[3], C: +b[4] });
-    }
-  }
-  bars.sort((a, b) => a.ms - b.ms);
-  const out = [];
-  for (const b of bars) { if (!out.length || out[out.length - 1].ms !== b.ms) out.push(b); else out[out.length - 1] = b; }
-  return out;
-}
-function rsEdge(cond) {
-  const e = new Array(cond.length).fill(false);
-  for (let i = 0; i < cond.length; i++) e[i] = !!cond[i] && !(i && cond[i - 1]);
-  return e;
-}
-function rsFeatures(bars) {
-  const r5 = rsWilder(bars.map(b => b.C), 14, 20);
-  const tf15 = rsResample(bars, 15), r15v = rsWilder(tf15.map(b => b.C), 14, 20);
-  const tf60 = rsResample(bars, 60), r60v = rsWilder(tf60.map(b => b.C), 14, 20);
-  const tf240 = rsResample(bars, 240), r240v = rsWilder(tf240.map(b => b.C), 14, 20);
-  const r15 = [], r60 = [], r240 = [], score = [], taL = [], taS = [], f4L = [], f4S = [];
-  const allHi = [], allLo = [], allOs = [], allOb = [];
-  for (let i = 0; i < bars.length; i++) {
-    const end = bars[i].ms + 5 * 6e4;
-    const a = rsAsof(tf15, r15v, end), b = rsAsof(tf60, r60v, end), c = rsAsof(tf240, r240v, end), d = r5[i];
-    r15[i] = a; r60[i] = b; r240[i] = c;
-    const R = [d, a, b, c];
-    const ok = R.every(v => Number.isFinite(v));
-    let nHi = 0, nLo = 0, nOs = 0, nOb = 0;
-    if (ok) for (const v of R) { if (v > 55) nHi++; if (v < 45) nLo++; if (v < 30) nOs++; if (v > 70) nOb++; }
-    score[i] = ok ? nHi - nLo : NaN;
-    allHi[i] = ok && nHi === 4; allLo[i] = ok && nLo === 4;
-    allOs[i] = ok && nOs === 4; allOb[i] = ok && nOb === 4;
-  }
-  return { r5, r15, r60, r240, score, taL: rsEdge(allHi), taS: rsEdge(allLo), f4L: rsEdge(allOs), f4S: rsEdge(allOb) };
-}
-function rsFmt(v, d) {
-  if (!Number.isFinite(v)) return '—';
-  const n = d == null ? DEC : d;
-  return v.toFixed(n).replace('.', ',');
-}
-function rsHHMM(ms) {
-  return new Date(ms + 0).toLocaleTimeString('pl-PL', { timeZone: 'Europe/Warsaw', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
-}
-function rsDayLab(day) { return day.slice(8, 10) + '.' + day.slice(5, 7); }
-
-function drawRsWin() {
-  const box = $('rsWin'); if (!box) return;
-  box.hidden = !S.rsw;
-  if ($('showRSW')) $('showRSW').checked = !!S.rsw;
-  if (!S.rsw) return;
-  const nSess = S.rsN === 1 || S.rsN === 2 ? S.rsN : 3;
-  const daysAll = Object.keys(DATA).filter(k => DATA[k] && Array.isArray(DATA[k].boxes) && DATA[k].boxes.length).sort();
-  const i0 = daysAll.indexOf(S.day);
-  const viewDays = i0 < 0 ? daysAll.slice(-nSess) : daysAll.slice(Math.max(0, i0 - nSess + 1), i0 + 1);
-  const all = rsCollectBars(DATA);
-  if (all.length < 30) {
-    $('rsWinPx').textContent = INST + ' · za mało świec 5 min';
-    $('rsWinB').innerHTML = '<p class="note">Brak wystarczających świec 5 min (pole boxes) w danych tego instrumentu, żeby policzyć RSI(14).</p>';
-    return;
-  }
-  const F = rsFeatures(all);
-  const viewSet = new Set(viewDays);
-  const idx = [];
-  for (let i = 0; i < all.length; i++) if (viewSet.has(all[i].day)) idx.push(i);
-  if (!idx.length) {
-    $('rsWinPx').textContent = INST + ' · brak świec w wybranym zakresie';
-    $('rsWinB').innerHTML = '<p class="note">W wybranym zakresie sesji nie ma świec 5 min.</p>';
-    return;
-  }
-  const last = all[idx[idx.length - 1]], li = idx[idx.length - 1];
-  const lastR = [F.r5[li], F.r15[li], F.r60[li], F.r240[li]];
-  const lastSc = F.score[li];
-  const nTaL = idx.filter(i => F.taL[i]).length, nTaS = idx.filter(i => F.taS[i]).length;
-  const nF4L = idx.filter(i => F.f4L[i]).length, nF4S = idx.filter(i => F.f4S[i]).length;
-  $('rsWinPx').innerHTML = `${INST} · ${viewDays.map(rsDayLab).join('–')} · ost. ${rsFmt(last.C)}`;
-
-  const W = 1140, L = 58, R = 78, T = 8;
-  const Hpx = 268, Hrsi = 196, Hz = 46, G = 10, Bx = 28;
-  const H = T + Hpx + G + Hrsi + G + Hz + Bx;
-  const yPx0 = T, yPx1 = T + Hpx;
-  const yR0 = yPx1 + G, yR1 = yR0 + Hrsi;
-  const yZ0 = yR1 + G, yZ1 = yZ0 + Hz;
-  const x0 = L, x1 = W - R;
-  const n = idx.length, cw = (x1 - x0) / n;
-  const X = i => x0 + (i + 0.5) * cw;
-  let pLo = Infinity, pHi = -Infinity;
-  for (const i of idx) { if (all[i].L < pLo) pLo = all[i].L; if (all[i].H > pHi) pHi = all[i].H; }
-  const pPad = (pHi - pLo) * 0.06 || 1;
-  pLo -= pPad; pHi += pPad;
-  const Yp = v => yPx1 - (v - pLo) / (pHi - pLo || 1) * (yPx1 - yPx0);
-  const rLo = 18, rHi = 82;
-  const Yr = v => yR1 - (v - rLo) / (rHi - rLo) * (yR1 - yR0);
-
-  // M15 candles in view
-  const m15map = new Map();
-  for (let k = 0; k < n; k++) {
-    const i = idx[k], b = all[i], key = rsFloor(b.ms, 15);
-    let g = m15map.get(key);
-    if (!g) { g = { a: k, z: k, O: b.O, H: b.H, L: b.L, C: b.C }; m15map.set(key, g); }
-    else { g.z = k; if (b.H > g.H) g.H = b.H; if (b.L < g.L) g.L = b.L; g.C = b.C; }
-  }
-  let g = '';
-  // session backgrounds + labels
-  let prev = null, s0 = 0;
-  const sessCuts = [];
-  for (let k = 0; k < n; k++) {
-    if (all[idx[k]].day !== prev) { if (prev) sessCuts.push([s0, k, prev]); s0 = k; prev = all[idx[k]].day; }
-  }
-  if (prev) sessCuts.push([s0, n, prev]);
-  sessCuts.forEach((s, j) => {
-    const xa = x0 + s[0] * cw, xb = x0 + s[1] * cw;
-    if (j) g += `<line x1="${xa}" x2="${xa}" y1="${yPx0}" y2="${yZ1}" stroke="var(--line)" stroke-width="1"/>`;
-    g += `<text x="${(xa + xb) / 2}" y="${yPx0 + 11}" text-anchor="middle" font-size="10.5" fill="var(--mut)">Sesja ${rsDayLab(s[2])}</text>`;
-  });
-  // M15 candles
-  for (const c of m15map.values()) {
-    const xa = x0 + c.a * cw, xb = x0 + (c.z + 1) * cw, xc = (xa + xb) / 2, w = Math.max(1.6, (xb - xa) * 0.78);
-    const up = c.C >= c.O, col = up ? 'var(--buy)' : 'var(--sell)';
-    g += `<line x1="${xc}" x2="${xc}" y1="${Yp(c.H)}" y2="${Yp(c.L)}" stroke="${col}" stroke-width="1.15"/>`;
-    const top = Yp(Math.max(c.O, c.C)), bot = Yp(Math.min(c.O, c.C));
-    g += `<rect x="${xc - w / 2}" y="${top}" width="${w}" height="${Math.max(1, bot - top)}" fill="${col}" opacity=".92"/>`;
-  }
-  // M5 close
-  let dM = '';
-  for (let k = 0; k < n; k++) dM += `${k ? 'L' : 'M'}${X(k).toFixed(1)},${Yp(all[idx[k]].C).toFixed(1)}`;
-  g += `<path d="${dM}" fill="none" stroke="var(--mut)" stroke-width=".7" opacity=".7"/>`;
-  // markers
-  const mark = (flag, up, fill, stroke, shape) => {
-    for (let k = 0; k < n; k++) if (flag[idx[k]]) {
-      const x = X(k), y = up ? Yp(all[idx[k]].L) + 9 : Yp(all[idx[k]].H) - 9;
-      if (shape === 'tri') {
-        const s = 6, p = up
-          ? `${x},${y - s} ${x - 5.2},${y + 4} ${x + 5.2},${y + 4}`
-          : `${x},${y + s} ${x - 5.2},${y - 4} ${x + 5.2},${y - 4}`;
-        g += `<polygon points="${p}" fill="${fill}" stroke="${stroke}" stroke-width="1"/>`;
-      } else {
-        g += `<rect x="${x - 4}" y="${y - 4}" width="8" height="8" transform="rotate(45 ${x} ${y})" fill="none" stroke="${fill}" stroke-width="1.4"/>`;
-      }
-    }
-  };
-  mark(F.taL, true, 'var(--buy)', 'var(--ink)', 'tri');
-  mark(F.taS, false, 'var(--sell)', 'var(--panel)', 'tri');
-  mark(F.f4L, true, 'var(--r60)', 'var(--r60)', 'dia');
-  mark(F.f4S, false, 'var(--r90)', 'var(--r90)', 'dia');
-  // price axis
-  const pTicks = 5;
-  for (let t = 0; t <= pTicks; t++) {
-    const v = pLo + (pHi - pLo) * t / pTicks, y = Yp(v);
-    g += `<line x1="${x0}" x2="${x1}" y1="${y}" y2="${y}" stroke="var(--line)" stroke-width=".5"/>`;
-    g += `<text x="${x0 - 5}" y="${y + 3.5}" text-anchor="end" font-size="9.5" fill="var(--mut)" font-family="var(--f-num, monospace)">${rsFmt(v)}</text>`;
-  }
-  g += `<text x="${x1 + 6}" y="${Yp(last.C) + 3.5}" font-size="10.5" font-weight="700" fill="var(--ink)" font-family="var(--f-num, monospace)">${rsFmt(last.C)}</text>`;
-
-  // RSI panel
-  const levels = [[70, 'var(--sell)', 0.9, ''], [30, 'var(--buy)', 0.9, ''], [50, 'var(--mut)', 0.9, ''], [55, 'var(--mut)', 0.55, '4 3'], [45, 'var(--mut)', 0.55, '4 3']];
-  g += `<rect x="${x0}" y="${yR0}" width="${x1 - x0}" height="${yR1 - yR0}" fill="transparent"/>`;
-  g += `<rect x="${x0}" y="${Yr(82)}" width="${x1 - x0}" height="${Math.max(0, Yr(70) - Yr(82))}" fill="var(--sell)" opacity=".06"/>`;
-  g += `<rect x="${x0}" y="${Yr(30)}" width="${x1 - x0}" height="${Math.max(0, Yr(18) - Yr(30))}" fill="var(--buy)" opacity=".06"/>`;
-  for (const [lv, col, op, dash] of levels) {
-    g += `<line x1="${x0}" x2="${x1}" y1="${Yr(lv)}" y2="${Yr(lv)}" stroke="${col}" stroke-width=".8" opacity="${op}"${dash ? ` stroke-dasharray="${dash}"` : ''}/>`;
-    g += `<text x="${x0 + 3}" y="${Yr(lv) - 2}" font-size="9" fill="${col}" opacity=".85">${lv}</text>`;
-  }
-  const series = [
-    { k: 'r5', name: 'M5', col: 'var(--ink)', w: 0.95 },
-    { k: 'r15', name: 'M15', col: 'var(--va)', w: 1.25 },
-    { k: 'r60', name: 'H1', col: 'var(--r60)', w: 1.7 },
-    { k: 'r240', name: 'H4', col: 'var(--hvn)', w: 2.2 }
-  ];
-  for (const s of series) {
-    let d = '', prev = false;
-    for (let k = 0; k < n; k++) {
-      const v = F[s.k][idx[k]], xL = x0 + k * cw, xR = x0 + (k + 1) * cw;
-      if (!Number.isFinite(v)) { prev = false; continue; }
-      const y = Yr(Math.max(rLo, Math.min(rHi, v)));
-      d += prev ? `H${xR.toFixed(1)} V${y.toFixed(1)}` : `M${xL.toFixed(1)},${y.toFixed(1)}H${xR.toFixed(1)}`;
-      prev = true;
-    }
-    if (d) g += `<path d="${d}" fill="none" stroke="${s.col}" stroke-width="${s.w}" stroke-linejoin="round"/>`;
-  }
-  // last RSI tags, stacked if close
-  const tags = series.map(s => ({ v: F[s.k][li], name: s.name, col: s.col })).filter(t => Number.isFinite(t.v)).sort((a, b) => a.v - b.v);
-  const placed = [];
-  for (const t of tags) {
-    let yy = Yr(Math.max(rLo, Math.min(rHi, t.v)));
-    for (const p of placed) if (Math.abs(yy - p) < 11) yy = p - 11;
-    placed.push(yy);
-    g += `<text x="${x1 + 6}" y="${yy + 3.5}" font-size="10.5" font-weight="700" fill="${t.col}" font-family="var(--f-num, monospace)">${t.name} ${t.v.toFixed(0)}</text>`;
-  }
-
-  // agreement heatmap
-  const scCol = sc => {
-    if (!Number.isFinite(sc)) return 'var(--line)';
-    const t = (sc + 4) / 8;
-    if (t < 0.5) {
-      const u = t * 2;
-      return u < 0.5 ? 'color-mix(in srgb, var(--sell) 78%, var(--panel))' : 'color-mix(in srgb, var(--sell) 42%, var(--panel))';
-    }
-    const u = (t - 0.5) * 2;
-    return u < 0.5 ? 'color-mix(in srgb, var(--buy) 42%, var(--panel))' : 'color-mix(in srgb, var(--buy) 78%, var(--panel))';
-  };
-  for (let k = 0; k < n; k++) {
-    const sc = F.score[idx[k]];
-    g += `<rect x="${(x0 + k * cw).toFixed(2)}" y="${yZ0}" width="${Math.max(0.4, cw + 0.15).toFixed(2)}" height="${Hz}" fill="${scCol(sc)}"/>`;
-  }
-  g += `<text x="${x0 - 5}" y="${(yZ0 + yZ1) / 2 + 3}" text-anchor="end" font-size="9" fill="var(--mut)">zgodn.</text>`;
-  g += `<text x="${x1 + 6}" y="${(yZ0 + yZ1) / 2 + 3.5}" font-size="11" font-weight="700" fill="var(--ink)">${Number.isFinite(lastSc) ? (lastSc > 0 ? '+' : lastSc < 0 ? '−' : '') + Math.abs(lastSc) : '—'}</text>`;
-
-  // time ticks ~ every 2h
-  const xl = idx.map(i => {
-    const b = all[i];
-    return rsDayLab(b.day) + ' ' + rsHHMM(b.ms);
-  });
-  const tickCands = [];
-  for (let k = 0; k < n; k++) {
-    const ms = all[idx[k]].ms;
-    const lab = rsHHMM(ms);
-    const wawH = new Date(ms).toLocaleString('en-GB', { timeZone: 'Europe/Warsaw', hour: '2-digit', hourCycle: 'h23' });
-    const wawM = new Date(ms).toLocaleString('en-GB', { timeZone: 'Europe/Warsaw', minute: '2-digit' });
-    const hh = parseInt(wawH, 10), mm = parseInt(wawM, 10);
-    const day = all[idx[k]].day;
-    const isBound = k === 0 || day !== all[idx[k - 1]].day;
-    const evenHour = mm === 0 && hh % 2 === 0;
-    if (!isBound && !evenHour) continue;
-    const cal = new Date(ms).toLocaleDateString('en-GB', { timeZone: 'Europe/Warsaw', day: '2-digit', month: '2-digit' }).replace(/^(\d{2})\/(\d{2}).*/, '$1.$2');
-    tickCands.push({ k, x: X(k), isBound, txt: isBound ? cal + '  ' + lab : lab });
-  }
-  const ticks = [];
-  for (const c of tickCands) {
-    if (ticks.length && c.x - ticks[ticks.length - 1].x < 48) {
-      if (c.isBound) ticks[ticks.length - 1] = c;
-      continue;
-    }
-    ticks.push(c);
-  }
-  for (const c of ticks) {
-    g += `<text x="${c.x}" y="${yZ1 + 14}" text-anchor="middle" font-size="9" fill="var(--mut)">${c.txt}</text>`;
-  }
-
-  const svg = `<svg id="rsSvg" viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="RSI multi-TF ${INST}"${xhA({ x0, x1, y0: yPx0, y1: yZ1, v0: pLo, v1: pHi, f: 'p', ys: 'l', xm: 'c', xg: 'rsi', xl: xl.join('|') })}>${g}</svg>`;
-  const vals = `M5 <b>${Number.isFinite(lastR[0]) ? lastR[0].toFixed(0) : '—'}</b> · M15 <b>${Number.isFinite(lastR[1]) ? lastR[1].toFixed(0) : '—'}</b> · H1 <b>${Number.isFinite(lastR[2]) ? lastR[2].toFixed(0) : '—'}</b> · H4 <b>${Number.isFinite(lastR[3]) ? lastR[3].toFixed(0) : '—'}</b> · zgodność <b>${Number.isFinite(lastSc) ? (lastSc > 0 ? '+' : '') + lastSc : '—'}</b>`;
-  const f4txt = (nF4L + nF4S) ? `F4_30 long ${nF4L}, short ${nF4S}` : 'F4_30: brak w tym oknie';
-  $('rsWinB').innerHTML = `<div class="rsctl"><span class="seg" id="rsRng">`
-    + [1, 2, 3].map(v => `<button data-v="${v}" aria-pressed="${v === nSess}">${v === 1 ? 'sesja' : v + ' sesje'}</button>`).join('')
-    + `</span><span class="rsvals">${vals}</span></div>`
-    + svg
-    + `<div class="rsleg"><span><i style="background:var(--mut)"></i>zamknięcie M5</span>`
-    + `<span><i style="background:var(--ink)"></i>RSI M5</span><span><i style="background:var(--va)"></i>RSI M15</span>`
-    + `<span><i style="background:var(--r60)"></i>RSI H1</span><span><i style="background:var(--hvn)"></i>RSI H4</span>`
-    + `<span>▲ TA55 long (${nTaL})</span><span>▼ TA55 short (${nTaS})</span><span>◇ ${f4txt}</span></div>`
-    + `<p class="note"><span class="st stb">bez przewagi</span>W teście na 37 instrumentach (IS do 30.10, OOS od 2.11) żaden wariant RSI multi-TF nie spełnił kryterium: dodatnie E w R z dolną granicą CI powyżej 0. Najbliższy (TA55) miał E netto ok. −0,03 R — koszt zjadał cały dodatni E brutto. Znaczniki pokazują definicję (TA55: wszystkie 4 TF po raz pierwszy &gt; 55 / &lt; 45; F4_30: wszystkie 4 TF &lt; 30 / &gt; 70). Pasek zgodności = (ile TF &gt; 55) minus (ile TF &lt; 45). Wyższe interwały tylko z już zamkniętych świec, kotwice H4 jak w teście (siatka UTC). Opis stanu, nie sygnał.</p>`;
-  const rg = $('rsRng');
-  if (rg) rg.querySelectorAll('button').forEach(b => { b.onclick = () => { S.rsN = +b.dataset.v; save(); drawRsWin(); }; });
-}
-
-
-/* v1.20 okno CVD multi-TF — delta M5 = Σ(ask−bid) z cells, wyrównanie slotu 0/+1 (nigdy wstecz).
-   Wyższe interwały tylko z zamkniętych świec (bez look-ahead). Opis, nie sygnał.
-   Wymaga helperów RSI: rsBoxMs, rsFloor, rsHHMM, rsDayLab, rsFmt, xhA. */
-/* stałe wewnątrz funkcji (nie const na poziomie skryptu): pierwsze render() jest wcześniej, const byłby w TDZ i urywał resztę skryptu) */
-function cvTfList() { return [{k:'z5', min:5, N:12},{k:'z15', min:15, N:8},{k:'z60', min:60, N:6},{k:'z240', min:240, N:3}]; }
-function cvTh() { return 1; }
-
-function cvIsEstSrc(src) { return /szacowany/i.test(String(src || '')); }
-
-function cvAlignSlot(ms) {
-  /* k=0 gdy etykieta już na siatce 5 min; k=+1 gdy etykieta jest :x1..:x4 — opóźnienie, nigdy wyciek wstecz. */
-  const fl = rsFloor(ms, 5);
-  return ms === fl ? fl : fl + 5 * 6e4;
-}
-
-function cvDeltaOfBox(rec, i, n) {
-  const b = rec.boxes[i];
-  if (b && !Array.isArray(b) && b.dlt != null && Number.isFinite(+b.dlt)) return +b.dlt;
-  if (Array.isArray(b) && b.dlt != null && Number.isFinite(+b.dlt)) return +b.dlt;
-  if (!Array.isArray(rec.cells)) return NaN;
-  let s = 0, has = false;
-  for (const c of rec.cells) {
-    if (c[0] !== i) continue;
-    const bid = +c[2], ask = +c[3];
-    if (!Number.isFinite(bid) || !Number.isFinite(ask)) continue;
-    s += ask - bid; has = true;
-  }
-  return has ? s : NaN;
-}
-
-function cvCollect(data) {
-  const days = Object.keys(data).filter(k => data[k] && Array.isArray(data[k].boxes)).sort();
-  const byMs = new Map();
-  const pending = [];
-  const dayMeta = {};
-  for (const day of days) {
-    const rec = data[day], est = cvIsEstSrc(rec.src);
-    const boxes = rec.boxes;
-    let kPlus = 0, nD = 0;
-    for (let i = 0; i < boxes.length; i++) {
-      const b = boxes[i];
-      if (!b || b[0] == null || b[1] == null) continue;
-      const raw = rsBoxMs(day, b[0]);
-      const pms = rsFloor(raw, 5);
-      let g = byMs.get(pms);
-      if (!g) { g = { day, t: b[0], ms: pms, O:+b[1], H:+b[2], L:+b[3], C:+b[4], d: NaN, est: false, src: rec.src || '' }; byMs.set(pms, g); }
-      else { if (b[2] > g.H) g.H = +b[2]; if (b[3] < g.L) g.L = +b[3]; g.C = +b[4]; g.day = day; g.t = b[0]; }
-      if (est) { g.est = true; continue; }
-      const dlt = cvDeltaOfBox(rec, i, boxes.length);
-      if (!Number.isFinite(dlt)) continue;
-      const dms = cvAlignSlot(raw);
-      if (dms !== pms) kPlus++;
-      pending.push({ dms, dlt });
-      nD++;
-    }
-    dayMeta[day] = { est, src: rec.src || '', kPlus, nBoxes: boxes.length, nD };
-  }
-  for (const { dms, dlt } of pending) {
-    const t = byMs.get(dms);
-    if (!t) continue; /* brak świecy ceny w slocie docelowym — nie dokładamy pustego bara (bez wycieku i bez dziury w cenie) */
-    t.d = Number.isFinite(t.d) ? t.d + dlt : dlt;
-  }
-  const bars = [...byMs.values()].sort((a, b) => a.ms - b.ms);
-  return { bars, dayMeta };
-}
-
-function cvTfZ(bars, minutes, N) {
-  const map = new Map();
-  for (const b of bars) {
-    const k = minutes === 5 ? b.ms : rsFloor(b.ms, minutes);
-    let g = map.get(k);
-    if (!g) { g = { ms: k, sum: 0, nFin: 0, n: 0 }; map.set(k, g); }
-    g.n++;
-    if (Number.isFinite(b.d)) { g.sum += b.d; g.nFin++; }
-  }
-  const tf = [...map.values()].sort((a, b) => a.ms - b.ms);
-  const minSlots = Math.max(1, Math.ceil(0.6 * minutes / 5));
-  const D = tf.map(g => (g.nFin >= 0.6 * g.n && g.n >= minSlots && g.nFin > 0) ? g.sum : NaN);
-  const z = new Array(tf.length).fill(NaN);
-  for (let i = N - 1; i < tf.length; i++) {
-    const span = (tf[i].ms - tf[i - N + 1].ms) / 6e4;
-    if (span < (N - 1) * minutes || span > (N - 1) * minutes + 60) continue;
-    let s = 0, q = 0, ok = true;
-    for (let j = i - N + 1; j <= i; j++) {
-      if (!Number.isFinite(D[j])) { ok = false; break; }
-      s += D[j]; q += D[j] * D[j];
-    }
-    if (ok && q > 0) z[i] = s / Math.sqrt(q);
-  }
-  return tf.map((g, i) => ({ ms: g.ms, end: g.ms + minutes * 6e4, z: z[i] }));
-}
-
-function cvAsof(tf, tEnd, minutes) {
-  let lo = 0, hi = tf.length - 1, i = -1;
-  while (lo <= hi) { const m = (lo + hi) >> 1; if (tf[m].end <= tEnd) { i = m; lo = m + 1; } else hi = m - 1; }
-  if (i < 0) return NaN;
-  if ((tEnd - tf[i].end) / 6e4 >= minutes) return NaN;
-  return tf[i].z;
-}
-
-function cvFeatures(bars) {
-  const tfs = {};
-  for (const t of cvTfList()) tfs[t.k] = cvTfZ(bars, t.min, t.N);
-  const F = { z5: [], z15: [], z60: [], z240: [], score: [] };
-  for (let i = 0; i < bars.length; i++) {
-    const end = bars[i].ms + 5 * 6e4;
-    const z5 = cvAsof(tfs.z5, end, 5);
-    const z15 = cvAsof(tfs.z15, end, 15);
-    const z60 = cvAsof(tfs.z60, end, 60);
-    const z240 = cvAsof(tfs.z240, end, 240);
-    F.z5[i] = z5; F.z15[i] = z15; F.z60[i] = z60; F.z240[i] = z240;
-    const R = [z5, z15, z60, z240];
-    const ok = R.every(v => Number.isFinite(v));
-    let nHi = 0, nLo = 0;
-    if (ok) for (const v of R) { if (v > cvTh()) nHi++; if (v < -cvTh()) nLo++; }
-    F.score[i] = ok ? nHi - nLo : NaN;
-  }
-  return F;
-}
-
-function drawCvWin() {
-  const box = $('cvWin'); if (!box) return;
-  box.hidden = !S.cvw;
-  if ($('showCVW')) $('showCVW').checked = !!S.cvw;
-  if (!S.cvw) return;
-
-  if (INST === 'VIX') {
-    $('cvWinPx').textContent = 'VIX · CVD nie jest pokazywany';
-    $('cvWinB').innerHTML = '<p class="note"><span class="st stb">bez przewagi</span>Dla VIX wskaźnik CVD nie jest liczony: w teście 28.11 korelacja prawdziwej delty z ruchem ceny wynosiła ok. 0,03 (bezużyteczna). Opis, nie sygnał.</p>';
-    window._CVD_DAF = { inst: 'VIX', skipped: true };
-    return;
-  }
-
-  const nSess = S.cvN === 1 || S.cvN === 2 ? S.cvN : 3;
-  const daysAll = Object.keys(DATA).filter(k => DATA[k] && Array.isArray(DATA[k].boxes) && DATA[k].boxes.length).sort();
-  const i0 = daysAll.indexOf(S.day);
-  const viewDays = i0 < 0 ? daysAll.slice(-nSess) : daysAll.slice(Math.max(0, i0 - nSess + 1), i0 + 1);
-  const { bars: all, dayMeta } = cvCollect(DATA);
-  const nDelta = all.filter(b => Number.isFinite(b.d)).length;
-  if (all.length < 30 || nDelta < 20) {
-    $('cvWinPx').textContent = INST + ' · za mało prawdziwej delty';
-    $('cvWinB').innerHTML = '<p class="note">Brak wystarczających komórek footprintu (cells) z prawdziwą deltą bid/ask, żeby policzyć CVD multi-TF. Dni z footprintem szacowanym są pomijane.</p>';
-    window._CVD_DAF = { inst: INST, nBars: all.length, nDelta, dayMeta };
-    return;
-  }
-  const F = cvFeatures(all);
-  const viewSet = new Set(viewDays);
-  const idx = [];
-  for (let i = 0; i < all.length; i++) if (viewSet.has(all[i].day)) idx.push(i);
-  if (!idx.length) {
-    $('cvWinPx').textContent = INST + ' · brak świec w wybranym zakresie';
-    $('cvWinB').innerHTML = '<p class="note">W wybranym zakresie sesji nie ma świec 5 min.</p>';
-    return;
-  }
-  const last = all[idx[idx.length - 1]], li = idx[idx.length - 1];
-  let ui = li;
-  if (!Number.isFinite(F.z5[li]) && !Number.isFinite(F.z15[li]) && !Number.isFinite(F.z60[li]) && !Number.isFinite(F.z240[li])) {
-    for (let j = idx.length - 1; j >= 0; j--) {
-      const i = idx[j];
-      if (Number.isFinite(F.z5[i]) || Number.isFinite(F.z15[i]) || Number.isFinite(F.z60[i]) || Number.isFinite(F.z240[i])) { ui = i; break; }
-    }
-  }
-  const lastZ = [F.z5[ui], F.z15[ui], F.z60[ui], F.z240[ui]];
-  const lastSc = F.score[ui];
-  const cvdStale = ui !== li;
-  const estDays = viewDays.filter(d => dayMeta[d] && dayMeta[d].est);
-  const shiftDays = viewDays.filter(d => dayMeta[d] && dayMeta[d].kPlus);
-  $('cvWinPx').innerHTML = `${INST} · ${viewDays.map(rsDayLab).join('–')} · ost. ${rsFmt(last.C)}`
-    + (cvdStale ? ` · CVD do ${rsHHMM(all[ui].ms)}` : '');
-
-  const W = 1140, L = 58, R = 78, T = 8;
-  const Hpx = 268, Hzsc = 196, Hz = 46, G = 10, Bx = 28;
-  const H = T + Hpx + G + Hzsc + G + Hz + Bx;
-  const yPx0 = T, yPx1 = T + Hpx;
-  const yR0 = yPx1 + G, yR1 = yR0 + Hzsc;
-  const yZ0 = yR1 + G, yZ1 = yZ0 + Hz;
-  const x0 = L, x1 = W - R;
-  const n = idx.length, cw = (x1 - x0) / n;
-  const X = i => x0 + (i + 0.5) * cw;
-  let pLo = Infinity, pHi = -Infinity;
-  for (const i of idx) { if (all[i].L < pLo) pLo = all[i].L; if (all[i].H > pHi) pHi = all[i].H; }
-  const pPad = (pHi - pLo) * 0.06 || 1;
-  pLo -= pPad; pHi += pPad;
-  const Yp = v => yPx1 - (v - pLo) / (pHi - pLo || 1) * (yPx1 - yPx0);
-  const zLo = -3.2, zHi = 3.2;
-  const Yz = v => yR1 - (v - zLo) / (zHi - zLo) * (yR1 - yR0);
-
-  const m15map = new Map();
-  for (let k = 0; k < n; k++) {
-    const i = idx[k], b = all[i], key = rsFloor(b.ms, 15);
-    let g = m15map.get(key);
-    if (!g) { g = { a: k, z: k, O: b.O, H: b.H, L: b.L, C: b.C }; m15map.set(key, g); }
-    else { g.z = k; if (b.H > g.H) g.H = b.H; if (b.L < g.L) g.L = b.L; g.C = b.C; }
-  }
-  let g = '';
-  let prev = null, s0 = 0;
-  const sessCuts = [];
-  for (let k = 0; k < n; k++) {
-    if (all[idx[k]].day !== prev) { if (prev) sessCuts.push([s0, k, prev]); s0 = k; prev = all[idx[k]].day; }
-  }
-  if (prev) sessCuts.push([s0, n, prev]);
-  sessCuts.forEach((s, j) => {
-    const xa = x0 + s[0] * cw, xb = x0 + s[1] * cw;
-    const meta = dayMeta[s[2]] || {};
-    if (meta.est) g += `<rect x="${xa}" y="${yPx0}" width="${xb - xa}" height="${yZ1 - yPx0}" fill="var(--mut)" opacity=".07"/>`;
-    if (j) g += `<line x1="${xa}" x2="${xa}" y1="${yPx0}" y2="${yZ1}" stroke="var(--line)" stroke-width="1"/>`;
-    const extra = meta.est ? ' · delta szacowana' : '';
-    g += `<text x="${(xa + xb) / 2}" y="${yPx0 + 11}" text-anchor="middle" font-size="10.5" fill="var(--mut)">Sesja ${rsDayLab(s[2])}${extra}</text>`;
-  });
-  for (const c of m15map.values()) {
-    const xa = x0 + c.a * cw, xb = x0 + (c.z + 1) * cw, xc = (xa + xb) / 2, w = Math.max(1.6, (xb - xa) * 0.78);
-    const up = c.C >= c.O, col = up ? 'var(--buy)' : 'var(--sell)';
-    g += `<line x1="${xc}" x2="${xc}" y1="${Yp(c.H)}" y2="${Yp(c.L)}" stroke="${col}" stroke-width="1.15"/>`;
-    const top = Yp(Math.max(c.O, c.C)), bot = Yp(Math.min(c.O, c.C));
-    g += `<rect x="${xc - w / 2}" y="${top}" width="${w}" height="${Math.max(1, bot - top)}" fill="${col}" opacity=".92"/>`;
-  }
-  let dM = '';
-  for (let k = 0; k < n; k++) dM += `${k ? 'L' : 'M'}${X(k).toFixed(1)},${Yp(all[idx[k]].C).toFixed(1)}`;
-  g += `<path d="${dM}" fill="none" stroke="var(--mut)" stroke-width=".7" opacity=".7"/>`;
-
-  const pTicks = 5;
-  for (let t = 0; t <= pTicks; t++) {
-    const v = pLo + (pHi - pLo) * t / pTicks, y = Yp(v);
-    g += `<line x1="${x0}" x2="${x1}" y1="${y}" y2="${y}" stroke="var(--line)" stroke-width=".5"/>`;
-    g += `<text x="${x0 - 5}" y="${y + 3.5}" text-anchor="end" font-size="9.5" fill="var(--mut)" font-family="var(--f-num, monospace)">${rsFmt(v)}</text>`;
-  }
-  g += `<text x="${x1 + 6}" y="${Yp(last.C) + 3.5}" font-size="10.5" font-weight="700" fill="var(--ink)" font-family="var(--f-num, monospace)">${rsFmt(last.C)}</text>`;
-
-  g += `<rect x="${x0}" y="${Yz(zHi)}" width="${x1 - x0}" height="${Math.max(0, Yz(1) - Yz(zHi))}" fill="var(--buy)" opacity=".06"/>`;
-  g += `<rect x="${x0}" y="${Yz(-1)}" width="${x1 - x0}" height="${Math.max(0, Yz(zLo) - Yz(-1))}" fill="var(--sell)" opacity=".06"/>`;
-  const zLevels = [[1, 'var(--buy)', 0.9, ''], [-1, 'var(--sell)', 0.9, ''], [0, 'var(--mut)', 0.9, ''], [2, 'var(--mut)', 0.4, '4 3'], [-2, 'var(--mut)', 0.4, '4 3']];
-  for (const [lv, col, op, dash] of zLevels) {
-    g += `<line x1="${x0}" x2="${x1}" y1="${Yz(lv)}" y2="${Yz(lv)}" stroke="${col}" stroke-width=".8" opacity="${op}"${dash ? ` stroke-dasharray="${dash}"` : ''}/>`;
-    g += `<text x="${x0 + 3}" y="${Yz(lv) - 2}" font-size="9" fill="${col}" opacity=".85">${lv > 0 ? '+' : ''}${lv}</text>`;
-  }
-  const series = [
-    { k: 'z5', name: 'M5', col: 'var(--ink)', w: 0.95 },
-    { k: 'z15', name: 'M15', col: 'var(--va)', w: 1.25 },
-    { k: 'z60', name: 'H1', col: 'var(--r60)', w: 1.7 },
-    { k: 'z240', name: 'H4', col: 'var(--hvn)', w: 2.2 }
-  ];
-  for (const s of series) {
-    let d = '', prevV = false;
-    for (let k = 0; k < n; k++) {
-      const v = F[s.k][idx[k]], xL = x0 + k * cw, xR = x0 + (k + 1) * cw;
-      if (!Number.isFinite(v)) { prevV = false; continue; }
-      const y = Yz(Math.max(zLo, Math.min(zHi, v)));
-      d += prevV ? `H${xR.toFixed(1)} V${y.toFixed(1)}` : `M${xL.toFixed(1)},${y.toFixed(1)}H${xR.toFixed(1)}`;
-      prevV = true;
-    }
-    if (d) g += `<path d="${d}" fill="none" stroke="${s.col}" stroke-width="${s.w}" stroke-linejoin="round"/>`;
-  }
-  const tags = series.map(s => ({ v: F[s.k][ui], name: s.name, col: s.col })).filter(t => Number.isFinite(t.v)).sort((a, b) => a.v - b.v);
-  const placed = [];
-  const fmtZ = v => (v >= 0 ? '+' : '−') + Math.abs(v).toFixed(1).replace('.', ',');
-  for (const t of tags) {
-    let yy = Yz(Math.max(zLo, Math.min(zHi, t.v)));
-    for (const p of placed) if (Math.abs(yy - p) < 11) yy = p - 11;
-    placed.push(yy);
-    g += `<text x="${x1 + 6}" y="${yy + 3.5}" font-size="10.5" font-weight="700" fill="${t.col}" font-family="var(--f-num, monospace)">${t.name} ${fmtZ(t.v)}</text>`;
-  }
-
-  const scCol = sc => {
-    if (!Number.isFinite(sc)) return 'var(--line)';
-    const t = (sc + 4) / 8;
-    if (t < 0.5) {
-      const u = t * 2;
-      return u < 0.5 ? 'color-mix(in srgb, var(--sell) 78%, var(--panel))' : 'color-mix(in srgb, var(--sell) 42%, var(--panel))';
-    }
-    const u = (t - 0.5) * 2;
-    return u < 0.5 ? 'color-mix(in srgb, var(--buy) 42%, var(--panel))' : 'color-mix(in srgb, var(--buy) 78%, var(--panel))';
-  };
-  for (let k = 0; k < n; k++) {
-    const i = idx[k], sc = F.score[i];
-    if (all[i].est) {
-      g += `<rect x="${(x0 + k * cw).toFixed(2)}" y="${yZ0}" width="${Math.max(0.4, cw + 0.15).toFixed(2)}" height="${Hz}" fill="var(--mut)" opacity=".35"/>`;
-    } else {
-      g += `<rect x="${(x0 + k * cw).toFixed(2)}" y="${yZ0}" width="${Math.max(0.4, cw + 0.15).toFixed(2)}" height="${Hz}" fill="${scCol(sc)}"/>`;
-    }
-  }
-  g += `<text x="${x0 - 5}" y="${(yZ0 + yZ1) / 2 + 3}" text-anchor="end" font-size="9" fill="var(--mut)">zgodn.</text>`;
-  const scLab = Number.isFinite(lastSc) ? (lastSc > 0 ? '+' : lastSc < 0 ? '−' : '') + Math.abs(lastSc) : '—';
-  g += `<text x="${x1 + 6}" y="${(yZ0 + yZ1) / 2 + 3.5}" font-size="11" font-weight="700" fill="var(--ink)">${scLab}</text>`;
-
-  const xl = idx.map(i => rsDayLab(all[i].day) + ' ' + rsHHMM(all[i].ms));
-  const tickCands = [];
-  for (let k = 0; k < n; k++) {
-    const ms = all[idx[k]].ms;
-    const lab = rsHHMM(ms);
-    const wawH = new Date(ms).toLocaleString('en-GB', { timeZone: 'Europe/Warsaw', hour: '2-digit', hourCycle: 'h23' });
-    const wawM = new Date(ms).toLocaleString('en-GB', { timeZone: 'Europe/Warsaw', minute: '2-digit' });
-    const hh = parseInt(wawH, 10), mm = parseInt(wawM, 10);
-    const day = all[idx[k]].day;
-    const isBound = k === 0 || day !== all[idx[k - 1]].day;
-    const evenHour = mm === 0 && hh % 2 === 0;
-    if (!isBound && !evenHour) continue;
-    const cal = new Date(ms).toLocaleDateString('en-GB', { timeZone: 'Europe/Warsaw', day: '2-digit', month: '2-digit' }).replace(/^(\d{2})\/(\d{2}).*/, '$1.$2');
-    tickCands.push({ k, x: X(k), isBound, txt: isBound ? cal + '  ' + lab : lab });
-  }
-  const ticks = [];
-  for (const c of tickCands) {
-    if (ticks.length && c.x - ticks[ticks.length - 1].x < 48) {
-      if (c.isBound) ticks[ticks.length - 1] = c;
-      continue;
-    }
-    ticks.push(c);
-  }
-  for (const c of ticks) {
-    g += `<text x="${c.x}" y="${yZ1 + 14}" text-anchor="middle" font-size="9" fill="var(--mut)">${c.txt}</text>`;
-  }
-
-  const svg = `<svg id="cvSvg" viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="CVD multi-TF ${INST}"${xhA({ x0, x1, y0: yPx0, y1: yZ1, v0: pLo, v1: pHi, f: 'p', ys: 'l', xm: 'c', xg: 'cvd', xl: xl.join('|') })}>${g}</svg>`;
-  const fmtH = v => Number.isFinite(v) ? fmtZ(v) : '—';
-  const vals = `M5 <b>${fmtH(lastZ[0])}</b> · M15 <b>${fmtH(lastZ[1])}</b> · H1 <b>${fmtH(lastZ[2])}</b> · H4 <b>${fmtH(lastZ[3])}</b> · zgodność <b>${Number.isFinite(lastSc) ? (lastSc > 0 ? '+' : '') + lastSc : '—'}</b>`;
-  let flags = '';
-  if (estDays.length) flags += `<span class="cvflag">delta szacowana (pominięta): ${estDays.map(rsDayLab).join(', ')}</span>`;
-  if (shiftDays.length) flags += `<span class="cvflag">wyrównanie slotu +1 (etykiety poza siatką 5 min): ${shiftDays.map(rsDayLab).join(', ')}</span>`;
-  if (cvdStale) flags += `<span class="cvflag">CVD do ${rsHHMM(all[ui].ms)} (luka w świecach / wczesne zamknięcie — ostatnie bary bez pełnego okna)</span>`;
-  $('cvWinB').innerHTML = `<div class="rsctl"><span class="seg" id="cvRng">`
-    + [1, 2, 3].map(v => `<button data-v="${v}" aria-pressed="${v === nSess}">${v === 1 ? 'sesja' : v + ' sesje'}</button>`).join('')
-    + `</span><span class="rsvals">${vals}</span>${flags}</div>`
-    + svg
-    + `<div class="rsleg"><span><i style="background:var(--mut)"></i>zamknięcie M5</span>`
-    + `<span><i style="background:var(--ink)"></i>CVD M5 (12 św.)</span><span><i style="background:var(--va)"></i>CVD M15 (8 św.)</span>`
-    + `<span><i style="background:var(--r60)"></i>CVD H1 (6 św.)</span><span><i style="background:var(--hvn)"></i>CVD H4 (3 św.)</span>`
-    + `<span>próg z ±1 · zgodność −4…+4 · bez znaczników wejść</span></div>`
-    + `<p class="note"><span class="st stb">bez przewagi</span>W teście na 37 instrumentach (IS do 30.10, OOS od 2.11) żaden wariant CVD multi-TF nie spełnił kryterium: dodatnie E w R z dolną granicą CI powyżej 0. Najbliższy (A4, zgodność 4/4 TF, prawdziwa delta) miał E netto ok. +0,11 R (DA) / +0,04 R (FLEX), ale przedział ufności obejmował 0. Wariant absorpcji wychodził ujemnie. Pasek zgodności = (ile TF ma z &gt; +1) minus (ile TF ma z &lt; −1). CVD każdego TF = kroczna suma delty N zamkniętych świec, z-score = suma / pierwiastek z sumy kwadratów. Wyższe interwały tylko z już zamkniętych świec, kotwice H4 jak w teście (siatka UTC). Dni z footprintem szacowanym (delta z ceny) są pomijane. Wyrównanie slotu 0 albo +1 (nigdy wstecz), żeby delta nie wyprzedzała ceny. Opis stanu, nie sygnał.</p>`;
-  const rg = $('cvRng');
-  if (rg) rg.querySelectorAll('button').forEach(b => { b.onclick = () => { S.cvN = +b.dataset.v; save(); drawCvWin(); }; });
-
-  const dump = [];
-  for (const i of idx) {
-    dump.push({
-      day: all[i].day, t: all[i].t, ms: all[i].ms,
-      C: all[i].C, d: all[i].d, est: !!all[i].est,
-      z5: F.z5[i], z15: F.z15[i], z60: F.z60[i], z240: F.z240[i], score: F.score[i]
-    });
-  }
-  window._CVD_DAF = {
-    inst: INST, day: S.day, nSess, viewDays, lastC: last.C, lastZ, lastSc, lastCvMs: all[ui].ms, lastCvT: all[ui].t, cvdStale,
-    nBars: all.length, nView: n, nDelta, dayMeta, estDays, shiftDays, series: dump
-  };
-}
