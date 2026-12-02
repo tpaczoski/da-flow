@@ -71,6 +71,30 @@ def prev_chain_day(D: str) -> str | None:
     return days[-1] if days else None
 
 
+def pending_session_days(store_days) -> list[str]:
+    """Najbliższa sesja kasowa po najnowszym łańcuchu, jeśli nie ma jej jeszcze w US500.json.
+
+    Łańcuch z zamknięcia P pojawia się ok. 23:00 PL, a wpis dnia D ląduje w
+    data/US500.json dopiero w paczce po zamknięciu D. Do tego czasu D żyje
+    w live/US500_day.json — bez dopisania D poziomy opcji w ogóle nie powstają.
+    Bierzemy tylko najbliższe wygasanie (najmniejsze dte>0), np. piątek→poniedziałek (dte3),
+    nigdy dalszych serii (dte2 tego samego łańcucha to nie jest następna sesja).
+    """
+    if not CHAIN.is_dir():
+        return []
+    chain_days = sorted(
+        p.name for p in CHAIN.iterdir() if re.fullmatch(r"\d{4}-\d{2}-\d{2}", p.name)
+    )
+    if not chain_days:
+        return []
+    P = chain_days[-1]
+    future = sorted(n for n in chain_files(P) if n > 0)
+    if not future:
+        return []
+    D = (date.fromisoformat(P) + timedelta(days=future[0])).isoformat()
+    return [D] if D not in store_days else []
+
+
 def load_strikes(path: Path) -> tuple[dict, list[dict]]:
     J = json.loads(path.read_text(encoding="utf-8"))
     rows = []
@@ -836,6 +860,10 @@ def main():
         days = [d for d in days if d >= a.date]  # still mark later holidays
         if a.date not in days and a.date not in store:
             days = [a.date] + days
+    extra = pending_session_days(days)
+    if extra:
+        days = sorted(set(days) | set(extra))
+        print(f"US500_opt: dopisuję sesję bez wpisu w US500.json: {', '.join(extra)}")
 
     vix1d_s, n1 = fetch_yahoo_series(YAHOO_VIX1D, cache1, a.no_yahoo)
     vix_yh, nv = fetch_yahoo_series(YAHOO_VIX, cachev, a.no_yahoo)

@@ -504,6 +504,25 @@ def _pick_seed(day: str, official, sidecar):
     return cands[-1][3], cands[-1][2]
 
 
+def attach_session_opt(day: str, obj: dict) -> None:
+    """Doklej opt/em/opt0 z data/US500_opt.json do sesji w toku.
+
+    Sesja dnia nie ma jeszcze wpisu w data/US500.json, a wykres czyta DATA[day].opt
+    z live/US500_day.json (panel Signals bierze te same poziomy z US500_opt.json).
+    """
+    if not OPT_JSON.is_file():
+        return
+    try:
+        rec = (json.loads(OPT_JSON.read_text(encoding="utf-8")).get("sessions") or {}).get(day)
+    except (OSError, json.JSONDecodeError):
+        return
+    if not rec or rec.get("status") != "ok":
+        return
+    for k in ("opt", "em", "opt0"):
+        if rec.get(k):
+            obj[k] = rec[k]
+
+
 def build_today_day(day: str, m1_bars: list, updated: str, now_local: datetime) -> dict | None:
     """Zbuduj wpis dnia w formacie data/US500.json (sesja w toku, bez duplikatu po push_daily)."""
     official, us500 = _official_today(day)
@@ -617,7 +636,7 @@ def build_today_day(day: str, m1_bars: list, updated: str, now_local: datetime) 
         print(f"update_live: VIX na dniu {day}: {nv}/{nt} świec z VIX")
     except Exception as e:
         print(f"update_live: VIX nie uzupełniony ({e})")
-    return {
+    obj = {
         "ticker": "US500",
         "session": day,
         "updated_at": updated,
@@ -630,6 +649,8 @@ def build_today_day(day: str, m1_bars: list, updated: str, now_local: datetime) 
         "m1": None,
         "niepelna": True,
     }
+    attach_session_opt(day, obj)
+    return obj
 
 
 def _day_payload(obj: dict) -> tuple:
@@ -637,6 +658,7 @@ def _day_payload(obj: dict) -> tuple:
     boxes = obj.get("boxes") or []
     nv = sum(1 for b in boxes if len(b) > 14 and b[14] is not None)
     last_v = boxes[-1][14] if boxes and len(boxes[-1]) > 14 else None
+    opt = obj.get("opt") or {}
     return (
         obj.get("session"),
         obj.get("niepelna"),
@@ -646,6 +668,9 @@ def _day_payload(obj: dict) -> tuple:
         len(obj.get("cells") or []),
         nv,
         last_v,
+        opt.get("snap"),
+        opt.get("em"),
+        opt.get("src"),
     )
 
 
