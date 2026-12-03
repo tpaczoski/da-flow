@@ -18,7 +18,7 @@ git add data/flow0dte.json
 if git diff --cached --quiet -- data/flow0dte.json; then date +%s >"$STAMP"; exit 0; fi
 git config user.name >/dev/null 2>&1 || git config user.name "DA Flow"
 git config user.email >/dev/null 2>&1 || git config user.email "tpaczoski@users.noreply.github.com"
-git commit -q --only -m "live flow0dte $(date +%H:%M)" -- data/flow0dte.json >/dev/null
+git commit -q --only -m "live flow0dte $(TZ=Europe/Warsaw date +%H:%M)" -- data/flow0dte.json >/dev/null
 [[ -n "${GITHUB_DAFLOW_TOKEN:-}" ]] || { echo "oe_live_push: brak GITHUB_DAFLOW_TOKEN (commit lokalny)" >&2; exit 4; }
 ASK="$(mktemp)"; trap 'rm -f "$ASK" /tmp/oe_live_push_out' EXIT
 printf '%s\n' '#!/bin/sh' 'case "$1" in *Username*) echo x-access-token ;; *) printf %s "$GITHUB_DAFLOW_TOKEN" ;; esac' >"$ASK"; chmod 700 "$ASK"
