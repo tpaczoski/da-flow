@@ -1,5 +1,6 @@
 # -*- coding: utf-8 -*-
 """Odświeża wbudowane OPTD w opcje_dn.html z archiwum łańcucha SPX (ttechou, okno 24 strike'ów).
+Zastępuje wyłącznie blok const OPTD = …; reszty pliku (w tym boot() i obsługę S0.prof) nie rusza.
 Nie zmienia JS okna. Nie nadpisuje starszych dni z Barcharta (DN), tylko dopisuje brakujące sesje
 od 2026-11-09 oraz aktualną sesję z najnowszego łańcucha.
 Użycie: python3 tools_scalenie/gen_optd.py

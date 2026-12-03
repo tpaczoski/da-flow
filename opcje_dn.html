@@ -493,6 +493,12 @@ function boot() {
   const b = OPTD[ke || ko];
   OPTSEL = {em: ke ? OPTD[ke].em : null, opt5: ko ? OPTD[ko].opt5 : null, tfp: (ke === day ? b.tfp : []) || [], snaps: [{cut: t, price: isFinite(p) ? p : (b.snaps && b.snaps.length ? b.snaps[b.snaps.length - 1].price : 0)}], date: ke || ko};
   idx = 0;
+  // v2.5: profil wolumenu DA z DA Flow (dzień do ostatniej świecy widoku) – panel „Wolumen DA · dziś”
+  if (S0.prof && S0.prof.length) {
+    OPTSEL.tfp = [{h: '23', rows: S0.prof}];
+    OPTSEL.snaps = [{cut: '00:00', price: OPTSEL.snaps[0].price}, OPTSEL.snaps[0]];
+    idx = 1;
+  }
   try { EM_DOM(); if (window.EM_PROF) EM_PROF(); if (window.O5_UPD) O5_UPD(); } catch (e) { console.warn('okno opcji', e); }
   if (ke !== day || ko !== day) { const s = $('emsub'); if (s) s.textContent += ` · dane DN z ${(ke || ko).split('-').reverse().join('.')} (ostatnie dostępne do wybranej sesji)`; }
 }
