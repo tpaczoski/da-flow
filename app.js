@@ -4351,7 +4351,9 @@ function loadUS500Updates() {
   });
 }
 loadUS500Updates();
-fetch('data/flow0dte.json?t=' + Date.now(), {cache: 'no-store'}).then(r => r.ok ? r.json() : null).then(j => { if (j && j.meta) { DS._m = {oflow: j}; render(true); } }).catch(() => {});   // v2.21+opcje: dane opcji SPX z naszego archiwum (gen_opt_windows.py)
+let FLOW_SIG = '';   // v2.22 przepływ 0DTE na żywo: odświeżanie data/flow0dte.json co ~5 min bez przeładowania strony (render tylko przy zmianie danych)
+function loadFlow() { return fetch('data/flow0dte.json?t=' + Date.now(), {cache: 'no-store'}).then(r => r.ok ? r.text() : null).then(t => { if (!t) return; const j = JSON.parse(t); if (!j || !j.meta) return; const sig = t.length + ':' + ((j.meta.live && j.meta.live.gen) || '') + ':' + ((j.meta.live && j.meta.live.ostatni_zrzut_PL) || '') + ':' + (j.meta.gen || ''); if (sig === FLOW_SIG) return; FLOW_SIG = sig; try { document.getElementById('flow0dte').textContent = t; } catch (e) {} DS._m = {oflow: j}; render(true); }).catch(() => {}); }   // dane opcji SPX z naszego archiwum (gen_opt_windows.py) + zrzuty na żywo (gen_intra_live.py)
+loadFlow(); setInterval(() => { if (!document.hidden) loadFlow(); }, 300000);
 if (!window._dafTodayPoll) window._dafTodayPoll = setInterval(loadUS500Updates, 60000);
 function tick() { const e = document.getElementById('clk'); if (e) { const n = new Date(), f = tz => n.toLocaleTimeString('pl-PL', {hour: '2-digit', minute: '2-digit', timeZone: tz}); e.textContent = `${f('Europe/Warsaw')} PL · ${f('UTC')} UTC`; } }
 tick(); setInterval(tick, 15000); addEventListener('online', () => render(true)); addEventListener('offline', () => render(true));
