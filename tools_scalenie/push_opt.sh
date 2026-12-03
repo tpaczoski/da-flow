@@ -1,9 +1,11 @@
 #!/usr/bin/env bash
 # Codzienne odświeżanie okien opcji DA Flow (po 23:30 PL).
 # 1) sprawdza, czy archiwum łańcucha SPX z dnia D już jest
-# 2) generuje data/flow0dte.json i data/oi3d.json
-# 3) commit i push tylko przy realnej zmianie danych (pomija sam znacznik czasu „gen”)
-# Nie wypisuje tokena. Nie przebudowuje HTML (app.js wczytuje JSON przy starcie).
+# 2) generuje data/flow0dte.json i data/oi3d.json (gen_opt_windows.py)
+# 3) odświeża wbudowane OPTD w opcje_dn.html (gen_optd.py) – to samo archiwum, bez zmiany JS
+# 4) commit i push tylko przy realnej zmianie danych (pomija sam znacznik czasu „gen”)
+# Kody: 0 sukces (w tym brak zmian), 2 brak archiwum łańcucha, 1 brak tokena / błąd gen_optd / błąd pushu.
+# Nie wypisuje tokena. Nie przebudowuje frontendu (app.js).
 set -euo pipefail
 SITE="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$SITE"
@@ -34,6 +36,11 @@ fi
 echo "push_opt: archiwum łańcucha SPX $D jest ( $(ls -1 "$CHAIN/$D"/chain_dte*.json | wc -l) plików )"
 
 python3 "$SITE/tools_scalenie/gen_opt_windows.py" --out "$SITE/data"
+
+if ! python3 "$SITE/tools_scalenie/gen_optd.py"; then
+  echo "push_opt: gen_optd.py nie powiódł się" >&2
+  exit 1
+fi
 
 # porownaj bez pola meta.gen (generator zawsze wpisuje biezacą minutę)
 changed=0
@@ -70,9 +77,17 @@ PY
   fi
 done
 
+if ! git cat-file -e "HEAD:opcje_dn.html" 2>/dev/null; then
+  changed=1
+  echo "push_opt: nowy plik opcje_dn.html"
+elif ! git diff --quiet HEAD -- opcje_dn.html; then
+  changed=1
+  echo "push_opt: zmiana w opcje_dn.html"
+fi
+
 if [[ "$changed" -eq 0 ]]; then
   # cofnij ewentualny zapis samego znacznika gen, żeby working tree nie został brudny
-  git checkout -q -- data/flow0dte.json data/oi3d.json 2>/dev/null || true
+  git checkout -q -- data/flow0dte.json data/oi3d.json opcje_dn.html 2>/dev/null || true
   echo "push_opt: bez zmian w danych opcji na $D, pomijam commit i push"
   exit 0
 fi
@@ -82,8 +97,8 @@ if [[ ! -d "$SITE/.git" ]]; then
   exit 0
 fi
 
-git add data/flow0dte.json data/oi3d.json
-if git diff --cached --quiet -- data/flow0dte.json data/oi3d.json; then
+git add data/flow0dte.json data/oi3d.json opcje_dn.html
+if git diff --cached --quiet -- data/flow0dte.json data/oi3d.json opcje_dn.html; then
   echo "push_opt: bez zmian w indeksie, pomijam push"
   exit 0
 fi
