@@ -2870,8 +2870,20 @@ function render(keep) {
   // popyt na obligacje śmieciowe (HYG − IEF, 20 dni), bezpieczna przystań (SPY − TLT, 20 dni), struktura VIX/VIX3M (odwr.). Indeks = średnia. Test historyczny w oknie.
   { const box = $('fgwWin'); if (box) { box.hidden = !S.fgw;
     if (S.fgw) { const B = $('fgwWinB'), PX = $('fgwWinPx');
-      if (window.FGD === undefined) { window.FGD = null; B.innerHTML = '<p class="note" style="padding:10px">Wczytywanie indeksu…</p>'; fetch('data/fg.json').then(r => r.json()).then(j => { window.FGD = j; render(true); }).catch(() => { window.FGD = {rows: []}; render(true); }); }
-      else if (!window.FGD || !window.FGD.rows.length) B.innerHTML = '<p class="note" style="padding:10px">Wczytywanie indeksu…</p>';
+      if (window.FGD === undefined) {
+        window.FGD = null; window.FGD_ERR = null;
+        B.innerHTML = '<p class="note" style="padding:10px">Wczytywanie indeksu…</p>';
+        fetch('data/fg.json')
+          .then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
+          .then(j => { window.FGD = (j && Array.isArray(j.rows)) ? j : {rows: []}; window.FGD_ERR = window.FGD.rows.length ? null : 'pusty plik'; render(true); })
+          .catch(e => { window.FGD = {rows: []}; window.FGD_ERR = (e && e.message) ? e.message : 'błąd'; render(true); });
+      }
+      else if (!window.FGD) B.innerHTML = '<p class="note" style="padding:10px">Wczytywanie indeksu…</p>';
+      else if (!window.FGD.rows.length) {
+        const why = window.FGD_ERR === 'HTTP 404' ? 'brak pliku data/fg.json na stronie' : (window.FGD_ERR || 'pusty plik');
+        B.innerHTML = '<p class="note" style="padding:10px">Nie udało się wczytać indeksu strachu i chciwości (' + why + '). Okno korzysta z gotowego pliku, nie z API na żywo. Żeby je uzupełnić, trzeba wyliczyć data/fg.json ze zrzutu EOD Barchart (skrypt w podglądzie) i wgrać tylko ten plik.</p>';
+        PX.textContent = 'brak danych';
+      }
       else { const F = window.FGD, RW = F.rows, K = F.K, KN = {mom: 'Momentum (MA125)', vol: 'VIX od MA50', pc: 'Put/call 5 dni', str: '% S&P nad MA50', brd: 'TRIN 10 dni', junk: 'Junk vs skarbowe', safe: 'Akcje vs obligacje', term: 'VIX / VIX3M'};
         let ix = RW.length - 1; while (ix > 0 && RW[ix][0] > S.day) ix--; const cur = RW[ix];
         const zone = v => v < 25 ? ['skrajny strach', 'var(--sell)'] : v < 45 ? ['strach', '#e8862a'] : v <= 55 ? ['neutralnie', 'var(--mut)'] : v <= 75 ? ['chciwość', '#7cb342'] : ['skrajna chciwość', 'var(--buy)'];
