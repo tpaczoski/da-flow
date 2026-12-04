@@ -1338,6 +1338,73 @@ function gexHeatSVG(y, lo, hi, W) {
   return {heat, curve};
 }
 
+function drawFgwWin() {
+  // v2.10 okno „Strach i chciwość” (indeks ttechou v1, 21.11.2026; wzorowany na CNN Fear & Greed, liczony z danych Barchart od 2011):
+  // 8 składników = percentyl w oknie 504 sesji: momentum (SPX/MA125), zmienność (VIX/MA50, odwr.), put/call CBOE (MA5, odwr.), % S&P nad MA50, TRIN (MA10, odwr.),
+  // popyt na obligacje śmieciowe (HYG − IEF, 20 dni), bezpieczna przystań (SPY − TLT, 20 dni), struktura VIX/VIX3M (odwr.). Indeks = średnia. Test historyczny w oknie.
+  { const box = $('fgwWin'); if (box) { box.hidden = !S.fgw;
+    if (S.fgw) { const B = $('fgwWinB'), PX = $('fgwWinPx');
+      if (window.FGD === undefined) {
+        window.FGD = null; window.FGD_ERR = null;
+        B.innerHTML = '<p class="note" style="padding:10px">Wczytywanie indeksu…</p>';
+        fetch('data/fg.json')
+          .then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
+          .then(j => { window.FGD = (j && Array.isArray(j.rows)) ? j : {rows: []}; window.FGD_ERR = window.FGD.rows.length ? null : 'pusty plik'; render(true); })
+          .catch(e => { window.FGD = {rows: []}; window.FGD_ERR = (e && e.message) ? e.message : 'błąd'; render(true); });
+      }
+      else if (!window.FGD) B.innerHTML = '<p class="note" style="padding:10px">Wczytywanie indeksu…</p>';
+      else if (!window.FGD.rows.length) {
+        const why = window.FGD_ERR === 'HTTP 404' ? 'brak pliku data/fg.json na stronie' : (window.FGD_ERR || 'pusty plik');
+        B.innerHTML = '<p class="note" style="padding:10px">Nie udało się wczytać indeksu strachu i chciwości (' + why + '). Okno korzysta z gotowego pliku, nie z API na żywo. Żeby je uzupełnić, trzeba wyliczyć data/fg.json ze zrzutu EOD Barchart (skrypt w podglądzie) i wgrać tylko ten plik.</p>';
+        PX.textContent = 'brak danych';
+      }
+      else { const F = window.FGD, RW = F.rows, K = F.K, KN = {mom: 'Momentum (MA125)', vol: 'VIX od MA50', pc: 'Put/call 5 dni', str: '% S&P nad MA50', brd: 'TRIN 10 dni', junk: 'Junk vs skarbowe', safe: 'Akcje vs obligacje', term: 'VIX / VIX3M'};
+        let ix = RW.length - 1; while (ix > 0 && RW[ix][0] > S.day) ix--; const cur = RW[ix];
+        const zone = v => v < 25 ? ['skrajny strach', 'var(--sell)'] : v < 45 ? ['strach', '#e8862a'] : v <= 55 ? ['neutralnie', 'var(--mut)'] : v <= 75 ? ['chciwość', '#7cb342'] : ['skrajna chciwość', 'var(--buy)'];
+        const ago = n => { const t = RW[Math.max(0, ix - n)]; return t ? t[1] : null; }, dmy = d => d.slice(8) + '.' + d.slice(5, 7) + '.' + d.slice(0, 4);
+        // tarcza
+        const W = 1000, cx = 170, cy = 168, r0 = 92, r1 = 140, ang = v => Math.PI * (1 - v / 100), pt = (v, r) => [cx + r * Math.cos(ang(v)), cy - r * Math.sin(ang(v))];
+        let g = ''; for (const [a, b, col] of [[0, 25, 'var(--sell)'], [25, 45, '#e8862a'], [45, 55, 'var(--line)'], [55, 75, '#7cb342'], [75, 100, 'var(--buy)']]) { const [x0, y0] = pt(a, r1), [x1, y1] = pt(b, r1), [x2, y2] = pt(b, r0), [x3, y3] = pt(a, r0);
+          g += `<path d="M${x0} ${y0} A${r1} ${r1} 0 0 1 ${x1} ${y1} L${x2} ${y2} A${r0} ${r0} 0 0 0 ${x3} ${y3}Z" fill="${col}" opacity="${a <= cur[1] && cur[1] < b ? .95 : .3}"/>`; }
+        for (const v of [0, 25, 50, 75, 100]) { const [x, y] = pt(v, r1 + 12); g += `<text x="${x}" y="${y + 4}" text-anchor="middle" font-size="11" fill="var(--mut)">${v}</text>`; }
+        { const [x, y] = pt(cur[1], r1 - 8); g += `<line x1="${cx}" y1="${cy}" x2="${x}" y2="${y}" stroke="var(--ink)" stroke-width="5" stroke-linecap="round"/><circle cx="${cx}" cy="${cy}" r="9" fill="var(--ink)"/>`; }
+        const [zl, zc] = zone(cur[1]); g += `<text x="${cx}" y="${cy + 46}" text-anchor="middle" font-size="40" font-weight="800" fill="var(--ink)">${cur[1]}</text><text x="${cx}" y="${cy + 68}" text-anchor="middle" font-size="14" font-weight="700" fill="${zc}">${zl}</text>`;
+        // historia przy tarczy
+        const hrow = (lab, v, y) => { if (v == null) return ''; const [z, c] = zone(v); return `<text x="345" y="${y}" font-size="12" fill="var(--mut)">${lab}</text><text x="470" y="${y}" font-size="12" font-weight="700" fill="${c}">${v} · ${z}</text>`; };
+        g += `<text x="345" y="44" font-size="13" font-weight="700" fill="var(--ink)">Stan na ${dmy(cur[0])} (zamknięcie)</text>` + hrow('poprzednia sesja', ago(1), 70) + hrow('tydzień temu', ago(5), 92) + hrow('miesiąc temu', ago(21), 114) + hrow('rok temu', ago(252), 136);
+        // składniki
+        if (cur.length > 3) K.forEach((k, j) => { const v = cur[3 + j], y = 34 + j * 22, [z, c] = zone(v); g += `<text x="${W - 196}" y="${y + 9}" text-anchor="end" font-size="11" fill="var(--mut)">${KN[k].replace('&', '&amp;')}</text><rect x="${W - 188}" y="${y}" width="150" height="12" rx="3" fill="var(--line)" opacity=".5"/><rect x="${W - 188}" y="${y}" width="${1.5 * v}" height="12" rx="3" fill="${c}"/><text x="${W - 32}" y="${y + 10}" font-size="11" font-weight="700" fill="${c}">${v}</text>`; });
+        // wykresy: indeks + S&P 500 (dwa panele, jedna oś każdy)
+        const rng = S.fgR || '1y', nb = {'6m': 126, '1y': 252, '3y': 756, 'all': 1e9}[rng] || 252; let V = RW.slice(0, ix + 1); { const d0 = new Date(cur[0]); d0.setDate(d0.getDate() - (nb > 1e8 ? 99999 : nb * 1.45)); const s0 = d0.toISOString().slice(0, 10); V = V.filter(r => r[0] >= s0); }
+        const L = 50, Rm = 70, xs = i => L + i / Math.max(1, V.length - 1) * (W - L - Rm), y1 = 290, h1 = 150, yi = v => y1 + (100 - v) / 100 * h1;
+        for (const [a, b, col] of [[0, 25, 'var(--sell)'], [75, 100, 'var(--buy)']]) g += `<rect x="${L}" y="${yi(b)}" width="${W - L - Rm}" height="${yi(a) - yi(b)}" fill="${col}" opacity=".08"/>`;
+        for (const v of [25, 50, 75]) g += `<line x1="${L}" x2="${W - Rm}" y1="${yi(v)}" y2="${yi(v)}" stroke="var(--line)" stroke-dasharray="4 4"/><text x="${L - 6}" y="${yi(v) + 4}" text-anchor="end" font-size="10" fill="var(--mut)">${v}</text>`;
+        { let d = ''; V.forEach((r, i) => d += (i ? 'L' : 'M') + xs(i).toFixed(1) + ' ' + yi(r[1]).toFixed(1)); g += `<path d="${d}" fill="none" stroke="#2f8fcf" stroke-width="1.6"/>`; }
+        V.forEach((r, i) => { if (r[1] <= 10) g += `<circle cx="${xs(i)}" cy="${yi(r[1])}" r="2.6" fill="var(--sell)"/>`; });
+        g += `<text x="${L}" y="${y1 - 8}" font-size="11.5" font-weight="700" fill="#2f8fcf">Indeks strachu i chciwości (czerwone kropki: ≤ 10)</text>`;
+        const y2 = y1 + h1 + 30, h2 = 130, lo = Math.min(...V.map(r => r[2])), hi = Math.max(...V.map(r => r[2])), yp = v => y2 + (hi - v) / ((hi - lo) || 1) * h2;
+        { let d = ''; V.forEach((r, i) => d += (i ? 'L' : 'M') + xs(i).toFixed(1) + ' ' + yp(r[2]).toFixed(1)); g += `<path d="${d}" fill="none" stroke="var(--vwap)" stroke-width="1.6"/>`; }
+        V.forEach((r, i) => { if (r[1] <= 10) g += `<line x1="${xs(i)}" x2="${xs(i)}" y1="${y2}" y2="${y2 + h2}" stroke="var(--sell)" opacity=".18"/>`; });
+        for (const v of [hi, lo]) g += `<text x="${L - 6}" y="${yp(v) + 4}" text-anchor="end" font-size="10" fill="var(--mut)">${Math.round(v)}</text>`;
+        g += `<text x="${L}" y="${y2 - 8}" font-size="11.5" font-weight="700" fill="var(--vwap)">S&amp;P 500 (zamknięcie)</text>`;
+        const nl = Math.min(10, V.length); for (let q = 0; q < nl; q++) { const i = Math.round(q / (nl - 1 || 1) * (V.length - 1)); g += `<text x="${xs(i)}" y="${y2 + h2 + 16}" text-anchor="middle" font-size="10" fill="var(--mut)">${V[i][0].slice(5, 7)}.${V[i][0].slice(2, 4)}</text>`; }
+        g += `<rect id="fgHit" x="${L}" y="${y1}" width="${W - L - Rm}" height="${y2 + h2 - y1}" fill="transparent"/><line id="fgX" pointer-events="none" x1="0" x2="0" y1="${y1}" y2="${y2 + h2}" stroke="var(--ink)" opacity="0"/>`;
+        const T = F.test || {wyniki: [], epizody10: []}, f2 = v => (v >= 0 ? '+' : '−') + Math.abs(v).toFixed(2).replace('.', ',');
+        const tb = T.wyniki.map(w => `<tr><td style="text-align:left">${w[0]}</td><td>${w[1]}</td><td>${w[2]} / ${w[3]}</td><td>${f2(w[4])}%</td><td>${f2(w[5])}%</td><td style="font-weight:700;color:${w[7] > 0 ? 'var(--buy)' : w[8] < 0 ? 'var(--sell)' : 'inherit'}">${f2(w[6])}</td><td>[${f2(w[7])}; ${f2(w[8])}]</td><td>${w[9]}% / ${w[10]}%</td></tr>`).join('');
+        const ep = T.epizody10.map(e => `<tr><td style="text-align:left">${dmy(e[0])}</td><td>${e[1]}</td><td>${e[2] == null ? '–' : f2(e[2]) + '%'}</td><td>${e[3] == null ? '–' : f2(e[3]) + '%'}</td><td>${e[4] == null ? '–' : f2(e[4]) + '%'}</td></tr>`).join('');
+        const seg = `<span class="seg">${['6m', '1y', '3y', 'all'].map(v => `<button data-fgr="${v}" aria-pressed="${v === rng}">${{'6m': '6 mies.', '1y': '1 rok', '3y': '3 lata', all: 'od 2012'}[v]}</button>`).join('')}</span>`;
+        B.innerHTML = `<div class="note" style="padding:6px 10px">zakres wykresu ${seg}</div><svg viewBox="0 0 ${W} ${y2 + h2 + 24}" width="100%" style="display:block">${g}</svg><div id="fgTip" class="note" style="min-height:1.4em;padding:0 10px"></div>`
+          + `<details style="padding:4px 10px" open><summary class="note"><b>Test historyczny (SPX 2012–2026): zwrot po sygnale vs wszystkie dni</b></summary><table class="zgt" style="width:100%;margin-top:4px"><tr><th style="text-align:left">indeks</th><th>sesji</th><th>dni / epizody</th><th>śr. zwrot</th><th>wszystkie dni</th><th>różnica</th><th>95% (bootstrap)</th><th>dodatnie</th></tr>${tb}</table>`
+          + `<p class="note">Wniosek: po skrajnym strachu (≤ 10) średni zwrot za 60 sesji był wyższy od przeciętnego o ok. 3,6 pkt % (przedział bez zera), ale za 5 i 20 sesji różnica mieści się w szumie. Mediana dalszego spadku w 20 sesjach po pierwszym dniu ≤ 10: −3,1%, najgorszy −28% (luty 2020). Po skrajnej chciwości (≥ 80) zwroty były niższe od przeciętnych.</p></details>`
+          + `<details style="padding:4px 10px"><summary class="note"><b>Epizody ≤ 10 (pierwszy dzień, ≥ 20 sesji przerwy)</b></summary><table class="zgt" style="width:100%;margin-top:4px"><tr><th style="text-align:left">data</th><th>indeks</th><th>najniżej w 20 sesji</th><th>po 20 sesjach</th><th>po 60 sesjach</th></tr>${ep}</table></details>`
+          + '';
+        PX.textContent = `${dmy(cur[0])} · ${cur[1]} · ${zl}`;
+        B.querySelectorAll('[data-fgr]').forEach(b => b.onclick = () => { S.fgR = b.dataset.fgr; save(); render(true); });
+        const hit = $('fgHit'), xl = $('fgX'), tip = $('fgTip'), svg = hit && hit.ownerSVGElement;
+        if (hit) { hit.onmousemove = ev => { const rc = svg.getBoundingClientRect(), x = (ev.clientX - rc.left) / rc.width * W, i = Math.max(0, Math.min(V.length - 1, Math.round((x - L) / (W - L - Rm) * (V.length - 1)))), r = V[i]; xl.setAttribute('x1', xs(i)); xl.setAttribute('x2', xs(i)); xl.setAttribute('opacity', .45);
+            tip.textContent = `${dmy(r[0])} · indeks ${r[1]} (${zone(r[1])[0]}) · S&P 500 ${r[2]}${r.length > 3 ? ' · ' + K.map((k, j) => k + ' ' + r[3 + j]).join(', ') : ''}`; }; hit.onmouseleave = () => xl.setAttribute('opacity', 0); }
+      } } } }
+}
 function render(keep) {
   try { instBadges(); } catch (e) {}
   applyMode();
@@ -1380,7 +1447,7 @@ function render(keep) {
     }
     $('ctrlInfo').insertAdjacentHTML('beforeend', html); }
   $('src').textContent = `źródło cen i VA: ${D.src}`;
-  if (!cols.length) { $('fp').innerHTML = ''; $('axis').innerHTML = ''; $('sum').textContent = S.tf === 'M1' ? 'M1: brak eksportu M1 z DA dla tej sesji (są dla 26–30.10). Wybierz inną sesję albo interwał.' : 'Brak świec w wybranym zakresie.'; ['hdr', 'ftr', 'prof', 'corner', 'bcorner', 'pcorner', 'pbcorner'].forEach(id => $(id).innerHTML = ''); return; }
+  if (!cols.length) { $('fp').innerHTML = ''; $('axis').innerHTML = ''; $('sum').textContent = S.tf === 'M1' ? 'M1: brak eksportu M1 z DA dla tej sesji (są dla 26–30.10). Wybierz inną sesję albo interwał.' : 'Brak świec w wybranym zakresie.'; ['hdr', 'ftr', 'prof', 'corner', 'bcorner', 'pcorner', 'pbcorner'].forEach(id => $(id).innerHTML = ''); drawFgwWin(); return; }
   const C = {buy: css('--buy'), sell: css('--sell'), va: css('--va'), poc: css('--poc'), hot: css('--hot'), hotbg: css('--hotbg'), hvn: css('--hvn'), ua: css('--ua'), ex: css('--ex'), ab: css('--ab'), tvt: css('--tvt'), tvv: css('--tvv'), lvn: css('--lvn'), vix: css('--vix'), vwap: css('--vwap'), atr: css('--atr'), opt: css('--opt'), ref: css('--ref'), ib: css('--ib'), r60: css('--r60'), r90: css('--r90'), r120: css('--r120'), r180: css('--r180'), r240: css('--r240'), ink: css('--ink'), mut: css('--mut'), line: css('--line'), bar: css('--bar')};
   // szerokość kolumny wg tego, co pokazują komórki (cyfry ~6,1 px w czcionce 10 px)
   const CH = 6.1; let nd = 1, nb = 1, na = 1, nv = 1;
@@ -3238,71 +3305,7 @@ function render(keep) {
         cv.onpointerleave = () => { tip.hidden = true; };
         cv.onwheel = e => { if (vw !== '3d') return; e.preventDefault(); R.zoom = Math.max(0.5, Math.min(3, R.zoom * (e.deltaY < 0 ? 1.1 : 1 / 1.1))); if (!raf) raf = (doc.defaultView || window).requestAnimationFrame(() => { raf = 0; draw(); }); };
       } } } }
-  // v2.10 okno „Strach i chciwość” (indeks ttechou v1, 21.11.2026; wzorowany na CNN Fear & Greed, liczony z danych Barchart od 2011):
-  // 8 składników = percentyl w oknie 504 sesji: momentum (SPX/MA125), zmienność (VIX/MA50, odwr.), put/call CBOE (MA5, odwr.), % S&P nad MA50, TRIN (MA10, odwr.),
-  // popyt na obligacje śmieciowe (HYG − IEF, 20 dni), bezpieczna przystań (SPY − TLT, 20 dni), struktura VIX/VIX3M (odwr.). Indeks = średnia. Test historyczny w oknie.
-  { const box = $('fgwWin'); if (box) { box.hidden = !S.fgw;
-    if (S.fgw) { const B = $('fgwWinB'), PX = $('fgwWinPx');
-      if (window.FGD === undefined) {
-        window.FGD = null; window.FGD_ERR = null;
-        B.innerHTML = '<p class="note" style="padding:10px">Wczytywanie indeksu…</p>';
-        fetch('data/fg.json')
-          .then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
-          .then(j => { window.FGD = (j && Array.isArray(j.rows)) ? j : {rows: []}; window.FGD_ERR = window.FGD.rows.length ? null : 'pusty plik'; render(true); })
-          .catch(e => { window.FGD = {rows: []}; window.FGD_ERR = (e && e.message) ? e.message : 'błąd'; render(true); });
-      }
-      else if (!window.FGD) B.innerHTML = '<p class="note" style="padding:10px">Wczytywanie indeksu…</p>';
-      else if (!window.FGD.rows.length) {
-        const why = window.FGD_ERR === 'HTTP 404' ? 'brak pliku data/fg.json na stronie' : (window.FGD_ERR || 'pusty plik');
-        B.innerHTML = '<p class="note" style="padding:10px">Nie udało się wczytać indeksu strachu i chciwości (' + why + '). Okno korzysta z gotowego pliku, nie z API na żywo. Żeby je uzupełnić, trzeba wyliczyć data/fg.json ze zrzutu EOD Barchart (skrypt w podglądzie) i wgrać tylko ten plik.</p>';
-        PX.textContent = 'brak danych';
-      }
-      else { const F = window.FGD, RW = F.rows, K = F.K, KN = {mom: 'Momentum (MA125)', vol: 'VIX od MA50', pc: 'Put/call 5 dni', str: '% S&P nad MA50', brd: 'TRIN 10 dni', junk: 'Junk vs skarbowe', safe: 'Akcje vs obligacje', term: 'VIX / VIX3M'};
-        let ix = RW.length - 1; while (ix > 0 && RW[ix][0] > S.day) ix--; const cur = RW[ix];
-        const zone = v => v < 25 ? ['skrajny strach', 'var(--sell)'] : v < 45 ? ['strach', '#e8862a'] : v <= 55 ? ['neutralnie', 'var(--mut)'] : v <= 75 ? ['chciwość', '#7cb342'] : ['skrajna chciwość', 'var(--buy)'];
-        const ago = n => { const t = RW[Math.max(0, ix - n)]; return t ? t[1] : null; }, dmy = d => d.slice(8) + '.' + d.slice(5, 7) + '.' + d.slice(0, 4);
-        // tarcza
-        const W = 1000, cx = 170, cy = 168, r0 = 92, r1 = 140, ang = v => Math.PI * (1 - v / 100), pt = (v, r) => [cx + r * Math.cos(ang(v)), cy - r * Math.sin(ang(v))];
-        let g = ''; for (const [a, b, col] of [[0, 25, 'var(--sell)'], [25, 45, '#e8862a'], [45, 55, 'var(--line)'], [55, 75, '#7cb342'], [75, 100, 'var(--buy)']]) { const [x0, y0] = pt(a, r1), [x1, y1] = pt(b, r1), [x2, y2] = pt(b, r0), [x3, y3] = pt(a, r0);
-          g += `<path d="M${x0} ${y0} A${r1} ${r1} 0 0 1 ${x1} ${y1} L${x2} ${y2} A${r0} ${r0} 0 0 0 ${x3} ${y3}Z" fill="${col}" opacity="${a <= cur[1] && cur[1] < b ? .95 : .3}"/>`; }
-        for (const v of [0, 25, 50, 75, 100]) { const [x, y] = pt(v, r1 + 12); g += `<text x="${x}" y="${y + 4}" text-anchor="middle" font-size="11" fill="var(--mut)">${v}</text>`; }
-        { const [x, y] = pt(cur[1], r1 - 8); g += `<line x1="${cx}" y1="${cy}" x2="${x}" y2="${y}" stroke="var(--ink)" stroke-width="5" stroke-linecap="round"/><circle cx="${cx}" cy="${cy}" r="9" fill="var(--ink)"/>`; }
-        const [zl, zc] = zone(cur[1]); g += `<text x="${cx}" y="${cy + 46}" text-anchor="middle" font-size="40" font-weight="800" fill="var(--ink)">${cur[1]}</text><text x="${cx}" y="${cy + 68}" text-anchor="middle" font-size="14" font-weight="700" fill="${zc}">${zl}</text>`;
-        // historia przy tarczy
-        const hrow = (lab, v, y) => { if (v == null) return ''; const [z, c] = zone(v); return `<text x="345" y="${y}" font-size="12" fill="var(--mut)">${lab}</text><text x="470" y="${y}" font-size="12" font-weight="700" fill="${c}">${v} · ${z}</text>`; };
-        g += `<text x="345" y="44" font-size="13" font-weight="700" fill="var(--ink)">Stan na ${dmy(cur[0])} (zamknięcie)</text>` + hrow('poprzednia sesja', ago(1), 70) + hrow('tydzień temu', ago(5), 92) + hrow('miesiąc temu', ago(21), 114) + hrow('rok temu', ago(252), 136);
-        // składniki
-        if (cur.length > 3) K.forEach((k, j) => { const v = cur[3 + j], y = 34 + j * 22, [z, c] = zone(v); g += `<text x="${W - 196}" y="${y + 9}" text-anchor="end" font-size="11" fill="var(--mut)">${KN[k].replace('&', '&amp;')}</text><rect x="${W - 188}" y="${y}" width="150" height="12" rx="3" fill="var(--line)" opacity=".5"/><rect x="${W - 188}" y="${y}" width="${1.5 * v}" height="12" rx="3" fill="${c}"/><text x="${W - 32}" y="${y + 10}" font-size="11" font-weight="700" fill="${c}">${v}</text>`; });
-        // wykresy: indeks + S&P 500 (dwa panele, jedna oś każdy)
-        const rng = S.fgR || '1y', nb = {'6m': 126, '1y': 252, '3y': 756, 'all': 1e9}[rng] || 252; let V = RW.slice(0, ix + 1); { const d0 = new Date(cur[0]); d0.setDate(d0.getDate() - (nb > 1e8 ? 99999 : nb * 1.45)); const s0 = d0.toISOString().slice(0, 10); V = V.filter(r => r[0] >= s0); }
-        const L = 50, Rm = 70, xs = i => L + i / Math.max(1, V.length - 1) * (W - L - Rm), y1 = 290, h1 = 150, yi = v => y1 + (100 - v) / 100 * h1;
-        for (const [a, b, col] of [[0, 25, 'var(--sell)'], [75, 100, 'var(--buy)']]) g += `<rect x="${L}" y="${yi(b)}" width="${W - L - Rm}" height="${yi(a) - yi(b)}" fill="${col}" opacity=".08"/>`;
-        for (const v of [25, 50, 75]) g += `<line x1="${L}" x2="${W - Rm}" y1="${yi(v)}" y2="${yi(v)}" stroke="var(--line)" stroke-dasharray="4 4"/><text x="${L - 6}" y="${yi(v) + 4}" text-anchor="end" font-size="10" fill="var(--mut)">${v}</text>`;
-        { let d = ''; V.forEach((r, i) => d += (i ? 'L' : 'M') + xs(i).toFixed(1) + ' ' + yi(r[1]).toFixed(1)); g += `<path d="${d}" fill="none" stroke="#2f8fcf" stroke-width="1.6"/>`; }
-        V.forEach((r, i) => { if (r[1] <= 10) g += `<circle cx="${xs(i)}" cy="${yi(r[1])}" r="2.6" fill="var(--sell)"/>`; });
-        g += `<text x="${L}" y="${y1 - 8}" font-size="11.5" font-weight="700" fill="#2f8fcf">Indeks strachu i chciwości (czerwone kropki: ≤ 10)</text>`;
-        const y2 = y1 + h1 + 30, h2 = 130, lo = Math.min(...V.map(r => r[2])), hi = Math.max(...V.map(r => r[2])), yp = v => y2 + (hi - v) / ((hi - lo) || 1) * h2;
-        { let d = ''; V.forEach((r, i) => d += (i ? 'L' : 'M') + xs(i).toFixed(1) + ' ' + yp(r[2]).toFixed(1)); g += `<path d="${d}" fill="none" stroke="var(--vwap)" stroke-width="1.6"/>`; }
-        V.forEach((r, i) => { if (r[1] <= 10) g += `<line x1="${xs(i)}" x2="${xs(i)}" y1="${y2}" y2="${y2 + h2}" stroke="var(--sell)" opacity=".18"/>`; });
-        for (const v of [hi, lo]) g += `<text x="${L - 6}" y="${yp(v) + 4}" text-anchor="end" font-size="10" fill="var(--mut)">${Math.round(v)}</text>`;
-        g += `<text x="${L}" y="${y2 - 8}" font-size="11.5" font-weight="700" fill="var(--vwap)">S&amp;P 500 (zamknięcie)</text>`;
-        const nl = Math.min(10, V.length); for (let q = 0; q < nl; q++) { const i = Math.round(q / (nl - 1 || 1) * (V.length - 1)); g += `<text x="${xs(i)}" y="${y2 + h2 + 16}" text-anchor="middle" font-size="10" fill="var(--mut)">${V[i][0].slice(5, 7)}.${V[i][0].slice(2, 4)}</text>`; }
-        g += `<rect id="fgHit" x="${L}" y="${y1}" width="${W - L - Rm}" height="${y2 + h2 - y1}" fill="transparent"/><line id="fgX" pointer-events="none" x1="0" x2="0" y1="${y1}" y2="${y2 + h2}" stroke="var(--ink)" opacity="0"/>`;
-        const T = F.test || {wyniki: [], epizody10: []}, f2 = v => (v >= 0 ? '+' : '−') + Math.abs(v).toFixed(2).replace('.', ',');
-        const tb = T.wyniki.map(w => `<tr><td style="text-align:left">${w[0]}</td><td>${w[1]}</td><td>${w[2]} / ${w[3]}</td><td>${f2(w[4])}%</td><td>${f2(w[5])}%</td><td style="font-weight:700;color:${w[7] > 0 ? 'var(--buy)' : w[8] < 0 ? 'var(--sell)' : 'inherit'}">${f2(w[6])}</td><td>[${f2(w[7])}; ${f2(w[8])}]</td><td>${w[9]}% / ${w[10]}%</td></tr>`).join('');
-        const ep = T.epizody10.map(e => `<tr><td style="text-align:left">${dmy(e[0])}</td><td>${e[1]}</td><td>${e[2] == null ? '–' : f2(e[2]) + '%'}</td><td>${e[3] == null ? '–' : f2(e[3]) + '%'}</td><td>${e[4] == null ? '–' : f2(e[4]) + '%'}</td></tr>`).join('');
-        const seg = `<span class="seg">${['6m', '1y', '3y', 'all'].map(v => `<button data-fgr="${v}" aria-pressed="${v === rng}">${{'6m': '6 mies.', '1y': '1 rok', '3y': '3 lata', all: 'od 2012'}[v]}</button>`).join('')}</span>`;
-        B.innerHTML = `<div class="note" style="padding:6px 10px">zakres wykresu ${seg}</div><svg viewBox="0 0 ${W} ${y2 + h2 + 24}" width="100%" style="display:block">${g}</svg><div id="fgTip" class="note" style="min-height:1.4em;padding:0 10px"></div>`
-          + `<details style="padding:4px 10px" open><summary class="note"><b>Test historyczny (SPX 2012–2026): zwrot po sygnale vs wszystkie dni</b></summary><table class="zgt" style="width:100%;margin-top:4px"><tr><th style="text-align:left">indeks</th><th>sesji</th><th>dni / epizody</th><th>śr. zwrot</th><th>wszystkie dni</th><th>różnica</th><th>95% (bootstrap)</th><th>dodatnie</th></tr>${tb}</table>`
-          + `<p class="note">Wniosek: po skrajnym strachu (≤ 10) średni zwrot za 60 sesji był wyższy od przeciętnego o ok. 3,6 pkt % (przedział bez zera), ale za 5 i 20 sesji różnica mieści się w szumie. Mediana dalszego spadku w 20 sesjach po pierwszym dniu ≤ 10: −3,1%, najgorszy −28% (luty 2020). Po skrajnej chciwości (≥ 80) zwroty były niższe od przeciętnych.</p></details>`
-          + `<details style="padding:4px 10px"><summary class="note"><b>Epizody ≤ 10 (pierwszy dzień, ≥ 20 sesji przerwy)</b></summary><table class="zgt" style="width:100%;margin-top:4px"><tr><th style="text-align:left">data</th><th>indeks</th><th>najniżej w 20 sesji</th><th>po 20 sesjach</th><th>po 60 sesjach</th></tr>${ep}</table></details>`
-          + '';
-        PX.textContent = `${dmy(cur[0])} · ${cur[1]} · ${zl}`;
-        B.querySelectorAll('[data-fgr]').forEach(b => b.onclick = () => { S.fgR = b.dataset.fgr; save(); render(true); });
-        const hit = $('fgHit'), xl = $('fgX'), tip = $('fgTip'), svg = hit && hit.ownerSVGElement;
-        if (hit) { hit.onmousemove = ev => { const rc = svg.getBoundingClientRect(), x = (ev.clientX - rc.left) / rc.width * W, i = Math.max(0, Math.min(V.length - 1, Math.round((x - L) / (W - L - Rm) * (V.length - 1)))), r = V[i]; xl.setAttribute('x1', xs(i)); xl.setAttribute('x2', xs(i)); xl.setAttribute('opacity', .45);
-            tip.textContent = `${dmy(r[0])} · indeks ${r[1]} (${zone(r[1])[0]}) · S&P 500 ${r[2]}${r.length > 3 ? ' · ' + K.map((k, j) => k + ' ' + r[3 + j]).join(', ') : ''}`; }; hit.onmouseleave = () => xl.setAttribute('opacity', 0); }
-      } } } }
+  drawFgwWin();
   // v2.8 okno stref – zakładki „Intraday M5 / Dzienny” i widok dzienny (definicje dzienne v1, 21.11.2026; hipoteza – bez testu przewagi):
   // A (C − MA20)/ATR14 ≤ −1,5 / ≥ +1,5; B RSI14 (Wilder) ≤ 30 / ≥ 70; C średni przepływ 0DTE dnia (Option Edge, skala Ignaca, od 15:45) ≤ −20 / ≥ +20;
   // D PCR wolumenu 0DTE w górnych / dolnych 20% historii do tego dnia (min. 10 sesji). C i D tylko indeksy USA, dla VIX odwrotnie. Dni: historia DN (dhist) + doby DA Flow (bieżąca do świecy w widoku).
