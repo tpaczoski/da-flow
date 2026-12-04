@@ -4363,7 +4363,7 @@ matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => rend
 new MutationObserver(() => render(true)).observe(document.documentElement, {attributes: true, attributeFilter: ['data-theme']});
 
 /* US500 HVN/LVN H1 – okno niezmitygowanego wolumenu (ostatnie 3 tygodnie) */
-const HVN_CMAP = [[0,"#0B0E14"],[0.04,"#15202B"],[0.12,"#1A3A4A"],[0.28,"#156B73"],[0.45,"#1B9A5C"],[0.62,"#C6C22A"],[0.78,"#F0A202"],[0.90,"#F2580A"],[1,"#FFE9B0"]];
+const HVN_CMAP = [[0,"#D6EDEF"],[0.04,"#A8D4D8"],[0.12,"#4AADB4"],[0.28,"#1A8A92"],[0.45,"#1B9A5C"],[0.62,"#C6C22A"],[0.78,"#F0A202"],[0.90,"#F2580A"],[1,"#C41A0A"]];
 function hvnHex(h){ return [parseInt(h.slice(1,3),16), parseInt(h.slice(3,5),16), parseInt(h.slice(5,7),16)]; }
 function hvnLerpC(t){
   const s = HVN_CMAP; t = Math.max(0, Math.min(1, t));
@@ -4407,7 +4407,7 @@ function drawHvnWin(){
     <span><i style="background:#7EC8F8"></i>LVN niezmitygowany</span>
     <span><i style="background:#FF9F43;opacity:.7"></i>HVN zmitygowany</span>
     <span><i style="background:#5DA9E9;opacity:.7"></i>LVN zmitygowany</span>
-    <span><i style="background:#F4F1DE;height:0;border-top:1.5px dotted #F4F1DE;width:14px"></i>cena bieżąca</span>
+    <span><i style="background:#1c2321;height:0;border-top:1.5px dotted #1c2321;width:14px"></i>cena bieżąca</span>
     <span><i style="background:#3DDC97"></i>H1 wzrost / <i style="background:#F07178"></i>spadek</span>
   </div>
   <div class="hvnote">Profil dzienny wygładzony Gaussem (σ=2 pkt). Mitygacja = pierwszy powrót po oddaleniu ≥15 pkt (±1,5 pkt). „W grze” = od powstania cena jeszcze nie odeszła o 15 pkt. Prawy profil: wolumen 3 tyg. na cenach jeszcze niezmitygowanych (jasne słupki; w tle cały profil). Czasy: Europe/Warsaw. Dane do sesji ${fd(D.to)} włącznie${asof ? ' (stan '+asof+' PL)' : ''}.</div>`;
@@ -4439,7 +4439,7 @@ function paintHvnWin(){
   const xCol = (j) => x0 + j * (x1 - x0) / n;
   const yOf = (p) => y1 - (p - pmin) * (y1 - y0) / pr;
   const ctx = Hm.ctx;
-  ctx.fillStyle = '#0B0E14'; ctx.fillRect(0, 0, Hm.w, Hm.h);
+  ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, Hm.w, Hm.h);
   const cw = Math.max(1, (x1 - x0) / n), ch = Math.max(0.6, (y1 - y0) / pr);
   const gamma = 0.55;
   for (let j = 0; j < n; j++) {
@@ -4457,11 +4457,11 @@ function paintHvnWin(){
   ctx.lineWidth = 1;
   for (let j = 1; j < n; j++) {
     if (hours[j].s !== hours[j-1].s) {
-      ctx.strokeStyle = 'rgba(58,69,88,0.9)';
+      ctx.strokeStyle = 'rgba(90,100,115,0.4)';
       ctx.beginPath(); ctx.moveTo(xCol(j), y0); ctx.lineTo(xCol(j), y1); ctx.stroke();
     }
     if (hours[j].hh === 15) {
-      ctx.strokeStyle = 'rgba(42,51,68,0.7)'; ctx.setLineDash([3, 4]);
+      ctx.strokeStyle = 'rgba(90,100,115,0.28)'; ctx.setLineDash([3, 4]);
       ctx.beginPath(); ctx.moveTo(xOf(j), y0); ctx.lineTo(xOf(j), y1); ctx.stroke();
       ctx.setLineDash([]);
     }
@@ -4500,7 +4500,7 @@ function paintHvnWin(){
     ctx.beginPath(); ctx.moveTo(xOf(j0), y); ctx.lineTo(xOf(j1), y); ctx.stroke();
     ctx.setLineDash([]); ctx.globalAlpha = 1;
     if (!open) {
-      ctx.strokeStyle = '#F4F1DE'; ctx.lineWidth = 1.2;
+      ctx.strokeStyle = '#1c2321'; ctx.lineWidth = 1.2;
       const xm = xOf(j1), ym = y;
       if (lv.reakcja === 'odbicie') {
         ctx.fillStyle = col;
@@ -4514,20 +4514,20 @@ function paintHvnWin(){
     }
   }
   if (last != null) {
-    ctx.strokeStyle = '#F4F1DE'; ctx.lineWidth = 1; ctx.setLineDash([2, 3]); ctx.globalAlpha = 0.9;
+    ctx.strokeStyle = '#1c2321'; ctx.lineWidth = 1; ctx.setLineDash([2, 3]); ctx.globalAlpha = 0.9;
     ctx.beginPath(); ctx.moveTo(x0, yOf(last)); ctx.lineTo(x1, yOf(last)); ctx.stroke();
     ctx.setLineDash([]); ctx.globalAlpha = 1;
-    ctx.fillStyle = '#F4F1DE'; ctx.font = '10px ui-monospace,monospace'; ctx.textAlign = 'left'; ctx.textBaseline = 'bottom';
+    ctx.fillStyle = '#1c2321'; ctx.font = '10px ui-monospace,monospace'; ctx.textAlign = 'left'; ctx.textBaseline = 'bottom';
     ctx.fillText(String(last), x0 + 2, yOf(last) - 2);
   }
   // osie
-  ctx.fillStyle = '#9AA3B2'; ctx.font = '10px ui-monospace,monospace'; ctx.textAlign = 'right'; ctx.textBaseline = 'middle';
+  ctx.fillStyle = '#5c6570'; ctx.font = '10px ui-monospace,monospace'; ctx.textAlign = 'right'; ctx.textBaseline = 'middle';
   const step = pr > 400 ? 100 : (pr > 200 ? 50 : 25);
   const p0 = Math.ceil(pmin / step) * step;
   for (let p = p0; p <= pmax; p += step) {
     const y = yOf(p);
     ctx.fillText(String(p), L - 4, y);
-    ctx.strokeStyle = 'rgba(35,40,51,0.6)'; ctx.lineWidth = 1;
+    ctx.strokeStyle = 'rgba(28,35,33,0.12)'; ctx.lineWidth = 1;
     ctx.beginPath(); ctx.moveTo(x0, y); ctx.lineTo(x1, y); ctx.stroke();
   }
   ctx.textAlign = 'center'; ctx.textBaseline = 'top';
@@ -4540,14 +4540,14 @@ function paintHvnWin(){
     lastLabX = x;
     const s = hours[j].s || '';
     const lab = s.length >= 10 ? s.slice(8, 10) + '.' + s.slice(5, 7) : (hours[j].lab || '').slice(0, 5);
-    ctx.fillStyle = '#9AA3B2';
+    ctx.fillStyle = '#5c6570';
     ctx.fillText(lab, Math.min(x + 16, x1 - 10), y1 + 4);
   }
   ctx.textAlign = 'left'; ctx.fillText('H1', x0, y1 + 4);
 
   // prawy profil: cały 3 tyg. w tle + niezmitygowane wyróżnione
   const pctx = Pm.ctx, pw = Pm.w, ph = Pm.h;
-  pctx.fillStyle = '#10141C'; pctx.fillRect(0, 0, pw, ph);
+  pctx.fillStyle = '#ffffff'; pctx.fillRect(0, 0, pw, ph);
   const pL = 4, pR = 8, pT = T, pB = B;
   const px0 = pL, px1 = pw - pR, py0 = pT, py1 = ph - pB;
   const pyOf = (p) => py1 - (p - pmin) * (py1 - py0) / pr;
@@ -4555,7 +4555,7 @@ function paintHvnWin(){
   let pmaxV = 1;
   for (const q of prof) if (q[1] > pmaxV) pmaxV = q[1];
   const barMax = (px1 - px0) * 0.92;
-  pctx.fillStyle = '#2B3544';
+  pctx.fillStyle = '#c5cdd6';
   for (const q of prof) {
     const w = (q[1] / pmaxV) * barMax;
     pctx.fillRect(px0, pyOf(q[0] + 0.5), w, Math.max(0.7, (py1 - py0) / pr));
@@ -4575,11 +4575,11 @@ function paintHvnWin(){
     pctx.globalAlpha = 1;
   }
   if (last != null) {
-    pctx.strokeStyle = '#F4F1DE'; pctx.lineWidth = 1; pctx.setLineDash([2, 3]);
+    pctx.strokeStyle = '#1c2321'; pctx.lineWidth = 1; pctx.setLineDash([2, 3]);
     pctx.beginPath(); pctx.moveTo(px0, pyOf(last)); pctx.lineTo(px1, pyOf(last)); pctx.stroke();
     pctx.setLineDash([]);
   }
-  pctx.fillStyle = '#9AA3B2'; pctx.font = '9px "IBM Plex Sans Condensed",sans-serif';
+  pctx.fillStyle = '#5c6570'; pctx.font = '9px "IBM Plex Sans Condensed",sans-serif';
   pctx.textAlign = 'center'; pctx.textBaseline = 'top';
   pctx.fillText('niezmitygowane', pw / 2, py1 + 4);
 
