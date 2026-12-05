@@ -10,7 +10,16 @@ cta = open('data/US500_cta.json', encoding='utf-8').read() if os.path.exists('da
 page = h + bd + '<script id="data" type="application/json">' + d + '</script>\n<script id="dclose" type="application/json">' + dc + '</script>\n<script id="dhist" type="application/json">' + dh + '</script>\n<script id="cta" type="application/json">' + cta + '</script>\n<script id="flow0dte" type="application/json">' + of + '</script>\n<script>\n' + s + '</script>\n'
 open('footprint_us500.html', 'w', encoding='utf-8').write(page)
 # v1.9 wersja publiczna: tryb Nauka zablokowany (przełącznik ukryty, warstwy laboratoryjne wyłączone)
-open('footprint_nauka.html', 'w', encoding='utf-8').write(page.replace('<title>DA Flow v1</title>', '<title>DA Flow Nauka</title>', 1).replace('<script>\n' + s, "<script>window.DAF_LOCK='nauka';</script>\n<script>\n" + s, 1))
+# v2.23: okno Migracja VA tylko w footprint_us500.html (wersja wewnętrzna) – z Nauki usuwamy checkbox i okno
+nauka = page.replace('<title>DA Flow v1</title>', '<title>DA Flow Nauka</title>', 1).replace('<script>\n' + s, "<script>window.DAF_LOCK='nauka';</script>\n<script>\n" + s, 1)
+def _strip_nauka(html: str) -> str:
+    import re
+    html = re.sub(r'<label class="chk"[^>]*>[^<]*<input type="checkbox" id="showVMW">[^<]*</label>', '', html, count=1)
+    html = re.sub(r'<div id="vmWin"[^>]*>.*?</div></div>', '', html, count=1, flags=re.S)
+    if 'id="showVMW"' in html or 'id="vmWin"' in html:
+        raise SystemExit('build.py: nie usunięto okna Migracja VA z footprint_nauka.html')
+    return html
+open('footprint_nauka.html', 'w', encoding='utf-8').write(_strip_nauka(nauka))
 SRV = os.environ.get('DAF_PREVIEW', '/tmp/claude-0/-home-claude/81d71ab1-4ef8-511a-85f5-831c70716c72/scratchpad/fpsrv')   # lokalny podgląd (opcjonalnie)
 if os.path.isdir(SRV): open(os.path.join(SRV, 'index.html'), 'w', encoding='utf-8').write('<!doctype html><html><head><meta charset="utf-8"></head><body>' + h + bd + '<script id="data" type="application/json">' + d + '</script>\n<script>\n' + s + '</script></body></html>')
 print('ok')
