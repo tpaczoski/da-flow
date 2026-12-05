@@ -3913,7 +3913,8 @@ function render(keep) {
       box.querySelectorAll('#lnTf button').forEach(b => b.onclick = () => { S.lnTf = b.dataset.v; save(); render(true); });
       box.querySelectorAll('[data-lno]').forEach(b => b.onchange = () => { S.lnO[b.dataset.lno] = b.checked; save(); render(true); });
     } } }
-  // v2.23+v6 okno „Migracja VA” (PODGLĄD v6, 05.12.2026): interwał M5/M15/M30/M60, zakres 1/3/5 sesji, ukrywanie pasków.
+  // v2.23+v6b okno „Migracja VA” (PODGLĄD v6b, 05.12.2026): osobne ukrywanie górnego/dolnego paska, zoom i przesuwanie wykresu.
+  // v6: interwał M5/M15/M30/M60, zakres 1/3/5 sesji, ukrywanie pasków.
   // v5c: min/max ATR dla każdej godziny (schodki co 60 min, migracja zakresu).
   // HVN wokół POC = ciągły odcinek profilu zawierający bieg POC, w obie strony dopóki wolumen biegu ≥ 80% wolumenu POC
   // (ten sam próg co strefy HVN w funkcji nodes() footprintu DA Flow; tu na surowym profilu okna, bez wygładzania i bez ucinania na LVN).
@@ -3927,24 +3928,35 @@ function render(keep) {
       const WINS = [[60, '60 min', '--r60'], [90, '90 min', '--r90'], [120, '120 min', '--r120'], [150, '150 min', '--vm150'], [180, '180 min', '--r180'], [240, '240 min', '--r240'], [1440, '24 h', '--vm24']];
       const O_ = S.vmO || (S.vmO = {}); for (const [m] of WINS) { if (!O_['w' + m]) O_['w' + m] = {p: true, v: false, m: false, n: false}; if (O_['w' + m].m == null) O_['w' + m].m = false; if (O_['w' + m].n == null) O_['w' + m].n = false; }
       if (S.vmD == null) S.vmD = true; if (S.vmM == null) S.vmM = !!S.vmD; if (S.vmN == null) S.vmN = false; if (S.vmAtr == null) S.vmAtr = true; if (S.vmAtrL == null) S.vmAtrL = true; if (S.vmAtrAll == null) S.vmAtrAll = true; if (S.vmAtrH2 == null) S.vmAtrH2 = false;
-      if (![5, 15, 30, 60].includes(+S.vmTf)) S.vmTf = 5; if (![1, 3, 5].includes(+S.vmSpan)) S.vmSpan = 1; if (S.vmBare == null) S.vmBare = false;
+      if (![5, 15, 30, 60].includes(+S.vmTf)) S.vmTf = 5; if (![1, 3, 5].includes(+S.vmSpan)) S.vmSpan = 1;
+      if (S.vmHideTop == null && S.vmHideBot == null) { S.vmHideTop = !!S.vmBare; S.vmHideBot = !!S.vmBare; }
+      if (S.vmHideTop == null) S.vmHideTop = false; if (S.vmHideBot == null) S.vmHideBot = false;
+      S.vmBare = !!(S.vmHideTop && S.vmHideBot);
       const vmTf = +S.vmTf, vmSpan = +S.vmSpan, tfLab = {5: 'M5', 15: 'M15', 30: 'M30', 60: 'M60'};
-      if (S.vmBare && !S.vmFull && !S.vmSz && !S.vmBareSz) {
+      const hideTop = !!S.vmHideTop, hideBot = !!S.vmHideBot, anyHide = hideTop || hideBot;
+      const setVmHide = (top, bot) => { S.vmHideTop = !!top; S.vmHideBot = !!bot; S.vmBare = !!(S.vmHideTop && S.vmHideBot); save(); render(true); };
+      if (anyHide && !S.vmFull && !S.vmSz && !S.vmBareSz) {
         const r0 = box.getBoundingClientRect();
         if (r0.height >= 400) S.vmBareSz = {w: Math.round(r0.width), h: Math.round(r0.height)};
       }
-      if (!S.vmBare) S.vmBareSz = null;
+      if (!anyHide) S.vmBareSz = null;
       box.classList.toggle('vmbare', !!S.vmBare);
-      if (!box._vmBareBtn) {
-        const hd = $('vmWinH'), x = $('vmWinX');
-        if (hd && x) {
-          const b = document.createElement('button'); b.id = 'vmBareBtn'; b.className = 'cpw'; b.type = 'button';
-          hd.insertBefore(b, hd.querySelector('.cpw') || x);
-          b.addEventListener('click', e => { e.stopPropagation(); S.vmBare = !S.vmBare; save(); render(true); });
-          box._vmBareBtn = b;
-        }
-      }
-      if (box._vmBareBtn) { box._vmBareBtn.textContent = S.vmBare ? '▾' : '▴'; box._vmBareBtn.title = S.vmBare ? 'Pokaż przyciski i opis pod wykresem (B)' : 'Ukryj przyciski i opis, żeby powiększyć wykres (B)'; box._vmBareBtn.setAttribute('aria-pressed', S.vmBare ? 'true' : 'false'); }
+      box.classList.toggle('vmhidetop', hideTop);
+      box.classList.toggle('vmhidebot', hideBot);
+      const ensureHdr = (id, onClick) => {
+        if (box[id]) return box[id];
+        const hd = $('vmWinH'), x = $('vmWinX'); if (!hd || !x) return null;
+        const b = document.createElement('button'); b.id = id; b.className = 'cpw'; b.type = 'button';
+        hd.insertBefore(b, hd.querySelector('.cpw') || x);
+        b.addEventListener('click', e => { e.stopPropagation(); onClick(e); });
+        box[id] = b; return b;
+      };
+      const bTop = ensureHdr('vmTopBtn', () => setVmHide(!S.vmHideTop, S.vmHideBot));
+      const bBot = ensureHdr('vmBotBtn', () => setVmHide(S.vmHideTop, !S.vmHideBot));
+      const bBoth = ensureHdr('vmBareBtn', () => { const on = !(S.vmHideTop && S.vmHideBot); setVmHide(on, on); });
+      if (bTop) { bTop.textContent = 'T'; bTop.title = hideTop ? 'Pokaż górny pasek (tytuł i przyciski, skrót T)' : 'Ukryj górny pasek (tytuł i przyciski, skrót T)'; bTop.setAttribute('aria-pressed', hideTop ? 'true' : 'false'); }
+      if (bBot) { bBot.textContent = 'D'; bBot.title = hideBot ? 'Pokaż dolny pasek (ATR, tabela i opis, skrót D)' : 'Ukryj dolny pasek (ATR, tabela i opis, skrót D)'; bBot.setAttribute('aria-pressed', hideBot ? 'true' : 'false'); }
+      if (bBoth) { bBoth.textContent = S.vmBare ? '▾' : '▴'; bBoth.title = S.vmBare ? 'Pokaż oba paski (B)' : 'Ukryj oba paski (B)'; bBoth.setAttribute('aria-pressed', S.vmBare ? 'true' : 'false'); }
       const Qn = v => Q(Math.floor(v / TK + 1e-9) * TK), f_ = v => v == null ? '–' : (+v).toFixed(DEC).replace('.', ','), midOf = v => v ? (v.h + v.l) / 2 : null;
       const capVmSz = sz => {
         if (!sz || !Number.isFinite(+sz.w) || !Number.isFinite(+sz.h)) return null;
@@ -3958,7 +3970,7 @@ function render(keep) {
       if (S.vmFull) { box.classList.add('wfull'); const fb = [...box.querySelectorAll('.vawh .cpw')].find(z => z.textContent === '⛶' || z.textContent === '🗗'); if (fb) { fb.textContent = '🗗'; fb.title = 'Zmniejsz do okna (Esc)'; } }
       else { box.classList.remove('wfull'); const fb = [...box.querySelectorAll('.vawh .cpw')].find(z => z.textContent === '⛶' || z.textContent === '🗗'); if (fb) { fb.textContent = '⛶'; fb.title = 'Na całą stronę (Esc – powrót)'; } }
       if (!S.vmFull) {
-        const sz = capVmSz(S.vmSz) || (S.vmBare ? capVmSz(S.vmBareSz) : null);
+        const sz = capVmSz(S.vmSz) || (anyHide ? capVmSz(S.vmBareSz) : null);
         if (sz) {
           if (S.vmSz && (sz.w !== S.vmSz.w || sz.h !== S.vmSz.h)) { S.vmSz = sz; save(); }
           box.style.width = sz.w + 'px'; box.style.height = sz.h + 'px'; box.classList.add('vmsz');
@@ -4020,11 +4032,27 @@ function render(keep) {
         return out;
       };
       const PT = aggTf(C.PT5, vmTf), n = PT.length;
+      { const zKey = [INST, S.day, vmTf, vmSpan].join('|');
+        let Z = window._vmZ;
+        if (!Z || Z.key !== zKey || !Number.isFinite(Z.i0)) window._vmZ = { key: zKey, n, i0: 0, i1: Math.max(0, n - 1), yLo: null, yHi: null };
+        else {
+          const prevN = Z.n || n, atRight = Z.i1 >= prevN - 1.05, w = Math.max(1, Z.i1 - Z.i0);
+          if (atRight && n !== prevN) { Z.i1 = n - 1; Z.i0 = Math.max(0, Z.i1 - w); }
+          else { if (Z.i1 > n - 1) Z.i1 = n - 1; if (Z.i0 < 0) Z.i0 = 0; if (Z.i0 >= Z.i1) { Z.i0 = 0; Z.i1 = Math.max(0, n - 1); } }
+          Z.n = n; Z.key = zKey;
+        }
+      }
       if (n < 3) { $('vmWinPx').textContent = INST + ' · ' + S.day; $('vmWinB').innerHTML = '<p class="note" style="padding:10px">Za mało świec M5 w tej sesji.</p>'; }
       else {
         const on = (m, k) => !!O_['w' + m][k];
-        let hi = -Infinity, lo = Infinity; for (const p of PT) { hi = Math.max(hi, p.h); lo = Math.min(lo, p.l); if ((S.vmD || S.vmM || S.vmN) && p.dz) { if (S.vmD) { hi = Math.max(hi, p.dz.h); lo = Math.min(lo, p.dz.l); } else { if (S.vmM) { const md = midOf(p.dz); hi = Math.max(hi, md); lo = Math.min(lo, md); } if (S.vmN && p.dz.nh != null) { hi = Math.max(hi, p.dz.nh); lo = Math.min(lo, p.dz.nl); } } }
-          WINS.forEach(([m], w) => { const v = p.w[w]; if (!v) return; if (on(m, 'p')) { hi = Math.max(hi, v.p); lo = Math.min(lo, v.p); } if (on(m, 'v')) { hi = Math.max(hi, v.h); lo = Math.min(lo, v.l); } else if (on(m, 'm')) { const md = midOf(v); hi = Math.max(hi, md); lo = Math.min(lo, md); } if (on(m, 'n') && v.nh != null) { hi = Math.max(hi, v.nh); lo = Math.min(lo, v.nl); } }); }
+        const Z = window._vmZ, visQ = q => q >= Z.i0 - 0.6 && q <= Z.i1 + 0.6, yMan = Z.yLo != null && Z.yHi != null && Z.yHi > Z.yLo;
+        let hi = -Infinity, lo = Infinity;
+        if (yMan) { lo = Z.yLo; hi = Z.yHi; }
+        else {
+          PT.forEach((p, q) => { if (!visQ(q)) return; hi = Math.max(hi, p.h); lo = Math.min(lo, p.l); if ((S.vmD || S.vmM || S.vmN) && p.dz) { if (S.vmD) { hi = Math.max(hi, p.dz.h); lo = Math.min(lo, p.dz.l); } else { if (S.vmM) { const md = midOf(p.dz); hi = Math.max(hi, md); lo = Math.min(lo, md); } if (S.vmN && p.dz.nh != null) { hi = Math.max(hi, p.dz.nh); lo = Math.min(lo, p.dz.nl); } } }
+          WINS.forEach(([m], w) => { const v = p.w[w]; if (!v) return; if (on(m, 'p')) { hi = Math.max(hi, v.p); lo = Math.min(lo, v.p); } if (on(m, 'v')) { hi = Math.max(hi, v.h); lo = Math.min(lo, v.l); } else if (on(m, 'm')) { const md = midOf(v); hi = Math.max(hi, md); lo = Math.min(lo, md); } if (on(m, 'n') && v.nh != null) { hi = Math.max(hi, v.nh); lo = Math.min(lo, v.nl); } }); });
+          if (!Number.isFinite(hi) || !Number.isFinite(lo) || hi <= lo) { hi = -Infinity; lo = Infinity; PT.forEach(p => { hi = Math.max(hi, p.h); lo = Math.min(lo, p.l); }); }
+        }
         const arr = d => d == null ? '–' : d > 1e-9 ? `<span class="vmu">↑ +${f_(d)}</span>` : d < -1e-9 ? `<span class="vmd">↓ −${f_(-d)}</span>` : '<span class="mut">→ 0</span>';
         const place = (poc, dz) => !dz ? '<span class="mut">–</span>' : poc > dz.h + 1e-9 ? '<span class="vmu">▲ nad VAH</span>' : poc < dz.l - 1e-9 ? '<span class="vmd">▼ pod VAL</span>' : '● w VA';
         const row = (name, tok, a, b, vsDz) => { const md = midOf(a), dif = (x, y, k) => x && y ? (k === 'm' ? midOf(x) - midOf(y) : x[k] - y[k]) : null, hvn = a && a.nh != null ? `${f_(a.nh)} / ${f_(a.nl)}` : '–';
@@ -4037,10 +4065,10 @@ function render(keep) {
           WINS.forEach(([m, nm, tok], w) => { if (!p.w[w]) h += `<tr><td><i class="vmsw" style="background:${css(tok)}"></i>${nm}</td><td colspan="10" class="mut" style="text-align:left">za mało świec w oknie</td></tr>`; else h += row(nm, tok, p.w[w], pr.w[w], p.dz); });
           return h; };
         const allN = S.vmN && WINS.every(([m]) => on(m, 'n'));
-        const ctl0 = `<div class="vmc vmc0"><span class="seg" title="Interwał świec. Agregacja z M5 (OHLC). Okna VA, POC, mid i HVN liczone nadal w minutach; schodki migracji co zamknięcie świecy interwału.">${[5, 15, 30, 60].map(v => `<button type="button" data-vmtf="${v}" aria-pressed="${vmTf === v}">${tfLab[v]}</button>`).join('')}</span><span class="seg" title="Zakres widoku: bieżąca sesja albo 3 / 5 poprzednich sesji (wraz z bieżącą).">${[[1, 'Intraday'], [3, '3 sesje'], [5, '5 sesji']].map(([v, lab]) => `<button type="button" data-vmsp="${v}" aria-pressed="${vmSpan === v}">${lab}</button>`).join('')}</span><button type="button" id="vmBare" class="vmhide" aria-pressed="${S.vmBare ? 'true' : 'false'}" title="Ukryj przyciski, tabelę i opis, żeby powiększyć wykres (skrót B)">${S.vmBare ? 'Pokaż paski' : 'Ukryj paski'}</button></div>`;
+        const ctl0 = `<div class="vmc vmc0"><span class="seg" title="Interwał świec. Agregacja z M5 (OHLC). Okna VA, POC, mid i HVN liczone nadal w minutach; schodki migracji co zamknięcie świecy interwału.">${[5, 15, 30, 60].map(v => `<button type="button" data-vmtf="${v}" aria-pressed="${vmTf === v}">${tfLab[v]}</button>`).join('')}</span><span class="seg" title="Zakres widoku: bieżąca sesja albo 3 / 5 poprzednich sesji (wraz z bieżącą).">${[[1, 'Intraday'], [3, '3 sesje'], [5, '5 sesji']].map(([v, lab]) => `<button type="button" data-vmsp="${v}" aria-pressed="${vmSpan === v}">${lab}</button>`).join('')}</span><button type="button" id="vmHideTop" class="vmhide" aria-pressed="${hideTop ? 'true' : 'false'}" title="Ukryj nagłówek i wiersz przycisków (skrót T)">${hideTop ? 'Pokaż górny' : 'Ukryj górny'}</button><button type="button" id="vmHideBot" class="vmhide" aria-pressed="${hideBot ? 'true' : 'false'}" title="Ukryj pasek ATR, tabelę i opis (skrót D)">${hideBot ? 'Pokaż dolny' : 'Ukryj dolny'}</button><button type="button" id="vmBare" class="vmhide" aria-pressed="${S.vmBare ? 'true' : 'false'}" title="Ukryj oba paski naraz (skrót B)">${S.vmBare ? 'Pokaż paski' : 'Ukryj paski'}</button></div>`;
         const ctl = ctl0 + `<div class="vmc"><span class="seg"><button id="vmAll1">wszystko wł.</button><button id="vmAll0">wszystko wył.</button><button id="vmPoc">same POC</button><button id="vmVa">same VAH/VAL</button><button id="vmHvnAll" aria-pressed="${allN}">wszystkie HVN</button></span><label class="chk"><input type="checkbox" id="vmDz" ${S.vmD ? 'checked' : ''}> <i class="vmsw" style="background:${css('--va')}"></i> dzisiejsze VA (pasmo + POC)</label><label class="chk"><input type="checkbox" id="vmMid" ${S.vmM ? 'checked' : ''}> <i class="vmsw vmmid" style="border-color:${css('--va')}"></i> mid dziś</label><label class="chk"><input type="checkbox" id="vmHvn" ${S.vmN ? 'checked' : ''}> <i class="vmsw vmhvn" style="color:${css('--poc')}"></i> HVN dziś</label><label class="chk" title="ATR każdej godziny zegarowej (czas PL): średni zakres high−low świecy H1 z ostatnich 10 dni handlowych, w których ta godzina jest w danych M5. Bieżąca godzina: dotychczasowy zakres / ATR."><input type="checkbox" id="vmAtrOn" ${S.vmAtr ? 'checked' : ''}> ATR godzinowy (10 dni)</label><label class="chk" title="Min/max ATR każdej godziny na wykresie (schodki co 60 min): max ≈ dołek godziny + ATR z 10 dni, min ≈ szczyt − ATR. Bieżąca godzina na żywo, do prawej krawędzi. Gdy zakres ≥ ATR, odcinek jest czerwony (wyczerpany). Pasmo między liniami pokazuje, gdzie zakres potencjalnego ruchu się zawęża. Opis wielkości ruchu, nie kierunku."><input type="checkbox" id="vmAtrL" ${S.vmAtrL ? 'checked' : ''}> Linie ATR na wykresie</label><span class="seg" title="Wszystkie godziny (schodki co 60 min) albo tylko bieżąca."><button type="button" id="vmAtrAll" aria-pressed="${S.vmAtrAll !== false}">wszystkie</button><button type="button" id="vmAtrCur" aria-pressed="${S.vmAtrAll === false}">tylko bieżąca</button></span><label class="chk" title="Cienkie linie od otwarcia bieżącej godziny ± ATR/2. Domyślnie wyłączone."><input type="checkbox" id="vmAtrH2" ${S.vmAtrH2 ? 'checked' : ''}> Otwarcie ± ATR/2</label></div>`
           + `<div class="vmc">${WINS.map(([m, nm, tok]) => `<span class="vmg"><i class="vmsw" style="background:${css(tok)}"></i><b>${nm}</b> <label class="chk"><input type="checkbox" data-vmp="${m}" ${on(m, 'p') ? 'checked' : ''}> POC</label><label class="chk"><input type="checkbox" data-vmv="${m}" ${on(m, 'v') ? 'checked' : ''}> VAH/VAL</label><label class="chk"><input type="checkbox" data-vmm="${m}" ${on(m, 'm') ? 'checked' : ''}> mid</label><label class="chk"><input type="checkbox" data-vmn="${m}" ${on(m, 'n') ? 'checked' : ''}> HVN</label></span>`).join('')}</div>`;
-        const pad = (hi - lo) * .04 || TK; hi += pad; lo -= pad;
+        if (!yMan) { const pad = (hi - lo) * .04 || TK; hi += pad; lo -= pad; }
         let Wd = Math.max(800, Math.round(bodyW - 8)), Hd = 460;
         const padH = h => String(h).padStart(2, '0');
         const spanH = h => padH(h) + ':00–' + padH((h + 1) % 24) + ':00';
@@ -4088,8 +4116,9 @@ function render(keep) {
         if (atrNow && curOp != null && Number.isFinite(atrNow.atr)) { atrH2u = curOp + atrNow.atr / 2; atrH2d = curOp - atrNow.atr / 2; }
         let atrNar = null;
         for (const r of atrHrs) if (r.band != null && r.band > 0 && (atrNar == null || r.band < atrNar.band - 1e-12 || (Math.abs(r.band - atrNar.band) < 1e-12 && r.cur))) atrNar = r;
-        if (S.vmAtrL) {
-          const ext = []; if (atrPmx != null) ext.push(atrPmx, atrPmn); if (S.vmAtrH2 && atrH2u != null) ext.push(atrH2u, atrH2d);
+        if (S.vmAtrL && !yMan) {
+          const curVis = !!(rCur && !(rCur.q1 < Z.i0 - 0.6 || rCur.q0 > Z.i1 + 0.6));
+          const ext = []; if (curVis && atrPmx != null) ext.push(atrPmx, atrPmn); if (curVis && S.vmAtrH2 && atrH2u != null) ext.push(atrH2u, atrH2d);
           if (ext.length) { const hi0 = hi, lo0 = lo; for (const v of ext) if (Number.isFinite(v)) { hi = Math.max(hi, v); lo = Math.min(lo, v); } if (hi > hi0 + 1e-9 || lo < lo0 - 1e-9) { const p2 = (hi - lo) * .03 || TK; hi += p2; lo -= p2; } }
         }
         const nMin = atrRows.length ? Math.min(...atrRows.map(z => z.n)) : 0, nMax = atrRows.length ? Math.max(...atrRows.map(z => z.n)) : 0;
@@ -4107,21 +4136,35 @@ function render(keep) {
           }).join('');
           atrBox = '<div id="vmAtr" data-hnow="' + hNow + '" data-currg="' + (curRg == null ? '' : curRg) + '" data-curpct="' + (curPct == null ? '' : curPct) + '" data-nlab="' + nLab + '"><div class="vmatr-hd"><span>ATR godzinowy · ost. ' + nLab + ' (czas PL)</span><span class="now">teraz ' + nowTxt + '</span></div><div class="vmatr-row">' + cells + '</div></div>';
         }
-        window._vmAtr = {rows: atrRows, hNow, curRg, curPct, nLab, day: S.day, inst: INST, nPrev: prevA.length, curHi, curLo, curOp, atr: atrNow ? atrNow.atr : null, pmx: atrPmx, pmn: atrPmn, band: rCur && rCur.band, h2u: atrH2u, h2d: atrH2d, exh: atrExh, q0, vmAtrL: !!S.vmAtrL, vmAtrAll: S.vmAtrAll !== false, vmAtrH2: !!S.vmAtrH2, vmTf, vmSpan, vis: visDays, nar: atrNar ? {d: atrNar.d, h: atrNar.h} : null, hours: atrHrs.map(r => ({d: r.d, h: r.h, pmx: r.pmx, pmn: r.pmn, band: r.band, rng: r.rng, atr: r.atr, exh: !!r.exh, cur: !!r.cur, lo: r.lo, hi: r.hi, q0: r.q0, q1: r.q1, nar: !!(atrNar && atrNar.d === r.d && atrNar.h === r.h)}))};
+        window._vmAtr = {rows: atrRows, hNow, curRg, curPct, nLab, day: S.day, inst: INST, nPrev: prevA.length, curHi, curLo, curOp, atr: atrNow ? atrNow.atr : null, pmx: atrPmx, pmn: atrPmn, band: rCur && rCur.band, h2u: atrH2u, h2d: atrH2d, exh: atrExh, q0, vmAtrL: !!S.vmAtrL, vmAtrAll: S.vmAtrAll !== false, vmAtrH2: !!S.vmAtrH2, vmTf, vmSpan, vis: visDays, hideTop, hideBot, nar: atrNar ? {d: atrNar.d, h: atrNar.h} : null, hours: atrHrs.map(r => ({d: r.d, h: r.h, pmx: r.pmx, pmn: r.pmn, band: r.band, rng: r.rng, atr: r.atr, exh: !!r.exh, cur: !!r.cur, lo: r.lo, hi: r.hi, q0: r.q0, q1: r.q1, nar: !!(atrNar && atrNar.d === r.d && atrNar.h === r.h)}))};
+        window._vmZ = Object.assign(window._vmZ || {}, { n, i0: Z.i0, i1: Z.i1, yLo: Z.yLo, yHi: Z.yHi, yMan, lo, hi });
         const footTmp = `<div id="vmFoot">${atrBox}<div class="dls" style="border-bottom:0;padding-bottom:0"><span>Stan: <b id="vmAt">${PT[n - 1].t}</b> <span class="mutd">(najedź na wykres – tabela pokaże wybraną świecę)</span></span></div>`
           + `<table class="vmtab"><thead><tr><th>Okno</th><th>POC</th><th>Mid</th><th>VAH</th><th>VAL</th><th>HVN góra / dół</th><th>POC vs dzisiejsze VA</th><th>Δ POC / 15 min</th><th>Δ mid / 15 min</th><th>Δ VAH / 15 min</th><th>Δ VAL / 15 min</th></tr></thead><tbody id="vmTb">${rowsAt(n - 1)}</tbody></table>`
-          + `<p class="note">VA 70% i POC z wolumenu flex DA (krok ceny instrumentu). HVN wokół POC = ciągły odcinek profilu z biegiem POC, w obie strony dopóki wolumen biegu wynosi co najmniej 80% wolumenu POC (próg jak strefy HVN w footprintcie DA Flow; tu na surowym profilu danego okna). Pasmo HVN jest kreskowane, VA – jednolite i półprzezroczyste. Mid = (VAH+VAL)/2. Interwał świec (M5 / M15 / M30 / M60) to agregacja z M5; okna VA liczone są nadal w minutach, a schodek migracji przypada na zamknięcie świecy wybranego interwału. Zakres widoku: Intraday albo 3 / 5 sesji. Przycisk „Ukryj paski” (albo klawisz B) chowa sterowanie, pasek ATR, tabelę i opis, żeby powiększyć wykres — w nagłówku zostaje mała ikona do przywrócenia. Okno można też powiększyć przyciskiem ⛶ (cała strona, Esc przywraca) albo uchwytem w prawym dolnym rogu; wykres rysuje się w nowym rozmiarze, rozmiar jest zapamiętywany. ATR godzinowy = średni zakres (high−low) świecy H1 danej godziny zegarowej (czas PL) z ostatnich 10 dni handlowych przed dniem tej godziny; przy mniejszej liczbie dni pokazywane jest n dni. Bieżąca godzina (wyróżniona): dotychczasowy zakres / ATR. Linie na wykresie (jak oczekiwany zakres godziny na Flow): dla każdej godziny max ≈ dołek + ATR, min ≈ szczyt − ATR, odcinki tworzą schodki co 60 min (migracja zakresu) na całym widoku. Pasmo między liniami ma szerokość 2·ATR − zakres i pokazuje zawężanie; przy zakresie ≥ ATR odcinek jest czerwony (wyczerpany). Skala Y obejmuje linie bieżącej godziny; dalsze linie są przycinane. Opis stanu profilu, nie sygnał.</p></div>`;
+          + `<p class="note">VA 70% i POC z wolumenu flex DA (krok ceny instrumentu). HVN wokół POC = ciągły odcinek profilu z biegiem POC, w obie strony dopóki wolumen biegu wynosi co najmniej 80% wolumenu POC (próg jak strefy HVN w footprintcie DA Flow; tu na surowym profilu danego okna). Pasmo HVN jest kreskowane, VA – jednolite i półprzezroczyste. Mid = (VAH+VAL)/2. Interwał świec (M5 / M15 / M30 / M60) to agregacja z M5; okna VA liczone są nadal w minutach, a schodek migracji przypada na zamknięcie świecy wybranego interwału. Zakres widoku: Intraday albo 3 / 5 sesji. „Ukryj górny” (T) chowa nagłówek i wiersz przycisków — zostaje cienki uchwyt z ikonami (przesuwanie okna, ⛶, zamknięcie, przywrócenie). „Ukryj dolny” (D) chowa pasek ATR, tabelę i opis. „Ukryj paski” (B) chowa oba naraz. Wykres wypełnia zwolnione miejsce. Kółko myszy przybliża oś czasu wokół kursora; Shift albo Ctrl + kółko – oś cen (domyślnie auto-fit do widocznych świec). Przeciągnięcie przesuwa wykres w poziomie, a w pionie tylko gdy oś Y jest ręcznie przybliżona (kursor grab/grabbing; nie rusza okna). Podwójne kliknięcie albo ⟲ resetuje zoom. Przyciski + / − / ⟲ są w rogu wykresu także przy ukrytych paskach. Okno można też powiększyć przyciskiem ⛶ (cała strona, Esc przywraca) albo uchwytem w prawym dolnym rogu; wykres rysuje się w nowym rozmiarze, rozmiar jest zapamiętywany. ATR godzinowy = średni zakres (high−low) świecy H1 danej godziny zegarowej (czas PL) z ostatnich 10 dni handlowych przed dniem tej godziny; przy mniejszej liczbie dni pokazywane jest n dni. Bieżąca godzina (wyróżniona): dotychczasowy zakres / ATR. Linie na wykresie (jak oczekiwany zakres godziny na Flow): dla każdej godziny max ≈ dołek + ATR, min ≈ szczyt − ATR, odcinki tworzą schodki co 60 min (migracja zakresu) na całym widoku. Pasmo między liniami ma szerokość 2·ATR − zakres i pokazuje zawężanie; przy zakresie ≥ ATR odcinek jest czerwony (wyczerpany). Skala Y obejmuje linie bieżącej godziny; dalsze linie są przycinane. Opis stanu profilu, nie sygnał.</p></div>`;
         // zawsze mierz slot wykresu (domyślnie 460 px; w ciasnym oknie / viewportcie kurczy się, tabela zostaje pod spodem)
-        $('vmWinB').innerHTML = ctl + '<div id="vmMtmp" style="flex:1 1 ' + (S.vmBare ? 'auto' : '460px') + ';height:' + (S.vmBare ? '100%' : '460px') + ';min-height:240px"></div>' + footTmp;
-        { const m = $('vmMtmp'); if (m) { Wd = Math.max(640, Math.round(m.clientWidth || bodyW - 8)); Hd = Math.max(240, Math.round(m.clientHeight || 460)); } }
-        const x0 = 56, x1 = Wd - 72, y0 = 14, y1 = Hd - 30, st = (x1 - x0) / (n - 1), xs = q => x0 + q * st, ys = v => y1 - (v - lo) / ((hi - lo) || 1) * (y1 - y0);
+        $('vmWinB').innerHTML = ctl + '<div id="vmMtmp" style="flex:1 1 ' + (anyHide ? 'auto' : '460px') + ';height:' + (anyHide ? 'auto' : '460px') + ';min-height:240px"></div>' + footTmp;
+        { const m = $('vmMtmp'), f = $('vmFoot'), ctlEl = document.querySelector('#vmWinB .vmc');
+          if (f && hideTop && !hideBot) { f.style.flex = '0 1 auto'; f.style.minHeight = '0'; f.style.overflow = 'auto'; f.style.maxHeight = '48%'; }
+          if (m) {
+            Wd = Math.max(640, Math.round(m.clientWidth || bodyW - 8));
+            Hd = Math.max(240, Math.round(m.clientHeight || 460));
+            if (anyHide) {
+              const bh = ($('vmWinB') && $('vmWinB').clientHeight) || 0;
+              const cH = hideTop ? 0 : ((ctlEl && ctlEl.offsetHeight) || 0);
+              const fh = (hideBot || !f) ? 0 : Math.min(f.scrollHeight || f.offsetHeight || 0, Math.max(0, Math.round(bh * 0.48)));
+              if (bh) Hd = Math.max(240, Math.round(bh - cH - fh));
+            }
+          }
+        }
+        const x0 = 56, x1 = Wd - 72, y0 = 14, y1 = Hd - 30, st = (x1 - x0) / Math.max(Z.i1 - Z.i0, 1e-6), xs = q => x0 + (q - Z.i0) * st, ys = v => y1 - (v - lo) / ((hi - lo) || 1) * (y1 - y0);
+        Object.assign(window._vmZ, { Wd, Hd, x0, x1, y0, y1, st, lo, hi, yMan, i0: Z.i0, i1: Z.i1 });
         const stair = get => { let d = '', prev = false; PT.forEach((p, q) => { const v = get(p); if (v == null) { prev = false; return; } const a = Math.max(x0, xs(q) - st / 2), b = Math.min(x1, xs(q) + st / 2), y = ys(v).toFixed(1); d += prev ? `L${a.toFixed(1)},${y}L${b.toFixed(1)},${y}` : `M${a.toFixed(1)},${y}L${b.toFixed(1)},${y}`; prev = true; }); return d; };
         const band = get => { let out = '', seg = []; const flush = () => { if (seg.length) { out += seg.map(([a, b, h], i) => `${i ? 'L' : 'M'}${a.toFixed(1)},${ys(h).toFixed(1)}L${b.toFixed(1)},${ys(h).toFixed(1)}`).join('') + seg.slice().reverse().map(([a, b, , l]) => `L${b.toFixed(1)},${ys(l).toFixed(1)}L${a.toFixed(1)},${ys(l).toFixed(1)}`).join('') + 'Z'; } seg = []; };
           PT.forEach((p, q) => { const v = get(p); if (!v) { flush(); return; } seg.push([Math.max(x0, xs(q) - st / 2), Math.min(x1, xs(q) + st / 2), v.h, v.l]); }); flush(); return out; };
         const hvnB = get => { let out = '', seg = []; const flush = () => { if (seg.length) { out += seg.map(([a, b, h], i) => `${i ? 'L' : 'M'}${a.toFixed(1)},${ys(h).toFixed(1)}L${b.toFixed(1)},${ys(h).toFixed(1)}`).join('') + seg.slice().reverse().map(([a, b, , l]) => `L${b.toFixed(1)},${ys(l).toFixed(1)}L${a.toFixed(1)},${ys(l).toFixed(1)}`).join('') + 'Z'; } seg = []; };
           PT.forEach((p, q) => { const v = get(p); if (!v || v.nh == null) { flush(); return; } seg.push([Math.max(x0, xs(q) - st / 2), Math.min(x1, xs(q) + st / 2), v.nh, v.nl]); }); flush(); return out; };
         const defs = WINS.map(([m, , tok]) => `<pattern id="vmhvn${m}" patternUnits="userSpaceOnUse" width="6" height="6"><path d="M0 6L6 0" stroke="${css(tok)}" stroke-width="1.15"/></pattern>`).join('') + `<pattern id="vmhvndz" patternUnits="userSpaceOnUse" width="6" height="6"><path d="M0 6L6 0" stroke="${css('--poc')}" stroke-width="1.15"/></pattern>`;
-        let svg = `<svg viewBox="0 0 ${Wd} ${Hd}" width="100%" height="100%" preserveAspectRatio="none" role="img" aria-label="Migracja VA, POC i HVN" style="display:block;width:100%;height:100%;overflow:hidden;font:11px var(--mono, monospace);cursor:crosshair" id="vmSvg"${xhA({x0, x1, y0, y1, v0: lo, v1: hi, f: 'p', ys: 'l', xm: 'p', xl: PT.map(p => p.t).join('|')})}><defs>${defs}<clipPath id="vmAtrClip"><rect x="${x0}" y="${y0}" width="${Math.max(0, x1 - x0)}" height="${Math.max(0, y1 - y0)}"/></clipPath></defs>`;
+        let svg = `<svg viewBox="0 0 ${Wd} ${Hd}" width="100%" height="100%" preserveAspectRatio="none" role="img" aria-label="Migracja VA, POC i HVN" style="display:block;width:100%;height:100%;overflow:hidden;font:11px var(--mono, monospace);cursor:grab;touch-action:none" id="vmSvg"${xhA({x0, x1, y0, y1, v0: lo, v1: hi, f: 'p', ys: 'l', xm: 'p', xl: PT.map(p => p.t).join('|')})}><defs>${defs}<clipPath id="vmAtrClip"><rect x="${x0}" y="${y0}" width="${Math.max(0, x1 - x0)}" height="${Math.max(0, y1 - y0)}"/></clipPath><clipPath id="vmPlotClip"><rect x="${x0}" y="${y0}" width="${Math.max(0, x1 - x0)}" height="${Math.max(0, y1 - y0)}"/></clipPath></defs>`;
         for (let g = 0; g <= 6; g++) { const v = lo + (hi - lo) * g / 6; svg += `<line x1="${x0}" x2="${x1}" y1="${ys(v).toFixed(1)}" y2="${ys(v).toFixed(1)}" stroke="${css('--line')}" stroke-width=".6"/><text x="${x0 - 6}" y="${(ys(v) + 4).toFixed(1)}" text-anchor="end" fill="${css('--mut')}">${f_(v)}</text>`; }
         let lastLabX = -1e9;
         PT.forEach((p, q) => {
@@ -4136,6 +4179,7 @@ function render(keep) {
             svg += `<line x1="${X.toFixed(1)}" x2="${X.toFixed(1)}" y1="${y0}" y2="${y1}" stroke="${css('--line')}" stroke-width=".4" opacity=".45"/>`;
           }
         });
+        svg += '<g id="vmPlot" clip-path="url(#vmPlotClip)">';
         if (S.vmAtrL) {
           const showAll = S.vmAtrAll !== false, cV = css('--vpk') || css('--ib'), cS = css('--sell');
           svg += '<g id="vmAtrFills" clip-path="url(#vmAtrClip)" pointer-events="none">';
@@ -4163,26 +4207,6 @@ function render(keep) {
           if (on(m, 'm')) svg += `<g><title>${nm}: mid (VAH+VAL)/2</title><path d="${stair(p => midOf(p.w[w]))}" fill="none" stroke="${c}" stroke-width="1.25" stroke-dasharray="2 3"/></g>`;
           if (on(m, 'p')) svg += `<g><title>${nm}: POC</title><path d="${stair(p => p.w[w] && p.w[w].p)}" fill="none" stroke="${c}" stroke-width="${wd}" stroke-linejoin="round"/></g>`;
           if (on(m, 'n')) svg += `<g><title>${nm}: HVN wokół POC (≥ 80% wolumenu POC)</title><path d="${stair(p => p.w[w] && p.w[w].nh)}" fill="none" stroke="${c}" stroke-width="1.15" stroke-dasharray="1 2.5"/><path d="${stair(p => p.w[w] && p.w[w].nl)}" fill="none" stroke="${c}" stroke-width="1.15" stroke-dasharray="1 2.5"/></g>`; });
-        { const lq = n - 1, pq = Math.max(0, lq - 3), arrT = (a, b) => b == null || a == null ? '' : (a > b + 1e-9 ? ' ↑' : a < b - 1e-9 ? ' ↓' : ' →'), L = [];
-          WINS.forEach(([m, nm, tok], w) => { const a = PT[lq].w[w], b = PT[pq].w[w], c = css(tok), lab = nm.replace(' min', ''); if (!a) return;
-            if (on(m, 'p')) L.push({y: ys(a.p), tx: lab + ' POC' + arrT(a.p, b && b.p), c});
-            if (on(m, 'm')) L.push({y: ys(midOf(a)), tx: lab + ' mid' + arrT(midOf(a), midOf(b)), c});
-            if (on(m, 'n') && a.nh != null) { L.push({y: ys(a.nh), tx: lab + ' HVN↑', c}); L.push({y: ys(a.nl), tx: lab + ' HVN↓', c}); } });
-          if (S.vmD && PT[lq].dz) { const a = PT[lq].dz, b = PT[pq].dz; L.push({y: ys(a.p), tx: 'dziś POC' + arrT(a.p, b && b.p), c: css('--poc')}); }
-          if (S.vmM && PT[lq].dz) { const a = PT[lq].dz, b = PT[pq].dz; L.push({y: ys(midOf(a)), tx: 'dziś mid' + arrT(midOf(a), midOf(b)), c: css('--va')}); }
-          const yMin = y0 + 8, yMax = Hd - 8, gap = 11;
-          L.sort((a, b) => a.y - b.y || a.tx.localeCompare(b.tx));
-          if (L.length) {
-            const span = (L.length - 1) * gap;
-            if (span <= yMax - yMin) {
-              for (let i = 1; i < L.length; i++) if (L[i].y < L[i - 1].y + gap) L[i].y = L[i - 1].y + gap;
-              if (L[L.length - 1].y > yMax) { const sh = L[L.length - 1].y - yMax; for (const z of L) z.y -= sh; }
-              if (L[0].y < yMin) { const sh = yMin - L[0].y; for (const z of L) z.y += sh; }
-            } else {
-              for (let i = 0; i < L.length; i++) L[i].y = yMin + i * (yMax - yMin) / Math.max(1, L.length - 1);
-            }
-          }
-          for (const z of L) svg += `<text x="${x1 + 4}" y="${z.y.toFixed(1)}" font-size="10" font-weight="700" fill="${z.c}">${z.tx}</text>`; }
         if (S.vmAtrL && atrHrs.some(r => r.pmx != null)) {
           const showAll = S.vmAtrAll !== false, cV = css('--vpk') || css('--ib'), cS = css('--sell');
           const labY = (yy, up) => Math.max(y0 + 8, Math.min(Hd - 8, yy + (up ? -4 : 12)));
@@ -4216,24 +4240,154 @@ function render(keep) {
             svg += `<g id="vmAtrH2l" data-up="${atrH2u}" data-dn="${atrH2d}" opacity=".85"><title>Otwarcie godziny ${f_(curOp)} ± ATR/2 (${fA(atrNow.atr / 2)} pkt).</title><line x1="${x0h.toFixed(1)}" x2="${x1}" y1="${ys(atrH2u).toFixed(1)}" y2="${ys(atrH2u).toFixed(1)}" stroke="${cH}" stroke-width=".9" stroke-dasharray="2 4"/><line x1="${x0h.toFixed(1)}" x2="${x1}" y1="${ys(atrH2d).toFixed(1)}" y2="${ys(atrH2d).toFixed(1)}" stroke="${cH}" stroke-width=".9" stroke-dasharray="2 4"/></g>`;
           }
         }
+        svg += '</g>';
+        { const lq = Math.max(0, Math.min(n - 1, Math.round(Z.i1))), pq = Math.max(0, lq - 3), arrT = (a, b) => b == null || a == null ? '' : (a > b + 1e-9 ? ' ↑' : a < b - 1e-9 ? ' ↓' : ' →'), L = [];
+          WINS.forEach(([m, nm, tok], w) => { const a = PT[lq].w[w], b = PT[pq].w[w], c = css(tok), lab = nm.replace(' min', ''); if (!a) return;
+            if (on(m, 'p')) L.push({y: ys(a.p), tx: lab + ' POC' + arrT(a.p, b && b.p), c});
+            if (on(m, 'm')) L.push({y: ys(midOf(a)), tx: lab + ' mid' + arrT(midOf(a), midOf(b)), c});
+            if (on(m, 'n') && a.nh != null) { L.push({y: ys(a.nh), tx: lab + ' HVN↑', c}); L.push({y: ys(a.nl), tx: lab + ' HVN↓', c}); } });
+          if (S.vmD && PT[lq].dz) { const a = PT[lq].dz, b = PT[pq].dz; L.push({y: ys(a.p), tx: 'dziś POC' + arrT(a.p, b && b.p), c: css('--poc')}); }
+          if (S.vmM && PT[lq].dz) { const a = PT[lq].dz, b = PT[pq].dz; L.push({y: ys(midOf(a)), tx: 'dziś mid' + arrT(midOf(a), midOf(b)), c: css('--va')}); }
+          const yMin = y0 + 8, yMax = y1 - 8, gap = 11;
+          L.sort((a, b) => a.y - b.y || a.tx.localeCompare(b.tx));
+          if (L.length) {
+            for (const z of L) z.y = Math.min(yMax, Math.max(yMin, z.y));
+            const span = (L.length - 1) * gap;
+            if (span <= yMax - yMin) {
+              for (let i = 1; i < L.length; i++) if (L[i].y < L[i - 1].y + gap) L[i].y = L[i - 1].y + gap;
+              if (L[L.length - 1].y > yMax) { const sh = L[L.length - 1].y - yMax; for (const z of L) z.y -= sh; }
+              if (L[0].y < yMin) { const sh = yMin - L[0].y; for (const z of L) z.y += sh; }
+              if (L[L.length - 1].y > yMax) {
+                for (let i = 0; i < L.length; i++) L[i].y = yMin + i * (yMax - yMin) / Math.max(1, L.length - 1);
+              }
+            } else {
+              for (let i = 0; i < L.length; i++) L[i].y = yMin + i * (yMax - yMin) / Math.max(1, L.length - 1);
+            }
+          }
+          for (const z of L) svg += `<text x="${x1 + 4}" y="${z.y.toFixed(1)}" font-size="10" font-weight="700" fill="${z.c}">${z.tx}</text>`; }
         PT.forEach((p, q) => { const fmt = (nm, v, showV, showM, showP, showN) => { if (!v || !(showV || showM || showP || showN)) return ''; let s = ` · ${nm}:`; if (showV) s += ` VAH ${f_(v.h)}`; if (showM) s += ` mid ${f_(midOf(v))}`; if (showP) s += ` POC ${f_(v.p)}`; if (showV) s += ` VAL ${f_(v.l)}`; if (showN && v.nh != null) s += ` HVN ${f_(v.nh)}–${f_(v.nl)}`; return s; };
           const tt = `${p.d.slice(8)}.${p.d.slice(5, 7)} ${p.t}` + fmt(p.d === S.day ? 'dziś' : ('sesja ' + p.d.slice(8) + '.' + p.d.slice(5, 7)), p.dz, S.vmD, S.vmM, S.vmD, S.vmN) + WINS.map(([m, nm], w) => fmt(nm, p.w[w], on(m, 'v'), on(m, 'm'), on(m, 'p'), on(m, 'n'))).join('');
           svg += `<rect x="${(xs(q) - st / 2).toFixed(1)}" y="${y0}" width="${st.toFixed(2)}" height="${y1 - y0}" fill="transparent" data-vmq="${q}"><title>${tt}</title></rect>`; });
         svg += `</svg>`;
         const spanLab = vmSpan === 1 ? ('sesja ' + S.day.slice(8) + '.' + S.day.slice(5, 7)) : (visDays[0].slice(8) + '.' + visDays[0].slice(5, 7) + '–' + visDays[visDays.length - 1].slice(8) + '.' + visDays[visDays.length - 1].slice(5, 7) + ' · ' + visDays.length + ' sesji');
-        $('vmWinPx').innerHTML = `${INST} · ${spanLab} · ${tfLab[vmTf]}${Number.isFinite(RL) ? ' · do ' + LT : ''}${hasH ? ' · powiększone' : ''}${S.vmBare ? ' · paski ukryte' : ''}`;
-        $('vmWinB').innerHTML = ctl + `<div id="vmChart" style="height:${Hd}px">${svg}</div>` + footTmp;
-        if (S.vmBare && $('vmChart')) {
-          const fab = document.createElement('button'); fab.id = 'vmBareFab'; fab.type = 'button'; fab.title = 'Pokaż przyciski i opis (B)'; fab.textContent = '▾';
-          fab.onclick = e => { e.stopPropagation(); S.vmBare = false; save(); render(true); };
-          $('vmChart').appendChild(fab);
+        const hideLab = hideTop && hideBot ? ' · paski ukryte' : hideTop ? ' · górny pasek ukryty' : hideBot ? ' · dolny pasek ukryty' : '';
+        $('vmWinPx').innerHTML = `${INST} · ${spanLab} · ${tfLab[vmTf]}${Number.isFinite(RL) ? ' · do ' + LT : ''}${hasH ? ' · powiększone' : ''}${hideLab}`;
+        $('vmWinB').innerHTML = ctl + `<div id="vmChart" style="height:${Hd}px;touch-action:none">${svg}</div>` + footTmp;
+        if ($('vmChart')) {
+          const ch = $('vmChart');
+          const zb = document.createElement('div'); zb.id = 'vmZoomBtns';
+          zb.innerHTML = '<button type="button" data-z="in" title="Przybliż oś czasu">+</button><button type="button" data-z="out" title="Oddal oś czasu">−</button><button type="button" data-z="rst" title="Resetuj zoom (podwójne kliknięcie)">⟲</button>';
+          ch.appendChild(zb);
+          if (hideBot) {
+            const fab = document.createElement('button'); fab.id = 'vmBotFab'; fab.type = 'button'; fab.title = 'Pokaż dolny pasek (D)'; fab.textContent = '▁';
+            fab.onclick = e => { e.stopPropagation(); setVmHide(S.vmHideTop, false); };
+            ch.appendChild(fab);
+          }
         }
         const tb = $('vmTb'), at = $('vmAt'), sv = $('vmSvg');
         const labAt = q => { const p = PT[q]; return (vmSpan > 1 ? (p.d.slice(8) + '.' + p.d.slice(5, 7) + ' ') : '') + p.t; };
         if (sv && tb && at) {
-          sv.addEventListener('mousemove', e => { const r = e.target.closest && e.target.closest('rect[data-vmq]'); if (!r) return; const q = +r.dataset.vmq; if (!S.vmBare) { tb.innerHTML = rowsAt(q); at.textContent = labAt(q); } });
-          sv.addEventListener('mouseleave', () => { if (!S.vmBare) { tb.innerHTML = rowsAt(n - 1); at.textContent = labAt(n - 1); } });
+          sv.addEventListener('mousemove', e => { const r = e.target.closest && e.target.closest('rect[data-vmq]'); if (!r) return; const q = +r.dataset.vmq; if (!hideBot) { tb.innerHTML = rowsAt(q); at.textContent = labAt(q); } });
+          sv.addEventListener('mouseleave', () => { if (!hideBot) { tb.innerHTML = rowsAt(n - 1); at.textContent = labAt(n - 1); } });
         }
+        (function bindVmZoom() {
+          const ch = $('vmChart'), sv = $('vmSvg'); if (!ch || !sv) return;
+          ch.style.cursor = 'grab'; sv.style.cursor = 'grab';
+          const svgEl = () => $('vmSvg') || sv, chEl = () => $('vmChart') || ch;
+          const toLocal = e => { const r = svgEl().getBoundingClientRect(); return { x: (e.clientX - r.left) / (r.width || 1) * Wd, y: (e.clientY - r.top) / (r.height || 1) * Hd, r }; };
+          const clampZ = () => {
+            const V = window._vmZ; let w = V.i1 - V.i0, minW = Math.min(2.5, Math.max(1, n - 1));
+            if (w < minW) { const mid = (V.i0 + V.i1) / 2; V.i0 = mid - minW / 2; V.i1 = mid + minW / 2; w = minW; }
+            if (V.i0 < 0) { V.i1 -= V.i0; V.i0 = 0; }
+            if (V.i1 > n - 1) { V.i0 -= (V.i1 - (n - 1)); V.i1 = n - 1; }
+            if (V.i0 < 0) V.i0 = 0;
+            if (V.i1 - V.i0 < minW && n > 1) V.i1 = Math.min(n - 1, V.i0 + minW);
+          };
+          const zoomTime = (q, fac) => {
+            const V = window._vmZ, w0 = Math.max(1e-6, V.i1 - V.i0);
+            const w = Math.min(n - 1, Math.max(Math.min(2.5, n - 1), w0 * fac));
+            const t = (q - V.i0) / w0; V.i0 = q - t * w; V.i1 = V.i0 + w; clampZ();
+          };
+          const zoomPrice = (p, fac) => {
+            const V = window._vmZ;
+            let loV = V.yLo != null ? V.yLo : lo, hiV = V.yHi != null ? V.yHi : hi;
+            const sp = (hiV - loV) || 1, t = (p - loV) / sp, nsp = Math.max(sp * fac, TK * 2);
+            V.yLo = p - t * nsp; V.yHi = V.yLo + nsp;
+          };
+          const resetZ = () => { window._vmZ.i0 = 0; window._vmZ.i1 = Math.max(0, n - 1); window._vmZ.yLo = window._vmZ.yHi = null; };
+          window._vmZoomApi = { zoomTime, zoomPrice, resetZ, clampZ };
+          ch.addEventListener('wheel', e => {
+            e.preventDefault(); e.stopPropagation();
+            const L = toLocal(e);
+            if (e.shiftKey || e.ctrlKey || e.metaKey) {
+              const p = lo + (y1 - L.y) / ((y1 - y0) || 1) * ((hi - lo) || 1);
+              zoomPrice(p, e.deltaY > 0 ? 1.15 : 1 / 1.15);
+            } else {
+              zoomTime(Z.i0 + (L.x - x0) / (st || 1), e.deltaY > 0 ? 1.15 : 1 / 1.15);
+            }
+            render(true);
+          }, { passive: false });
+          let pan = null, ptrs = new Map(), pin = null;
+          ch.addEventListener('pointerdown', e => {
+            if (e.button && e.button !== 0) return;
+            if (e.target.closest && e.target.closest('button, #vmZoomBtns, #vmBotFab, #vmBareFab')) return;
+            e.preventDefault(); e.stopPropagation();
+            try { ch.setPointerCapture(e.pointerId); } catch (err) {}
+            ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY });
+            if (ptrs.size === 1) {
+              pan = { x: e.clientX, y: e.clientY, i0: window._vmZ.i0, i1: window._vmZ.i1, yLo: window._vmZ.yLo, yHi: window._vmZ.yHi, man: !!(window._vmZ.yLo != null && window._vmZ.yHi != null) };
+              ch.style.cursor = sv.style.cursor = 'grabbing';
+            } else if (ptrs.size === 2) {
+              const a = [...ptrs.values()]; pin = { d: Math.hypot(a[0].x - a[1].x, a[0].y - a[1].y) || 1, i0: window._vmZ.i0, i1: window._vmZ.i1, mid: (a[0].x + a[1].x) / 2 }; pan = null;
+            }
+          });
+          ch.addEventListener('pointermove', e => {
+            if (ptrs.has(e.pointerId)) ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY });
+            const g = $('vmPlot');
+            if (pin && ptrs.size >= 2) {
+              const a = [...ptrs.values()], d = Math.hypot(a[0].x - a[1].x, a[0].y - a[1].y) || 1;
+              const fac = pin.d / d, w0 = pin.i1 - pin.i0, w = Math.min(n - 1, Math.max(Math.min(2.5, n - 1), w0 * fac));
+              const mid = (pin.i0 + pin.i1) / 2; window._vmZ.i0 = mid - w / 2; window._vmZ.i1 = mid + w / 2; clampZ();
+              if (g) { const sc = d / pin.d, r = sv.getBoundingClientRect(), cx = (pin.mid - r.left) / (r.width || 1) * Wd; g.setAttribute('transform', `translate(${cx},${(y0+y1)/2}) scale(${sc},1) translate(${-cx},${-(y0+y1)/2})`); }
+              return;
+            }
+            if (!pan) return;
+            const r = svgEl().getBoundingClientRect(), px = r.width / Wd, py = r.height / Hd;
+            const tx = (e.clientX - pan.x) / (px || 1), ty = pan.man ? (e.clientY - pan.y) / (py || 1) : 0;
+            if (g) g.setAttribute('transform', `translate(${tx},${ty})`);
+            pan.lx = e.clientX; pan.ly = e.clientY;
+          });
+          const endPan = e => {
+            if (ptrs.has(e.pointerId)) ptrs.delete(e.pointerId);
+            if (pin && ptrs.size < 2) { pin = null; ch.style.cursor = sv.style.cursor = 'grab'; render(true); return; }
+            if (!pan) return;
+            const r = svgEl().getBoundingClientRect(), px = r.width / Wd, py = r.height / Hd;
+            const x1e = pan.lx != null ? pan.lx : e.clientX, y1e = pan.ly != null ? pan.ly : e.clientY;
+            const di = -(x1e - pan.x) / ((px || 1) * (st || 1));
+            window._vmZ.i0 = pan.i0 + di; window._vmZ.i1 = pan.i1 + di; clampZ();
+            if (pan.man && pan.yLo != null) {
+              const dp = (y1e - pan.y) / ((py || 1) * ((y1 - y0) / ((hi - lo) || 1)));
+              window._vmZ.yLo = pan.yLo + dp; window._vmZ.yHi = pan.yHi + dp;
+            }
+            pan = null; ch.style.cursor = sv.style.cursor = 'grab'; render(true);
+          };
+          ch.addEventListener('pointerup', endPan);
+          ch.addEventListener('pointercancel', endPan);
+          ch.addEventListener('dblclick', e => {
+            if (e.target.closest && e.target.closest('button, #vmZoomBtns')) return;
+            e.preventDefault(); resetZ(); render(true);
+          });
+          const zb = $('vmZoomBtns');
+          if (zb) {
+            zb.addEventListener('pointerdown', e => e.stopPropagation());
+            zb.addEventListener('click', e => {
+              const k = e.target && e.target.getAttribute('data-z'); if (!k) return;
+              if (k === 'rst') resetZ();
+              else zoomTime((window._vmZ.i0 + window._vmZ.i1) / 2, k === 'in' ? 1 / 1.25 : 1.25);
+              render(true);
+            });
+          }
+        })();
         const setAll = (p, v, d, m, nH) => { for (const [mm] of WINS) { O_['w' + mm].p = p; O_['w' + mm].v = v; O_['w' + mm].m = m; if (nH != null) O_['w' + mm].n = nH; } if (d != null) S.vmD = d; if (m != null) S.vmM = m; if (nH != null) S.vmN = nH; save(); render(true); };
         $('vmAll1').onclick = () => setAll(true, true, true, true, true); $('vmAll0').onclick = () => setAll(false, false, false, false, false); $('vmPoc').onclick = () => setAll(true, false, null, false, false); $('vmVa').onclick = () => setAll(false, true, null, true, null);
         $('vmHvnAll').onclick = () => { const onN = !(S.vmN && WINS.every(([m]) => O_['w' + m].n)); for (const [m] of WINS) O_['w' + m].n = onN; S.vmN = onN; save(); render(true); };
@@ -4247,7 +4401,9 @@ function render(keep) {
         if ($('vmAtrH2')) $('vmAtrH2').onchange = e => { S.vmAtrH2 = e.target.checked; save(); render(true); };
         box.querySelectorAll('[data-vmtf]').forEach(b => b.onclick = () => { S.vmTf = +b.dataset.vmtf; save(); render(true); });
         box.querySelectorAll('[data-vmsp]').forEach(b => b.onclick = () => { S.vmSpan = +b.dataset.vmsp; save(); render(true); });
-        if ($('vmBare')) $('vmBare').onclick = () => { S.vmBare = !S.vmBare; save(); render(true); };
+        if ($('vmHideTop')) $('vmHideTop').onclick = () => setVmHide(!S.vmHideTop, S.vmHideBot);
+        if ($('vmHideBot')) $('vmHideBot').onclick = () => setVmHide(S.vmHideTop, !S.vmHideBot);
+        if ($('vmBare')) $('vmBare').onclick = () => { const on = !(S.vmHideTop && S.vmHideBot); setVmHide(on, on); };
         box.querySelectorAll('[data-vmp]').forEach(b => b.onchange = () => { O_['w' + b.dataset.vmp].p = b.checked; save(); render(true); });
         box.querySelectorAll('[data-vmv]').forEach(b => b.onchange = () => { O_['w' + b.dataset.vmv].v = b.checked; if (b.checked) O_['w' + b.dataset.vmv].m = true; save(); render(true); });
         box.querySelectorAll('[data-vmm]').forEach(b => b.onchange = () => { O_['w' + b.dataset.vmm].m = b.checked; save(); render(true); });
@@ -4281,10 +4437,12 @@ function render(keep) {
           addEventListener('keydown', e => {
             const w = $('vmWin'); if (!w || w.hidden) return;
             if (e.key === 'Escape') { setTimeout(() => { const on = w.classList.contains('wfull'); if (S.vmFull !== on) { S.vmFull = on; save(); render(true); } }, 0); return; }
-            if ((e.key === 'b' || e.key === 'B') && !e.ctrlKey && !e.metaKey && !e.altKey) {
-              const t = e.target; if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT' || t.isContentEditable)) return;
-              e.preventDefault(); S.vmBare = !S.vmBare; save(); render(true);
-            }
+            if (e.ctrlKey || e.metaKey || e.altKey) return;
+            const t = e.target; if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT' || t.isContentEditable)) return;
+            const k = e.key;
+            if (k === 'b' || k === 'B') { e.preventDefault(); const on = !(S.vmHideTop && S.vmHideBot); setVmHide(on, on); }
+            else if (k === 't' || k === 'T') { e.preventDefault(); setVmHide(!S.vmHideTop, S.vmHideBot); }
+            else if (k === 'd' || k === 'D') { e.preventDefault(); setVmHide(S.vmHideTop, !S.vmHideBot); }
           });
         }
       }
