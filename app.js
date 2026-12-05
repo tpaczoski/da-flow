@@ -3913,17 +3913,17 @@ function render(keep) {
       box.querySelectorAll('#lnTf button').forEach(b => b.onclick = () => { S.lnTf = b.dataset.v; save(); render(true); });
       box.querySelectorAll('[data-lno]').forEach(b => b.onchange = () => { S.lnO[b.dataset.lno] = b.checked; save(); render(true); });
     } } }
-  // v2.23 okno „Migracja VA” (PODGLĄD, 05.12.2026, prośba Tomka): VA 70% / POC z profilu wolumenu flex DA (ta sama metoda i krok ceny co okno „Cena 10 sesji z profilami”)
+  // v2.23+mid okno „Migracja VA” (PODGLĄD v2, 05.12.2026): VA 70% / POC z profilu wolumenu flex DA (ta sama metoda i krok ceny co okno „Cena 10 sesji z profilami”)
   // liczone dla okien KROCZĄCYCH wstecz od bieżącej świecy M5 (60 / 90 / 120 / 150 / 180 / 240 min = 12 / 18 / 24 / 30 / 36 / 48 świec; 24 h = 288 świec – jak w oknie 10 sesji)
-  // oraz dla dzisiejszego VA (profil bieżącej doby DA od 23:00 PL, narastająco). Na wykresie M5 bieżącej doby: POC (gruba linia) i VAH / VAL (cienka, kreskowana) każdego okna w KAŻDEJ świecy
-  // (krok M5 = historia migracji), dzisiejsze VA jako pasmo. Okno kroczące jest pokazane dopiero, gdy ma komplet świec (rozgrzewka z 2 poprzednich dób). Wartość w świecy obejmuje tę świecę
-  // (w odtwarzaniu doba ucięta do świecy w widoku). Liczenie po stronie przeglądarki, przyrostowo (dodaj / odejmij świecę), wynik w pamięci podręcznej do czasu zmiany danych. Opis, nie sygnał.
+  // oraz dla dzisiejszego VA (profil bieżącej doby DA od 23:00 PL, narastająco). Na wykresie M5 bieżącej doby: POC (gruba linia), mid = (VAH+VAL)/2 (cienka kropkowana) i VAH / VAL (kreskowane) każdego okna
+  // w KAŻDEJ świecy; przy włączonym VAH/VAL pasmo VA w kolorze okna (półprzezroczyste). Mid ma osobny przełącznik; przy włączeniu VAH/VAL mid tego okna włącza się sam. Wartość w świecy obejmuje tę świecę
+  // (w odtwarzaniu doba ucięta do świecy w widoku). Liczenie po stronie przeglądarki, przyrostowo, wynik w pamięci podręcznej. Tylko wersja wewnętrzna (nie Nauka). Opis, nie sygnał.
   { const box = $('vmWin'); if (box) { if (window.DAF_LOCK === 'nauka') S.vmw = false; box.hidden = !S.vmw;
     if (S.vmw) {
       const WINS = [[60, '60 min', '--r60'], [90, '90 min', '--r90'], [120, '120 min', '--r120'], [150, '150 min', '--vm150'], [180, '180 min', '--r180'], [240, '240 min', '--r240'], [1440, '24 h', '--vm24']];
-      const O_ = S.vmO || (S.vmO = {}); for (const [m] of WINS) if (!O_['w' + m]) O_['w' + m] = {p: true, v: false};
-      if (S.vmD == null) S.vmD = true;
-      const Qn = v => Q(Math.floor(v / TK + 1e-9) * TK), f_ = v => v == null ? '–' : (+v).toFixed(DEC).replace('.', ',');
+      const O_ = S.vmO || (S.vmO = {}); for (const [m] of WINS) { if (!O_['w' + m]) O_['w' + m] = {p: true, v: false, m: false}; if (O_['w' + m].m == null) O_['w' + m].m = false; }
+      if (S.vmD == null) S.vmD = true; if (S.vmM == null) S.vmM = !!S.vmD;
+      const Qn = v => Q(Math.floor(v / TK + 1e-9) * TK), f_ = v => v == null ? '–' : (+v).toFixed(DEC).replace('.', ','), midOf = v => v ? (v.h + v.l) / 2 : null;
       const ds = Object.keys(DATA).sort(), j = ds.indexOf(S.day), all = ds.slice(Math.max(0, j - 2), j + 1), CV = DATA[S.day];
       const ckey = [INST, S.day, TK, DEC, all.length, CV.boxes.length, (CV.cells || []).length, CV.boxes.length ? CV.boxes[CV.boxes.length - 1][0] : '', Number.isFinite(RLd) ? RLd : 'x'].join('|');
       let C = (window._vmC && window._vmC.key === ckey) ? window._vmC.v : null;
@@ -3947,55 +3947,69 @@ function render(keep) {
       if (n < 3) { $('vmWinPx').textContent = INST + ' · ' + S.day; $('vmWinB').innerHTML = '<p class="note" style="padding:10px">Za mało świec M5 w tej sesji.</p>'; }
       else {
         const on = (m, k) => !!O_['w' + m][k];
-        let hi = -Infinity, lo = Infinity; for (const p of PT) { hi = Math.max(hi, p.h); lo = Math.min(lo, p.l); if (S.vmD && p.dz) { hi = Math.max(hi, p.dz.h); lo = Math.min(lo, p.dz.l); }
-          WINS.forEach(([m], w) => { const v = p.w[w]; if (!v) return; if (on(m, 'p')) { hi = Math.max(hi, v.p); lo = Math.min(lo, v.p); } if (on(m, 'v')) { hi = Math.max(hi, v.h); lo = Math.min(lo, v.l); } }); }
+        let hi = -Infinity, lo = Infinity; for (const p of PT) { hi = Math.max(hi, p.h); lo = Math.min(lo, p.l); if ((S.vmD || S.vmM) && p.dz) { if (S.vmD) { hi = Math.max(hi, p.dz.h); lo = Math.min(lo, p.dz.l); } else { const md = midOf(p.dz); hi = Math.max(hi, md); lo = Math.min(lo, md); } }
+          WINS.forEach(([m], w) => { const v = p.w[w]; if (!v) return; if (on(m, 'p')) { hi = Math.max(hi, v.p); lo = Math.min(lo, v.p); } if (on(m, 'v')) { hi = Math.max(hi, v.h); lo = Math.min(lo, v.l); } else if (on(m, 'm')) { const md = midOf(v); hi = Math.max(hi, md); lo = Math.min(lo, md); } }); }
         const pad = (hi - lo) * .04 || TK; hi += pad; lo -= pad;
         const Wd = 1080, Hd = 460, x0 = 56, x1 = Wd - 66, y0 = 14, y1 = Hd - 30, st = (x1 - x0) / (n - 1), xs = q => x0 + q * st, ys = v => y1 - (v - lo) / ((hi - lo) || 1) * (y1 - y0);
         const stair = get => { let d = '', prev = false; PT.forEach((p, q) => { const v = get(p); if (v == null) { prev = false; return; } const a = Math.max(x0, xs(q) - st / 2), b = Math.min(x1, xs(q) + st / 2), y = ys(v).toFixed(1); d += prev ? `L${a.toFixed(1)},${y}L${b.toFixed(1)},${y}` : `M${a.toFixed(1)},${y}L${b.toFixed(1)},${y}`; prev = true; }); return d; };
+        const band = get => { let out = '', seg = []; const flush = () => { if (seg.length) { out += seg.map(([a, b, h], i) => `${i ? 'L' : 'M'}${a.toFixed(1)},${ys(h).toFixed(1)}L${b.toFixed(1)},${ys(h).toFixed(1)}`).join('') + seg.slice().reverse().map(([a, b, , l]) => `L${b.toFixed(1)},${ys(l).toFixed(1)}L${a.toFixed(1)},${ys(l).toFixed(1)}`).join('') + 'Z'; } seg = []; };
+          PT.forEach((p, q) => { const v = get(p); if (!v) { flush(); return; } seg.push([Math.max(x0, xs(q) - st / 2), Math.min(x1, xs(q) + st / 2), v.h, v.l]); }); flush(); return out; };
         let svg = `<svg viewBox="0 0 ${Wd} ${Hd}" width="100%" role="img" aria-label="Migracja VA i POC, okna kroczące i dzisiejsze VA" style="font:11px var(--mono, monospace);cursor:crosshair" id="vmSvg"${xhA({x0, x1, y0, y1, v0: lo, v1: hi, f: 'p', ys: 'l', xm: 'p', xl: PT.map(p => p.t).join('|')})}>`;
         for (let g = 0; g <= 6; g++) { const v = lo + (hi - lo) * g / 6; svg += `<line x1="${x0}" x2="${x1}" y1="${ys(v).toFixed(1)}" y2="${ys(v).toFixed(1)}" stroke="${css('--line')}" stroke-width=".6"/><text x="${x0 - 6}" y="${(ys(v) + 4).toFixed(1)}" text-anchor="end" fill="${css('--mut')}">${f_(v)}</text>`; }
         PT.forEach((p, q) => { if (p.t.slice(3) === '00' && (+p.t.slice(0, 2)) % (n > 150 ? 2 : 1) === 0) svg += `<line x1="${xs(q).toFixed(1)}" x2="${xs(q).toFixed(1)}" y1="${y0}" y2="${y1}" stroke="${css('--line')}" stroke-width=".5"/><text x="${xs(q).toFixed(1)}" y="${Hd - 14}" text-anchor="middle" fill="${css('--mut')}">${p.t.slice(0, 5)}</text>`; });
-        // dzisiejsze VA: pasmo + POC (kropkowana)
-        if (S.vmD) { const up = [], dn = []; let seg = [], out = ''; const flush = () => { if (seg.length) { out += seg.map(([a, b, h], i) => `${i ? 'L' : 'M'}${a.toFixed(1)},${ys(h).toFixed(1)}L${b.toFixed(1)},${ys(h).toFixed(1)}`).join('') + seg.slice().reverse().map(([a, b, , l]) => `L${b.toFixed(1)},${ys(l).toFixed(1)}L${a.toFixed(1)},${ys(l).toFixed(1)}`).join('') + 'Z'; } seg = []; };
-          PT.forEach((p, q) => { if (!p.dz) { flush(); return; } seg.push([Math.max(x0, xs(q) - st / 2), Math.min(x1, xs(q) + st / 2), p.dz.h, p.dz.l]); }); flush();
-          svg += `<path d="${out}" fill="${css('--va')}" fill-opacity=".16" stroke="none"/><path d="${stair(p => p.dz && p.dz.h)}" fill="none" stroke="${css('--va')}" stroke-width="1" opacity=".8"/><path d="${stair(p => p.dz && p.dz.l)}" fill="none" stroke="${css('--va')}" stroke-width="1" opacity=".8"/><path d="${stair(p => p.dz && p.dz.p)}" fill="none" stroke="${css('--poc')}" stroke-width="1.6" stroke-dasharray="2 3"/>`; }
+        // pasma VA (najpierw dłuższe okna, potem krótsze, na wierzchu dziś) – półprzezroczyste, żeby nachodzące zakresy i świece były czytelne
+        for (let w = WINS.length - 1; w >= 0; w--) { const [m, , tok] = WINS[w], c = css(tok); if (on(m, 'v')) svg += `<path d="${band(p => p.w[w])}" fill="${c}" fill-opacity=".12" stroke="none"/>`; }
+        if (S.vmD) svg += `<path d="${band(p => p.dz)}" fill="${css('--va')}" fill-opacity=".14" stroke="none"/>`;
         // świece M5
         PT.forEach((p, q) => { const col = p.c >= p.o ? css('--buy') : css('--sell'), w = Math.max(1, st * .55), X = xs(q).toFixed(1);
           svg += `<line x1="${X}" x2="${X}" y1="${ys(p.h).toFixed(1)}" y2="${ys(p.l).toFixed(1)}" stroke="${col}" stroke-width=".8" opacity=".75"/><rect x="${(xs(q) - w / 2).toFixed(1)}" y="${ys(Math.max(p.o, p.c)).toFixed(1)}" width="${w.toFixed(1)}" height="${Math.max(.8, Math.abs(ys(p.o) - ys(p.c))).toFixed(1)}" fill="${col}" opacity=".75"/>`; });
-        // linie okien: VAH / VAL cienkie kreskowane, POC gruba ciągła
+        // VAH / VAL kreskowane, mid kropkowana (cieńsza), POC gruba ciągła
+        if (S.vmD) svg += `<path d="${stair(p => p.dz && p.dz.h)}" fill="none" stroke="${css('--va')}" stroke-width="1" opacity=".8"/><path d="${stair(p => p.dz && p.dz.l)}" fill="none" stroke="${css('--va')}" stroke-width="1" opacity=".8"/>`;
+        if (S.vmM) svg += `<g><title>dziś: mid (środek VA)</title><path d="${stair(p => midOf(p.dz))}" fill="none" stroke="${css('--va')}" stroke-width="1.25" stroke-dasharray="2 3"/></g>`;
+        if (S.vmD) svg += `<path d="${stair(p => p.dz && p.dz.p)}" fill="none" stroke="${css('--poc')}" stroke-width="1.6" stroke-dasharray="2 3"/>`;
         WINS.forEach(([m, nm, tok]) => { const w = WINS.findIndex(z => z[0] === m), c = css(tok), wd = m === 1440 ? 2.6 : 2.1;
           if (on(m, 'v')) svg += `<g><title>${nm}: VAH / VAL</title><path d="${stair(p => p.w[w] && p.w[w].h)}" fill="none" stroke="${c}" stroke-width="1" stroke-dasharray="5 3" opacity=".85"/><path d="${stair(p => p.w[w] && p.w[w].l)}" fill="none" stroke="${c}" stroke-width="1" stroke-dasharray="5 3" opacity=".85"/></g>`;
+          if (on(m, 'm')) svg += `<g><title>${nm}: mid (VAH+VAL)/2</title><path d="${stair(p => midOf(p.w[w]))}" fill="none" stroke="${c}" stroke-width="1.25" stroke-dasharray="2 3"/></g>`;
           if (on(m, 'p')) svg += `<g><title>${nm}: POC</title><path d="${stair(p => p.w[w] && p.w[w].p)}" fill="none" stroke="${c}" stroke-width="${wd}" stroke-linejoin="round"/></g>`; });
-        // etykiety z prawej (ostatnia świeca): nazwa okna + strzałka POC vs 15 min temu, rozsunięte
-        { const lq = n - 1, pq = Math.max(0, lq - 3), L = []; WINS.forEach(([m, nm, tok], w) => { const a = PT[lq].w[w], b = PT[pq].w[w]; if (!a) return; if (on(m, 'p')) L.push({y: ys(a.p), tx: nm.replace(' min', '') + ' POC ' + (b ? (a.p > b.p + 1e-9 ? '↑' : a.p < b.p - 1e-9 ? '↓' : '→') : ''), c: css(tok)}); });
-          if (S.vmD && PT[lq].dz) { const a = PT[lq].dz, b = PT[pq].dz; L.push({y: ys(a.p), tx: 'dziś POC ' + (b ? (a.p > b.p + 1e-9 ? '↑' : a.p < b.p - 1e-9 ? '↓' : '→') : ''), c: css('--poc')}); }
+        // etykiety z prawej (ostatnia świeca), rozsunięte
+        { const lq = n - 1, pq = Math.max(0, lq - 3), arrT = (a, b) => b == null || a == null ? '' : (a > b + 1e-9 ? ' ↑' : a < b - 1e-9 ? ' ↓' : ' →'), L = [];
+          WINS.forEach(([m, nm, tok], w) => { const a = PT[lq].w[w], b = PT[pq].w[w], c = css(tok), lab = nm.replace(' min', ''); if (!a) return;
+            if (on(m, 'p')) L.push({y: ys(a.p), tx: lab + ' POC' + arrT(a.p, b && b.p), c});
+            if (on(m, 'm')) L.push({y: ys(midOf(a)), tx: lab + ' mid' + arrT(midOf(a), midOf(b)), c}); });
+          if (S.vmD && PT[lq].dz) { const a = PT[lq].dz, b = PT[pq].dz; L.push({y: ys(a.p), tx: 'dziś POC' + arrT(a.p, b && b.p), c: css('--poc')}); }
+          if (S.vmM && PT[lq].dz) { const a = PT[lq].dz, b = PT[pq].dz; L.push({y: ys(midOf(a)), tx: 'dziś mid' + arrT(midOf(a), midOf(b)), c: css('--va')}); }
           L.sort((a, b) => a.y - b.y); for (let i = 1; i < L.length; i++) if (L[i].y - L[i - 1].y < 11) L[i].y = L[i - 1].y + 11;
           for (const z of L) svg += `<text x="${x1 + 4}" y="${(z.y + 3).toFixed(1)}" font-size="10" font-weight="700" fill="${z.c}">${z.tx}</text>`; }
-        PT.forEach((p, q) => { const tt = `${p.t}` + (S.vmD && p.dz ? ` · dziś: VAH ${f_(p.dz.h)} POC ${f_(p.dz.p)} VAL ${f_(p.dz.l)}` : '') + WINS.map(([m, nm], w) => { const v = p.w[w]; return v && (on(m, 'p') || on(m, 'v')) ? ` · ${nm}: ${on(m, 'v') ? 'VAH ' + f_(v.h) + ' ' : ''}POC ${f_(v.p)}${on(m, 'v') ? ' VAL ' + f_(v.l) : ''}` : ''; }).join('');
+        PT.forEach((p, q) => { const fmt = (nm, v, showV, showM, showP) => { if (!v || !(showV || showM || showP)) return ''; let s = ` · ${nm}:`; if (showV) s += ` VAH ${f_(v.h)}`; if (showM) s += ` mid ${f_(midOf(v))}`; if (showP) s += ` POC ${f_(v.p)}`; if (showV) s += ` VAL ${f_(v.l)}`; return s; };
+          const tt = `${p.t}` + fmt('dziś', p.dz, S.vmD, S.vmM, S.vmD) + WINS.map(([m, nm], w) => fmt(nm, p.w[w], on(m, 'v'), on(m, 'm'), on(m, 'p'))).join('');
           svg += `<rect x="${(xs(q) - st / 2).toFixed(1)}" y="${y0}" width="${st.toFixed(2)}" height="${y1 - y0}" fill="transparent" data-vmq="${q}"><title>${tt}</title></rect>`; });
         svg += `</svg>`;
-        // tabela: stan w ostatniej świece (albo pod kursorem): położenie POC okna względem dzisiejszego VA i kierunek migracji vs 15 min (3 świece) wcześniej
+        // tabela: stan w ostatniej świecy (albo pod kursorem)
         const arr = d => d == null ? '–' : d > 1e-9 ? `<span class="vmu">↑ +${f_(d)}</span>` : d < -1e-9 ? `<span class="vmd">↓ −${f_(-d)}</span>` : '<span class="mut">→ 0</span>';
         const place = (poc, dz) => !dz ? '<span class="mut">–</span>' : poc > dz.h + 1e-9 ? '<span class="vmu">▲ nad VAH</span>' : poc < dz.l - 1e-9 ? '<span class="vmd">▼ pod VAL</span>' : '● w VA';
-        const rowsAt = q => { const p = PT[q], pr = PT[Math.max(0, q - 3)], dz = p.dz, dif = (a, b, k) => a && b ? a[k] - b[k] : null;
-          let h = `<tr class="vmt"><td><i class="vmsw" style="background:${css('--poc')}"></i>dziś (doba)</td><td>${dz ? f_(dz.p) : '–'}</td><td>${dz ? f_(dz.h) : '–'}</td><td>${dz ? f_(dz.l) : '–'}</td><td>—</td><td>${arr(dif(dz, pr.dz, 'p'))}</td><td>${arr(dif(dz, pr.dz, 'h'))}</td><td>${arr(dif(dz, pr.dz, 'l'))}</td></tr>`;
-          WINS.forEach(([m, nm, tok], w) => { const a = p.w[w], b = pr.w[w]; h += a ? `<tr><td><i class="vmsw" style="background:${css(tok)}"></i>${nm}</td><td>${f_(a.p)}</td><td>${f_(a.h)}</td><td>${f_(a.l)}</td><td>${place(a.p, dz)}</td><td>${arr(dif(a, b, 'p'))}</td><td>${arr(dif(a, b, 'h'))}</td><td>${arr(dif(a, b, 'l'))}</td></tr>` : `<tr><td><i class="vmsw" style="background:${css(tok)}"></i>${nm}</td><td colspan="7" class="mut" style="text-align:left">za mało świec w oknie</td></tr>`; });
+        const row = (name, tok, a, b, vsDz) => { const md = midOf(a), m0 = midOf(b), dif = (x, y, k) => x && y ? (k === 'm' ? midOf(x) - midOf(y) : x[k] - y[k]) : null;
+          return `<tr${name.indexOf('dziś') === 0 ? ' class="vmt"' : ''}><td><i class="vmsw" style="background:${css(tok)}"></i>${name}</td><td>${a ? f_(a.p) : '–'}</td><td>${a ? f_(md) : '–'}</td><td>${a ? f_(a.h) : '–'}</td><td>${a ? f_(a.l) : '–'}</td><td>${vsDz && a ? place(a.p, vsDz) : '—'}</td><td>${arr(dif(a, b, 'p'))}</td><td>${arr(dif(a, b, 'm'))}</td><td>${arr(dif(a, b, 'h'))}</td><td>${arr(dif(a, b, 'l'))}</td></tr>`; };
+        const rowsAt = q => { const p = PT[q], pr = PT[Math.max(0, q - 3)];
+          let h = row('dziś (doba)', '--poc', p.dz, pr.dz, null);
+          WINS.forEach(([m, nm, tok], w) => { if (!p.w[w]) h += `<tr><td><i class="vmsw" style="background:${css(tok)}"></i>${nm}</td><td colspan="9" class="mut" style="text-align:left">za mało świec w oknie</td></tr>`; else h += row(nm, tok, p.w[w], pr.w[w], p.dz); });
           return h; };
-        const ctl = `<div class="vmc"><span class="seg"><button id="vmAll1">wszystko wł.</button><button id="vmAll0">wszystko wył.</button><button id="vmPoc">same POC</button><button id="vmVa">same VAH/VAL</button></span><label class="chk"><input type="checkbox" id="vmDz" ${S.vmD ? 'checked' : ''}> <i class="vmsw" style="background:${css('--va')}"></i> dzisiejsze VA (pasmo + POC)</label></div>`
-          + `<div class="vmc">${WINS.map(([m, nm, tok]) => `<span class="vmg"><i class="vmsw" style="background:${css(tok)}"></i><b>${nm}</b> <label class="chk"><input type="checkbox" data-vmp="${m}" ${on(m, 'p') ? 'checked' : ''}> POC</label><label class="chk"><input type="checkbox" data-vmv="${m}" ${on(m, 'v') ? 'checked' : ''}> VAH/VAL</label></span>`).join('')}</div>`;
+        const ctl = `<div class="vmc"><span class="seg"><button id="vmAll1">wszystko wł.</button><button id="vmAll0">wszystko wył.</button><button id="vmPoc">same POC</button><button id="vmVa">same VAH/VAL</button></span><label class="chk"><input type="checkbox" id="vmDz" ${S.vmD ? 'checked' : ''}> <i class="vmsw" style="background:${css('--va')}"></i> dzisiejsze VA (pasmo + POC)</label><label class="chk"><input type="checkbox" id="vmMid" ${S.vmM ? 'checked' : ''}> <i class="vmsw vmmid" style="border-color:${css('--va')}"></i> mid dziś</label></div>`
+          + `<div class="vmc">${WINS.map(([m, nm, tok]) => `<span class="vmg"><i class="vmsw" style="background:${css(tok)}"></i><b>${nm}</b> <label class="chk"><input type="checkbox" data-vmp="${m}" ${on(m, 'p') ? 'checked' : ''}> POC</label><label class="chk"><input type="checkbox" data-vmv="${m}" ${on(m, 'v') ? 'checked' : ''}> VAH/VAL</label><label class="chk"><input type="checkbox" data-vmm="${m}" ${on(m, 'm') ? 'checked' : ''}> mid</label></span>`).join('')}</div>`;
         $('vmWinPx').innerHTML = `${INST} · sesja ${S.day.slice(8)}.${S.day.slice(5, 7)} · M5${Number.isFinite(RL) ? ' · do ' + LT : ''}`;
         $('vmWinB').innerHTML = ctl + svg
           + `<div class="dls" style="border-bottom:0;padding-bottom:0"><span>Stan: <b id="vmAt">${PT[n - 1].t}</b> <span class="mutd">(najedź na wykres – tabela pokaże wybraną świecę)</span></span></div>`
-          + `<table class="vmtab"><thead><tr><th>Okno</th><th>POC</th><th>VAH</th><th>VAL</th><th>POC vs dzisiejsze VA</th><th>Δ POC / 15 min</th><th>Δ VAH / 15 min</th><th>Δ VAL / 15 min</th></tr></thead><tbody id="vmTb">${rowsAt(n - 1)}</tbody></table>`
-          + `<p class="note">VA 70% i POC z wolumenu flex DA (krok ceny instrumentu), metoda jak w oknie „Cena 10 sesji z profilami”. Okna kroczące: ostatnie 60 / 90 / 120 / 150 / 180 / 240 min (12–48 świec M5, wstecz od bieżącej świecy włącznie) i 24 h (288 świec); pokazane od świecy, w której mają komplet danych (rozgrzewka z 2 poprzednich dób). Dzisiejsze VA = profil bieżącej doby DA od 23:00 PL, narastająco (pasmo od 6. świecy). POC okna względem dzisiejszego VA: ▲ nad VAH / ● w VA / ▼ pod VAL. Strzałki = zmiana względem 15 min (3 świece M5) wcześniej. Linie: gruba = POC, kreskowane = VAH / VAL. Opis stanu profilu, nie sygnał.</p>`;
+          + `<table class="vmtab"><thead><tr><th>Okno</th><th>POC</th><th>Mid</th><th>VAH</th><th>VAL</th><th>POC vs dzisiejsze VA</th><th>Δ POC / 15 min</th><th>Δ mid / 15 min</th><th>Δ VAH / 15 min</th><th>Δ VAL / 15 min</th></tr></thead><tbody id="vmTb">${rowsAt(n - 1)}</tbody></table>`
+          + `<p class="note">VA 70% i POC z wolumenu flex DA (krok ceny instrumentu), metoda jak w oknie „Cena 10 sesji z profilami”. Okna kroczące: ostatnie 60 / 90 / 120 / 150 / 180 / 240 min (12–48 świec M5, wstecz od bieżącej świecy włącznie) i 24 h (288 świec); pokazane od świecy, w której mają komplet danych (rozgrzewka z 2 poprzednich dób). Dzisiejsze VA = profil bieżącej doby DA od 23:00 PL, narastająco (pasmo od 6. świecy). Mid = (VAH+VAL)/2, cienka kropkowana linia w kolorze okna; osobny przełącznik, przy włączeniu VAH/VAL mid tego zakresu włącza się sam. Włączone VAH/VAL wypełnia pasmo w kolorze okna (półprzezroczyście). POC okna względem dzisiejszego VA: ▲ nad VAH / ● w VA / ▼ pod VAL. Strzałki = zmiana względem 15 min (3 świece M5) wcześniej. Linie: gruba = POC, kropkowana = mid, kreskowane = VAH / VAL. Opis stanu profilu, nie sygnał.</p>`;
         const tb = $('vmTb'), at = $('vmAt'), sv = $('vmSvg');
         sv.addEventListener('mousemove', e => { const r = e.target.closest && e.target.closest('rect[data-vmq]'); if (!r) return; const q = +r.dataset.vmq; tb.innerHTML = rowsAt(q); at.textContent = PT[q].t; });
         sv.addEventListener('mouseleave', () => { tb.innerHTML = rowsAt(n - 1); at.textContent = PT[n - 1].t; });
-        const setAll = (p, v, d) => { for (const [m] of WINS) { O_['w' + m].p = p; O_['w' + m].v = v; } if (d != null) S.vmD = d; save(); render(true); };
-        $('vmAll1').onclick = () => setAll(true, true, true); $('vmAll0').onclick = () => setAll(false, false, false); $('vmPoc').onclick = () => setAll(true, false); $('vmVa').onclick = () => setAll(false, true);
-        $('vmDz').onchange = e => { S.vmD = e.target.checked; save(); render(true); };
+        const setAll = (p, v, d, m) => { for (const [mm] of WINS) { O_['w' + mm].p = p; O_['w' + mm].v = v; O_['w' + mm].m = m; } if (d != null) S.vmD = d; if (m != null) S.vmM = m; save(); render(true); };
+        $('vmAll1').onclick = () => setAll(true, true, true, true); $('vmAll0').onclick = () => setAll(false, false, false, false); $('vmPoc').onclick = () => setAll(true, false, null, false); $('vmVa').onclick = () => setAll(false, true, null, true);
+        $('vmDz').onchange = e => { S.vmD = e.target.checked; if (S.vmD) S.vmM = true; save(); render(true); };
+        $('vmMid').onchange = e => { S.vmM = e.target.checked; save(); render(true); };
         box.querySelectorAll('[data-vmp]').forEach(b => b.onchange = () => { O_['w' + b.dataset.vmp].p = b.checked; save(); render(true); });
-        box.querySelectorAll('[data-vmv]').forEach(b => b.onchange = () => { O_['w' + b.dataset.vmv].v = b.checked; save(); render(true); });
+        box.querySelectorAll('[data-vmv]').forEach(b => b.onchange = () => { O_['w' + b.dataset.vmv].v = b.checked; if (b.checked) O_['w' + b.dataset.vmv].m = true; save(); render(true); });
+        box.querySelectorAll('[data-vmm]').forEach(b => b.onchange = () => { O_['w' + b.dataset.vmm].m = b.checked; save(); render(true); });
       }
     } } }
   // v1.3 okno „Profile sesji”: profile wolumenu 5 poprzednich sesji i bieżącej (do świecy w widoku), noc (do startu sesji kasowej) jaśniej, sesja kasowa ciemniej;
