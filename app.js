@@ -3913,7 +3913,7 @@ function render(keep) {
       box.querySelectorAll('#lnTf button').forEach(b => b.onclick = () => { S.lnTf = b.dataset.v; save(); render(true); });
       box.querySelectorAll('[data-lno]').forEach(b => b.onchange = () => { S.lnO[b.dataset.lno] = b.checked; save(); render(true); });
     } } }
-  // v2.23+hvn okno „Migracja VA” (PODGLĄD v3, 05.12.2026): VA 70% / POC jak wcześniej, plus HVN wokół POC i skalowanie okna.
+  // v2.23+hvn+fix okno „Migracja VA” (PODGLĄD v4, 05.12.2026): VA 70% / POC / mid / HVN jak v3, poprawka nachodzenia wykresu na tabelę.
   // HVN wokół POC = ciągły odcinek profilu zawierający bieg POC, w obie strony dopóki wolumen biegu ≥ 80% wolumenu POC
   // (ten sam próg co strefy HVN w funkcji nodes() footprintu DA Flow; tu na surowym profilu okna, bez wygładzania i bez ucinania na LVN).
   // Pasmo HVN: kreskowanie ukośne w kolorze zakresu, inne niż wypełnienie VA. Osobny checkbox HVN (domyślnie wył.) i przycisk „wszystkie HVN”.
@@ -3925,11 +3925,42 @@ function render(keep) {
       const O_ = S.vmO || (S.vmO = {}); for (const [m] of WINS) { if (!O_['w' + m]) O_['w' + m] = {p: true, v: false, m: false, n: false}; if (O_['w' + m].m == null) O_['w' + m].m = false; if (O_['w' + m].n == null) O_['w' + m].n = false; }
       if (S.vmD == null) S.vmD = true; if (S.vmM == null) S.vmM = !!S.vmD; if (S.vmN == null) S.vmN = false;
       const Qn = v => Q(Math.floor(v / TK + 1e-9) * TK), f_ = v => v == null ? '–' : (+v).toFixed(DEC).replace('.', ','), midOf = v => v ? (v.h + v.l) / 2 : null;
-      // przywróć rozmiar / pełny ekran (przed pomiarem wykresu)
+      const capVmSz = sz => {
+        if (!sz || !Number.isFinite(+sz.w) || !Number.isFinite(+sz.h)) return null;
+        const maxW = Math.max(640, (window.innerWidth || 1200) - 16), maxH = Math.max(360, (window.innerHeight || 800) - 16);
+        const w = Math.round(Math.min(Math.max(+sz.w, Math.min(720, maxW)), maxW));
+        const h = Math.round(Math.min(Math.max(+sz.h, Math.min(440, maxH)), maxH));
+        if (w < 600 || h < 320) return null;
+        return {w, h};
+      };
+      // przywróć rozmiar / pełny ekran (przed pomiarem wykresu); stale / zbyt duże S.vmSz obcinamy do viewportu
       if (S.vmFull) { box.classList.add('wfull'); const fb = [...box.querySelectorAll('.vawh .cpw')].find(z => z.textContent === '⛶' || z.textContent === '🗗'); if (fb) { fb.textContent = '🗗'; fb.title = 'Zmniejsz do okna (Esc)'; } }
       else { box.classList.remove('wfull'); const fb = [...box.querySelectorAll('.vawh .cpw')].find(z => z.textContent === '⛶' || z.textContent === '🗗'); if (fb) { fb.textContent = '⛶'; fb.title = 'Na całą stronę (Esc – powrót)'; } }
-      if (!S.vmFull && S.vmSz && S.vmSz.w >= 720 && S.vmSz.h >= 440) { box.style.width = S.vmSz.w + 'px'; box.style.height = S.vmSz.h + 'px'; box.classList.add('vmsz'); }
-      else if (!S.vmFull) { box.style.width = ''; box.style.height = ''; box.classList.remove('vmsz'); }
+      if (!S.vmFull) {
+        const sz = capVmSz(S.vmSz);
+        if (sz) {
+          if (S.vmSz && (sz.w !== S.vmSz.w || sz.h !== S.vmSz.h)) { S.vmSz = sz; save(); }
+          box.style.width = sz.w + 'px'; box.style.height = sz.h + 'px'; box.classList.add('vmsz');
+          const topNow = parseFloat(box.style.top);
+          const top0 = Number.isFinite(topNow) ? topNow : (box.getBoundingClientRect().top || 130);
+          if (top0 + sz.h > (window.innerHeight || 0) - 8) box.style.top = Math.max(8, (window.innerHeight || sz.h) - 8 - sz.h) + 'px';
+          const leftNow = parseFloat(box.style.left);
+          const left0 = Number.isFinite(leftNow) ? leftNow : (box.getBoundingClientRect().left || 0);
+          if (left0 + sz.w > (window.innerWidth || 0) - 8) box.style.left = Math.max(8, (window.innerWidth || sz.w) - 8 - sz.w) + 'px';
+        } else { box.style.width = ''; box.style.height = ''; box.classList.remove('vmsz'); }
+      }
+      if (!S.vmFull) {
+        const pad = 8, vh = window.innerHeight || 800, vw = window.innerWidth || 1200;
+        const r = box.getBoundingClientRect();
+        let top = r.top, left = r.left, h = r.height, w = r.width;
+        if (h > vh - 2 * pad) { /* height capped by CSS; just pin to the top padding */ top = pad; }
+        else if (top + h > vh - pad) top = Math.max(pad, vh - pad - h);
+        if (top < pad && h <= vh - 2 * pad) top = pad;
+        if (left + w > vw - pad) left = Math.max(pad, vw - pad - w);
+        if (left < pad) left = pad;
+        if (Math.abs(top - r.top) > 1) box.style.top = top + 'px';
+        if (Math.abs(left - r.left) > 1) box.style.left = left + 'px';
+      }
       const hasH = box.classList.contains('wfull') || box.classList.contains('vmsz'), bodyW = ($('vmWinB') && $('vmWinB').clientWidth) || 1088, bodyH = ($('vmWinB') && $('vmWinB').clientHeight) || 0;
       const ds = Object.keys(DATA).sort(), j = ds.indexOf(S.day), all = ds.slice(Math.max(0, j - 2), j + 1), CV = DATA[S.day];
       const ckey = [INST, S.day, TK, DEC, all.length, CV.boxes.length, (CV.cells || []).length, CV.boxes.length ? CV.boxes[CV.boxes.length - 1][0] : '', Number.isFinite(RLd) ? RLd : 'x', 'hvn80'].join('|');
@@ -3971,13 +4002,12 @@ function render(keep) {
           + `<div class="vmc">${WINS.map(([m, nm, tok]) => `<span class="vmg"><i class="vmsw" style="background:${css(tok)}"></i><b>${nm}</b> <label class="chk"><input type="checkbox" data-vmp="${m}" ${on(m, 'p') ? 'checked' : ''}> POC</label><label class="chk"><input type="checkbox" data-vmv="${m}" ${on(m, 'v') ? 'checked' : ''}> VAH/VAL</label><label class="chk"><input type="checkbox" data-vmm="${m}" ${on(m, 'm') ? 'checked' : ''}> mid</label><label class="chk"><input type="checkbox" data-vmn="${m}" ${on(m, 'n') ? 'checked' : ''}> HVN</label></span>`).join('')}</div>`;
         const pad = (hi - lo) * .04 || TK; hi += pad; lo -= pad;
         let Wd = Math.max(800, Math.round(bodyW - 8)), Hd = 460;
-        if (hasH) {
-        const footTmp = `<div class="dls" style="border-bottom:0;padding-bottom:0"><span>Stan: <b id="vmAt">${PT[n - 1].t}</b> <span class="mutd">(najedź na wykres – tabela pokaże wybraną świecę)</span></span></div>`
+        const footTmp = `<div id="vmFoot"><div class="dls" style="border-bottom:0;padding-bottom:0"><span>Stan: <b id="vmAt">${PT[n - 1].t}</b> <span class="mutd">(najedź na wykres – tabela pokaże wybraną świecę)</span></span></div>`
           + `<table class="vmtab"><thead><tr><th>Okno</th><th>POC</th><th>Mid</th><th>VAH</th><th>VAL</th><th>HVN góra / dół</th><th>POC vs dzisiejsze VA</th><th>Δ POC / 15 min</th><th>Δ mid / 15 min</th><th>Δ VAH / 15 min</th><th>Δ VAL / 15 min</th></tr></thead><tbody id="vmTb">${rowsAt(n - 1)}</tbody></table>`
-          + `<p class="note">VA 70% i POC z wolumenu flex DA (krok ceny instrumentu). HVN wokół POC = ciągły odcinek profilu z biegiem POC, w obie strony dopóki wolumen biegu wynosi co najmniej 80% wolumenu POC (próg jak strefy HVN w footprintcie DA Flow; tu na surowym profilu danego okna). Pasmo HVN jest kreskowane, VA – jednolite i półprzezroczyste. Mid = (VAH+VAL)/2. Okno można powiększyć przyciskiem ⛶ (cała strona, Esc przywraca) albo uchwytem w prawym dolnym rogu; wykres rysuje się w nowym rozmiarze, rozmiar jest zapamiętywany. Opis stanu profilu, nie sygnał.</p>`;
-          $('vmWinB').innerHTML = ctl + '<div id="vmMtmp" style="flex:1 1 auto;min-height:360px"></div>' + footTmp;
-          const m = $('vmMtmp'); if (m) { Wd = Math.max(800, Math.round(m.clientWidth || bodyW - 8)); Hd = Math.max(360, Math.round(m.clientHeight || 460)); }
-        }
+          + `<p class="note">VA 70% i POC z wolumenu flex DA (krok ceny instrumentu). HVN wokół POC = ciągły odcinek profilu z biegiem POC, w obie strony dopóki wolumen biegu wynosi co najmniej 80% wolumenu POC (próg jak strefy HVN w footprintcie DA Flow; tu na surowym profilu danego okna). Pasmo HVN jest kreskowane, VA – jednolite i półprzezroczyste. Mid = (VAH+VAL)/2. Okno można powiększyć przyciskiem ⛶ (cała strona, Esc przywraca) albo uchwytem w prawym dolnym rogu; wykres rysuje się w nowym rozmiarze, rozmiar jest zapamiętywany. Opis stanu profilu, nie sygnał.</p></div>`;
+        // zawsze mierz slot wykresu (domyślnie 460 px; w ciasnym oknie / viewportcie kurczy się, tabela zostaje pod spodem)
+        $('vmWinB').innerHTML = ctl + '<div id="vmMtmp" style="flex:1 1 460px;height:460px;min-height:240px"></div>' + footTmp;
+        { const m = $('vmMtmp'); if (m) { Wd = Math.max(640, Math.round(m.clientWidth || bodyW - 8)); Hd = Math.max(240, Math.round(m.clientHeight || 460)); } }
         const x0 = 56, x1 = Wd - 72, y0 = 14, y1 = Hd - 30, st = (x1 - x0) / (n - 1), xs = q => x0 + q * st, ys = v => y1 - (v - lo) / ((hi - lo) || 1) * (y1 - y0);
         const stair = get => { let d = '', prev = false; PT.forEach((p, q) => { const v = get(p); if (v == null) { prev = false; return; } const a = Math.max(x0, xs(q) - st / 2), b = Math.min(x1, xs(q) + st / 2), y = ys(v).toFixed(1); d += prev ? `L${a.toFixed(1)},${y}L${b.toFixed(1)},${y}` : `M${a.toFixed(1)},${y}L${b.toFixed(1)},${y}`; prev = true; }); return d; };
         const band = get => { let out = '', seg = []; const flush = () => { if (seg.length) { out += seg.map(([a, b, h], i) => `${i ? 'L' : 'M'}${a.toFixed(1)},${ys(h).toFixed(1)}L${b.toFixed(1)},${ys(h).toFixed(1)}`).join('') + seg.slice().reverse().map(([a, b, , l]) => `L${b.toFixed(1)},${ys(l).toFixed(1)}L${a.toFixed(1)},${ys(l).toFixed(1)}`).join('') + 'Z'; } seg = []; };
@@ -3985,7 +4015,7 @@ function render(keep) {
         const hvnB = get => { let out = '', seg = []; const flush = () => { if (seg.length) { out += seg.map(([a, b, h], i) => `${i ? 'L' : 'M'}${a.toFixed(1)},${ys(h).toFixed(1)}L${b.toFixed(1)},${ys(h).toFixed(1)}`).join('') + seg.slice().reverse().map(([a, b, , l]) => `L${b.toFixed(1)},${ys(l).toFixed(1)}L${a.toFixed(1)},${ys(l).toFixed(1)}`).join('') + 'Z'; } seg = []; };
           PT.forEach((p, q) => { const v = get(p); if (!v || v.nh == null) { flush(); return; } seg.push([Math.max(x0, xs(q) - st / 2), Math.min(x1, xs(q) + st / 2), v.nh, v.nl]); }); flush(); return out; };
         const defs = WINS.map(([m, , tok]) => `<pattern id="vmhvn${m}" patternUnits="userSpaceOnUse" width="6" height="6"><path d="M0 6L6 0" stroke="${css(tok)}" stroke-width="1.15"/></pattern>`).join('') + `<pattern id="vmhvndz" patternUnits="userSpaceOnUse" width="6" height="6"><path d="M0 6L6 0" stroke="${css('--poc')}" stroke-width="1.15"/></pattern>`;
-        let svg = `<svg viewBox="0 0 ${Wd} ${Hd}" width="100%" role="img" aria-label="Migracja VA, POC i HVN" style="font:11px var(--mono, monospace);cursor:crosshair" id="vmSvg"${xhA({x0, x1, y0, y1, v0: lo, v1: hi, f: 'p', ys: 'l', xm: 'p', xl: PT.map(p => p.t).join('|')})}><defs>${defs}</defs>`;
+        let svg = `<svg viewBox="0 0 ${Wd} ${Hd}" width="100%" height="100%" preserveAspectRatio="none" role="img" aria-label="Migracja VA, POC i HVN" style="display:block;width:100%;height:100%;overflow:hidden;font:11px var(--mono, monospace);cursor:crosshair" id="vmSvg"${xhA({x0, x1, y0, y1, v0: lo, v1: hi, f: 'p', ys: 'l', xm: 'p', xl: PT.map(p => p.t).join('|')})}><defs>${defs}</defs>`;
         for (let g = 0; g <= 6; g++) { const v = lo + (hi - lo) * g / 6; svg += `<line x1="${x0}" x2="${x1}" y1="${ys(v).toFixed(1)}" y2="${ys(v).toFixed(1)}" stroke="${css('--line')}" stroke-width=".6"/><text x="${x0 - 6}" y="${(ys(v) + 4).toFixed(1)}" text-anchor="end" fill="${css('--mut')}">${f_(v)}</text>`; }
         PT.forEach((p, q) => { if (p.t.slice(3) === '00' && (+p.t.slice(0, 2)) % (n > 150 ? 2 : 1) === 0) svg += `<line x1="${xs(q).toFixed(1)}" x2="${xs(q).toFixed(1)}" y1="${y0}" y2="${y1}" stroke="${css('--line')}" stroke-width=".5"/><text x="${xs(q).toFixed(1)}" y="${Hd - 14}" text-anchor="middle" fill="${css('--mut')}">${p.t.slice(0, 5)}</text>`; });
         for (let w = WINS.length - 1; w >= 0; w--) { const [m, , tok] = WINS[w], c = css(tok); if (on(m, 'v')) svg += `<path d="${band(p => p.w[w])}" fill="${c}" fill-opacity=".12" stroke="none"/>`; }
@@ -4011,17 +4041,25 @@ function render(keep) {
             if (on(m, 'n') && a.nh != null) { L.push({y: ys(a.nh), tx: lab + ' HVN↑', c}); L.push({y: ys(a.nl), tx: lab + ' HVN↓', c}); } });
           if (S.vmD && PT[lq].dz) { const a = PT[lq].dz, b = PT[pq].dz; L.push({y: ys(a.p), tx: 'dziś POC' + arrT(a.p, b && b.p), c: css('--poc')}); }
           if (S.vmM && PT[lq].dz) { const a = PT[lq].dz, b = PT[pq].dz; L.push({y: ys(midOf(a)), tx: 'dziś mid' + arrT(midOf(a), midOf(b)), c: css('--va')}); }
-          L.sort((a, b) => a.y - b.y); for (let i = 1; i < L.length; i++) if (L[i].y - L[i - 1].y < 11) L[i].y = L[i - 1].y + 11;
-          for (const z of L) svg += `<text x="${x1 + 4}" y="${(z.y + 3).toFixed(1)}" font-size="10" font-weight="700" fill="${z.c}">${z.tx}</text>`; }
+          const yMin = y0 + 8, yMax = Hd - 8, gap = 11;
+          L.sort((a, b) => a.y - b.y || a.tx.localeCompare(b.tx));
+          if (L.length) {
+            const span = (L.length - 1) * gap;
+            if (span <= yMax - yMin) {
+              for (let i = 1; i < L.length; i++) if (L[i].y < L[i - 1].y + gap) L[i].y = L[i - 1].y + gap;
+              if (L[L.length - 1].y > yMax) { const sh = L[L.length - 1].y - yMax; for (const z of L) z.y -= sh; }
+              if (L[0].y < yMin) { const sh = yMin - L[0].y; for (const z of L) z.y += sh; }
+            } else {
+              for (let i = 0; i < L.length; i++) L[i].y = yMin + i * (yMax - yMin) / Math.max(1, L.length - 1);
+            }
+          }
+          for (const z of L) svg += `<text x="${x1 + 4}" y="${z.y.toFixed(1)}" font-size="10" font-weight="700" fill="${z.c}">${z.tx}</text>`; }
         PT.forEach((p, q) => { const fmt = (nm, v, showV, showM, showP, showN) => { if (!v || !(showV || showM || showP || showN)) return ''; let s = ` · ${nm}:`; if (showV) s += ` VAH ${f_(v.h)}`; if (showM) s += ` mid ${f_(midOf(v))}`; if (showP) s += ` POC ${f_(v.p)}`; if (showV) s += ` VAL ${f_(v.l)}`; if (showN && v.nh != null) s += ` HVN ${f_(v.nh)}–${f_(v.nl)}`; return s; };
           const tt = `${p.t}` + fmt('dziś', p.dz, S.vmD, S.vmM, S.vmD, S.vmN) + WINS.map(([m, nm], w) => fmt(nm, p.w[w], on(m, 'v'), on(m, 'm'), on(m, 'p'), on(m, 'n'))).join('');
           svg += `<rect x="${(xs(q) - st / 2).toFixed(1)}" y="${y0}" width="${st.toFixed(2)}" height="${y1 - y0}" fill="transparent" data-vmq="${q}"><title>${tt}</title></rect>`; });
         svg += `</svg>`;
         $('vmWinPx').innerHTML = `${INST} · sesja ${S.day.slice(8)}.${S.day.slice(5, 7)} · M5${Number.isFinite(RL) ? ' · do ' + LT : ''}${hasH ? ' · powiększone' : ''}`;
-        $('vmWinB').innerHTML = ctl + `<div id="vmChart">${svg}</div>`
-          + `<div class="dls" style="border-bottom:0;padding-bottom:0"><span>Stan: <b id="vmAt">${PT[n - 1].t}</b> <span class="mutd">(najedź na wykres – tabela pokaże wybraną świecę)</span></span></div>`
-          + `<table class="vmtab"><thead><tr><th>Okno</th><th>POC</th><th>Mid</th><th>VAH</th><th>VAL</th><th>HVN góra / dół</th><th>POC vs dzisiejsze VA</th><th>Δ POC / 15 min</th><th>Δ mid / 15 min</th><th>Δ VAH / 15 min</th><th>Δ VAL / 15 min</th></tr></thead><tbody id="vmTb">${rowsAt(n - 1)}</tbody></table>`
-          + `<p class="note">VA 70% i POC z wolumenu flex DA (krok ceny instrumentu). HVN wokół POC = ciągły odcinek profilu z biegiem POC, w obie strony dopóki wolumen biegu wynosi co najmniej 80% wolumenu POC (próg jak strefy HVN w footprintcie DA Flow; tu na surowym profilu danego okna). Pasmo HVN jest kreskowane, VA – jednolite i półprzezroczyste. Mid = (VAH+VAL)/2. Okno można powiększyć przyciskiem ⛶ (cała strona, Esc przywraca) albo uchwytem w prawym dolnym rogu; wykres rysuje się w nowym rozmiarze, rozmiar jest zapamiętywany. Opis stanu profilu, nie sygnał.</p>`;
+        $('vmWinB').innerHTML = ctl + `<div id="vmChart" style="height:${Hd}px">${svg}</div>` + footTmp;
         const tb = $('vmTb'), at = $('vmAt'), sv = $('vmSvg');
         sv.addEventListener('mousemove', e => { const r = e.target.closest && e.target.closest('rect[data-vmq]'); if (!r) return; const q = +r.dataset.vmq; tb.innerHTML = rowsAt(q); at.textContent = PT[q].t; });
         sv.addEventListener('mouseleave', () => { tb.innerHTML = rowsAt(n - 1); at.textContent = PT[n - 1].t; });
@@ -4046,8 +4084,11 @@ function render(keep) {
             clearTimeout(tm);
             tm = setTimeout(() => {
               const user = box.classList.contains('wfull') || !!(box.style.width && box.style.height);
-              if (!box.classList.contains('wfull') && box.style.width && box.style.height) { const r = box.getBoundingClientRect(); if (r.width >= 720 && r.height >= 440) { S.vmSz = {w: Math.round(r.width), h: Math.round(r.height)}; save(); } }
-              if (!user) return;
+              if (!box.classList.contains('wfull') && box.style.width && box.style.height) {
+                const r = box.getBoundingClientRect();
+                const cap = capVmSz({w: Math.round(r.width), h: Math.round(r.height)});
+                if (cap) { S.vmSz = cap; save(); }
+              }
               const nw = Math.round((($('vmWinB') && $('vmWinB').clientWidth) || 0)), nh = Math.round((($('vmWinB') && $('vmWinB').clientHeight) || 0));
               if (Math.abs(nw - (box._vmLw || 0)) < 8 && Math.abs(nh - (box._vmLh || 0)) < 8) return;
               box._vmLw = nw; box._vmLh = nh; render(true);
