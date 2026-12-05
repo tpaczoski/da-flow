@@ -3913,17 +3913,19 @@ function render(keep) {
       box.querySelectorAll('#lnTf button').forEach(b => b.onclick = () => { S.lnTf = b.dataset.v; save(); render(true); });
       box.querySelectorAll('[data-lno]').forEach(b => b.onchange = () => { S.lnO[b.dataset.lno] = b.checked; save(); render(true); });
     } } }
-  // v2.23+hvn+fix okno „Migracja VA” (PODGLĄD v4, 05.12.2026): VA 70% / POC / mid / HVN jak v3, poprawka nachodzenia wykresu na tabelę.
+  // v2.23+atrh+linie+schody okno „Migracja VA” (PODGLĄD v5c, 05.12.2026): jak v5b, ale min/max ATR dla każdej godziny (schodki co 60 min, migracja zakresu).
   // HVN wokół POC = ciągły odcinek profilu zawierający bieg POC, w obie strony dopóki wolumen biegu ≥ 80% wolumenu POC
   // (ten sam próg co strefy HVN w funkcji nodes() footprintu DA Flow; tu na surowym profilu okna, bez wygładzania i bez ucinania na LVN).
   // Pasmo HVN: kreskowanie ukośne w kolorze zakresu, inne niż wypełnienie VA. Osobny checkbox HVN (domyślnie wył.) i przycisk „wszystkie HVN”.
   // Powiększenie: ⛶ na całą stronę (już w nagłówku, stan zapamiętywany) oraz uchwyt zmiany rozmiaru; wykres rysuje się w nowym rozmiarze, rozmiar w localStorage.
+  // ATR godzinowy: pasek 24 h w stopce (nie nachodzi na wykres/tabelę), przełącznik, stan S.vmAtr w localStorage.
+  // Linie ATR: dla każdej godziny w widoku max ≈ dołek + ATR_h, min ≈ szczyt − ATR_h (ATR_h = ost. 10 dni tej godziny). Odcinki od początku do końca godziny; bieżąca do prawej krawędzi. Schodki co 60 min z cienkimi pionowymi łącznikami. Pasmo (wypełnienie) szerokości 2·ATR − zakres; ≤ 0 = zanik. Etykiety tylko bieżąca (z szerokością pasma). Skala Y obejmuje tylko linie bieżącej godziny; starsze przycinane (clip). S.vmAtrL, S.vmAtrAll (domyślnie wszystkie).
   // Tylko wersja wewnętrzna (nie Nauka). Opis, nie sygnał.
   { const box = $('vmWin'); if (box) { if (window.DAF_LOCK === 'nauka') S.vmw = false; box.hidden = !S.vmw;
     if (S.vmw) {
       const WINS = [[60, '60 min', '--r60'], [90, '90 min', '--r90'], [120, '120 min', '--r120'], [150, '150 min', '--vm150'], [180, '180 min', '--r180'], [240, '240 min', '--r240'], [1440, '24 h', '--vm24']];
       const O_ = S.vmO || (S.vmO = {}); for (const [m] of WINS) { if (!O_['w' + m]) O_['w' + m] = {p: true, v: false, m: false, n: false}; if (O_['w' + m].m == null) O_['w' + m].m = false; if (O_['w' + m].n == null) O_['w' + m].n = false; }
-      if (S.vmD == null) S.vmD = true; if (S.vmM == null) S.vmM = !!S.vmD; if (S.vmN == null) S.vmN = false;
+      if (S.vmD == null) S.vmD = true; if (S.vmM == null) S.vmM = !!S.vmD; if (S.vmN == null) S.vmN = false; if (S.vmAtr == null) S.vmAtr = true; if (S.vmAtrL == null) S.vmAtrL = true; if (S.vmAtrAll == null) S.vmAtrAll = true; if (S.vmAtrH2 == null) S.vmAtrH2 = false;
       const Qn = v => Q(Math.floor(v / TK + 1e-9) * TK), f_ = v => v == null ? '–' : (+v).toFixed(DEC).replace('.', ','), midOf = v => v ? (v.h + v.l) / 2 : null;
       const capVmSz = sz => {
         if (!sz || !Number.isFinite(+sz.w) || !Number.isFinite(+sz.h)) return null;
@@ -3998,13 +4000,70 @@ function render(keep) {
           WINS.forEach(([m, nm, tok], w) => { if (!p.w[w]) h += `<tr><td><i class="vmsw" style="background:${css(tok)}"></i>${nm}</td><td colspan="10" class="mut" style="text-align:left">za mało świec w oknie</td></tr>`; else h += row(nm, tok, p.w[w], pr.w[w], p.dz); });
           return h; };
         const allN = S.vmN && WINS.every(([m]) => on(m, 'n'));
-        const ctl = `<div class="vmc"><span class="seg"><button id="vmAll1">wszystko wł.</button><button id="vmAll0">wszystko wył.</button><button id="vmPoc">same POC</button><button id="vmVa">same VAH/VAL</button><button id="vmHvnAll" aria-pressed="${allN}">wszystkie HVN</button></span><label class="chk"><input type="checkbox" id="vmDz" ${S.vmD ? 'checked' : ''}> <i class="vmsw" style="background:${css('--va')}"></i> dzisiejsze VA (pasmo + POC)</label><label class="chk"><input type="checkbox" id="vmMid" ${S.vmM ? 'checked' : ''}> <i class="vmsw vmmid" style="border-color:${css('--va')}"></i> mid dziś</label><label class="chk"><input type="checkbox" id="vmHvn" ${S.vmN ? 'checked' : ''}> <i class="vmsw vmhvn" style="color:${css('--poc')}"></i> HVN dziś</label></div>`
+        const ctl = `<div class="vmc"><span class="seg"><button id="vmAll1">wszystko wł.</button><button id="vmAll0">wszystko wył.</button><button id="vmPoc">same POC</button><button id="vmVa">same VAH/VAL</button><button id="vmHvnAll" aria-pressed="${allN}">wszystkie HVN</button></span><label class="chk"><input type="checkbox" id="vmDz" ${S.vmD ? 'checked' : ''}> <i class="vmsw" style="background:${css('--va')}"></i> dzisiejsze VA (pasmo + POC)</label><label class="chk"><input type="checkbox" id="vmMid" ${S.vmM ? 'checked' : ''}> <i class="vmsw vmmid" style="border-color:${css('--va')}"></i> mid dziś</label><label class="chk"><input type="checkbox" id="vmHvn" ${S.vmN ? 'checked' : ''}> <i class="vmsw vmhvn" style="color:${css('--poc')}"></i> HVN dziś</label><label class="chk" title="ATR każdej godziny zegarowej (czas PL): średni zakres high−low świecy H1 z ostatnich 10 dni handlowych, w których ta godzina jest w danych M5. Bieżąca godzina: dotychczasowy zakres / ATR."><input type="checkbox" id="vmAtrOn" ${S.vmAtr ? 'checked' : ''}> ATR godzinowy (10 dni)</label><label class="chk" title="Min/max ATR każdej godziny na wykresie (schodki co 60 min): max ≈ dołek godziny + ATR z 10 dni, min ≈ szczyt − ATR. Bieżąca godzina na żywo, do prawej krawędzi. Gdy zakres ≥ ATR, odcinek jest czerwony (wyczerpany). Pasmo między liniami pokazuje, gdzie zakres potencjalnego ruchu się zawęża. Opis wielkości ruchu, nie kierunku."><input type="checkbox" id="vmAtrL" ${S.vmAtrL ? 'checked' : ''}> Linie ATR na wykresie</label><span class="seg" title="Wszystkie godziny (schodki co 60 min) albo tylko bieżąca."><button type="button" id="vmAtrAll" aria-pressed="${S.vmAtrAll !== false}">wszystkie</button><button type="button" id="vmAtrCur" aria-pressed="${S.vmAtrAll === false}">tylko bieżąca</button></span><label class="chk" title="Cienkie linie od otwarcia bieżącej godziny ± ATR/2. Domyślnie wyłączone."><input type="checkbox" id="vmAtrH2" ${S.vmAtrH2 ? 'checked' : ''}> Otwarcie ± ATR/2</label></div>`
           + `<div class="vmc">${WINS.map(([m, nm, tok]) => `<span class="vmg"><i class="vmsw" style="background:${css(tok)}"></i><b>${nm}</b> <label class="chk"><input type="checkbox" data-vmp="${m}" ${on(m, 'p') ? 'checked' : ''}> POC</label><label class="chk"><input type="checkbox" data-vmv="${m}" ${on(m, 'v') ? 'checked' : ''}> VAH/VAL</label><label class="chk"><input type="checkbox" data-vmm="${m}" ${on(m, 'm') ? 'checked' : ''}> mid</label><label class="chk"><input type="checkbox" data-vmn="${m}" ${on(m, 'n') ? 'checked' : ''}> HVN</label></span>`).join('')}</div>`;
         const pad = (hi - lo) * .04 || TK; hi += pad; lo -= pad;
         let Wd = Math.max(800, Math.round(bodyW - 8)), Hd = 460;
-        const footTmp = `<div id="vmFoot"><div class="dls" style="border-bottom:0;padding-bottom:0"><span>Stan: <b id="vmAt">${PT[n - 1].t}</b> <span class="mutd">(najedź na wykres – tabela pokaże wybraną świecę)</span></span></div>`
+        const padH = h => String(h).padStart(2, '0');
+        const spanH = h => padH(h) + ':00–' + padH((h + 1) % 24) + ':00';
+        const fdA = k => k ? k.slice(8) + '.' + k.slice(5, 7) : '';
+        const fA = v => { if (v == null || !Number.isFinite(+v)) return '–'; return (+v).toFixed(Math.abs(+v) >= 100 ? 0 : 1).replace('.', ','); };
+        const hhA = t => +String(t).slice(0, 2);
+        const h1of = (boxes, h, iLast) => { let hi = -Infinity, lo = Infinity, nB = 0, lim = iLast == null ? boxes.length - 1 : iLast;
+          for (let i = 0; i < boxes.length; i++) { const b = boxes[i]; if (!b || i > lim) continue; if (hhA(b[0]) !== h) continue; hi = Math.max(hi, b[2]); lo = Math.min(lo, b[3]); nB++; }
+          return nB ? {r: hi - lo, n: nB} : null; };
+        const dsA = Object.keys(DATA).sort(), prevA = dsA.slice(0, Math.max(0, dsA.indexOf(S.day))), ATRN = 10, atrRows = [];
+        for (let h = 0; h < 24; h++) {
+          const sm = [];
+          for (let k = prevA.length - 1; k >= 0 && sm.length < ATRN; k--) { const V = DATA[prevA[k]]; if (!V || !V.boxes) continue; const z = h1of(V.boxes, h, null); if (z) sm.push({k: prevA[k], r: z.r, n: z.n}); }
+          sm.reverse();
+          if (sm.length) atrRows.push({h, atr: sm.reduce((a, s) => a + s.r, 0) / sm.length, n: sm.length, from: sm[0].k, to: sm[sm.length - 1].k, sm});
+        }
+        const atrByH = new Map(atrRows.map(z => [z.h, z]));
+        const hOrd = [23, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22].filter(h => atrByH.has(h) || PT.some(p => hhA(p.t) === h));
+        const hNow = hhA(PT[n - 1].t);
+        let curHi = -Infinity, curLo = Infinity, curN = 0;
+        for (const p of PT) if (hhA(p.t) === hNow) { curHi = Math.max(curHi, p.h); curLo = Math.min(curLo, p.l); curN++; }
+        const curRg = curN ? curHi - curLo : null, atrNow = atrByH.get(hNow), curPct = atrNow && curRg != null && atrNow.atr > 0 ? 100 * curRg / atrNow.atr : null;
+        let q0 = -1, curOp = null, atrPmx = null, atrPmn = null, atrH2u = null, atrH2d = null, atrExh = !!(curPct != null && curPct >= 100);
+        const atrHrs = [];
+        { let rec = null; const flush = () => { if (rec && rec.n) atrHrs.push(rec); rec = null; };
+          PT.forEach((p, q) => { const h = hhA(p.t); if (rec && rec.h !== h) flush(); if (!rec) rec = {h, q0: q, q1: q, hi: p.h, lo: p.l, op: p.o, n: 0}; rec.q1 = q; rec.hi = Math.max(rec.hi, p.h); rec.lo = Math.min(rec.lo, p.l); rec.n++; });
+          flush();
+          for (const r of atrHrs) {
+            const z = atrByH.get(r.h); r.atr = z && Number.isFinite(z.atr) ? z.atr : null; r.rng = r.hi - r.lo;
+            r.pmx = r.atr != null ? r.lo + r.atr : null; r.pmn = r.atr != null ? r.hi - r.atr : null;
+            r.band = r.atr != null ? 2 * r.atr - r.rng : null; r.exh = r.atr != null && r.rng >= r.atr - 1e-12; r.cur = r.h === hNow;
+          }
+        }
+        const rCur = atrHrs.find(z => z.cur);
+        if (rCur) { q0 = rCur.q0; curOp = rCur.op; atrPmx = rCur.pmx; atrPmn = rCur.pmn; atrExh = !!rCur.exh; }
+        if (atrNow && curOp != null && Number.isFinite(atrNow.atr)) { atrH2u = curOp + atrNow.atr / 2; atrH2d = curOp - atrNow.atr / 2; }
+        let atrNar = null;
+        for (const r of atrHrs) if (r.band != null && r.band > 0 && (atrNar == null || r.band < atrNar.band - 1e-12 || (Math.abs(r.band - atrNar.band) < 1e-12 && r.cur))) atrNar = r;
+        if (S.vmAtrL) {
+          const ext = []; if (atrPmx != null) ext.push(atrPmx, atrPmn); if (S.vmAtrH2 && atrH2u != null) ext.push(atrH2u, atrH2d);
+          if (ext.length) { const hi0 = hi, lo0 = lo; for (const v of ext) if (Number.isFinite(v)) { hi = Math.max(hi, v); lo = Math.min(lo, v); } if (hi > hi0 + 1e-9 || lo < lo0 - 1e-9) { const p2 = (hi - lo) * .03 || TK; hi += p2; lo -= p2; } }
+        }
+        const nMin = atrRows.length ? Math.min(...atrRows.map(z => z.n)) : 0, nMax = atrRows.length ? Math.max(...atrRows.map(z => z.n)) : 0;
+        const nLab = !atrRows.length ? 'brak dni' : nMin === nMax ? nMax + ' dni' : nMin + '–' + nMax + ' dni';
+        const atrMx = Math.max(1e-9, ...atrRows.map(z => z.atr));
+        let atrBox = '';
+        if (S.vmAtr) {
+          const nowTxt = spanH(hNow) + ': ' + fA(curRg) + ' / ' + (atrNow ? fA(atrNow.atr) : '–') + ' pkt, ' + (curPct == null ? '–' : Math.round(curPct) + '%');
+          const cells = hOrd.map(h => {
+            const z = atrByH.get(h), cur = h === hNow, pct = cur && z && curRg != null && z.atr > 0 ? Math.max(0, Math.min(100, 100 * curRg / z.atr)) : 0;
+            const bh = z ? Math.max(2, Math.round(28 * z.atr / atrMx)) : 2;
+            const col = cur && curPct != null ? (curPct >= 100 ? 'var(--sell)' : curPct >= 75 ? 'var(--hot)' : 'var(--va)') : 'var(--va)';
+            const ttl = 'godz. ' + spanH(h) + ' PL · ATR ' + (z ? fA(z.atr) : '–') + ' pkt' + (z ? ' · średnia z ' + z.n + ' dni (' + fdA(z.from) + '–' + fdA(z.to) + ')' : ' · brak historii') + (cur && curRg != null ? ' · teraz ' + fA(curRg) + ' pkt (' + (curPct == null ? '–' : Math.round(curPct) + '%') + ')' : '');
+            return '<span class="vmatr-h' + (cur ? ' cur' : '') + '" data-h="' + h + '" data-atr="' + (z ? z.atr : '') + '" data-n="' + (z ? z.n : 0) + '" title="' + ttl + '"><span class="vmatr-bar" style="height:' + bh + 'px;background:' + (cur ? col : 'color-mix(in srgb, var(--va) 70%, var(--line))') + '">' + (cur && z ? '<i style="height:' + pct + '%"></i>' : '') + '</span><span class="av">' + (z ? fA(z.atr) : '–') + '</span><span class="hh">' + padH(h) + '</span></span>';
+          }).join('');
+          atrBox = '<div id="vmAtr" data-hnow="' + hNow + '" data-currg="' + (curRg == null ? '' : curRg) + '" data-curpct="' + (curPct == null ? '' : curPct) + '" data-nlab="' + nLab + '"><div class="vmatr-hd"><span>ATR godzinowy · ost. ' + nLab + ' (czas PL)</span><span class="now">teraz ' + nowTxt + '</span></div><div class="vmatr-row">' + cells + '</div></div>';
+        }
+        window._vmAtr = {rows: atrRows, hNow, curRg, curPct, nLab, day: S.day, inst: INST, nPrev: prevA.length, curHi, curLo, curOp, atr: atrNow ? atrNow.atr : null, pmx: atrPmx, pmn: atrPmn, band: rCur && rCur.band, h2u: atrH2u, h2d: atrH2d, exh: atrExh, q0, vmAtrL: !!S.vmAtrL, vmAtrAll: S.vmAtrAll !== false, vmAtrH2: !!S.vmAtrH2, nar: atrNar ? atrNar.h : null, hours: atrHrs.map(r => ({h: r.h, pmx: r.pmx, pmn: r.pmn, band: r.band, rng: r.rng, atr: r.atr, exh: !!r.exh, cur: !!r.cur, lo: r.lo, hi: r.hi, q0: r.q0, q1: r.q1, nar: !!(atrNar && atrNar.h === r.h)}))};
+        const footTmp = `<div id="vmFoot">${atrBox}<div class="dls" style="border-bottom:0;padding-bottom:0"><span>Stan: <b id="vmAt">${PT[n - 1].t}</b> <span class="mutd">(najedź na wykres – tabela pokaże wybraną świecę)</span></span></div>`
           + `<table class="vmtab"><thead><tr><th>Okno</th><th>POC</th><th>Mid</th><th>VAH</th><th>VAL</th><th>HVN góra / dół</th><th>POC vs dzisiejsze VA</th><th>Δ POC / 15 min</th><th>Δ mid / 15 min</th><th>Δ VAH / 15 min</th><th>Δ VAL / 15 min</th></tr></thead><tbody id="vmTb">${rowsAt(n - 1)}</tbody></table>`
-          + `<p class="note">VA 70% i POC z wolumenu flex DA (krok ceny instrumentu). HVN wokół POC = ciągły odcinek profilu z biegiem POC, w obie strony dopóki wolumen biegu wynosi co najmniej 80% wolumenu POC (próg jak strefy HVN w footprintcie DA Flow; tu na surowym profilu danego okna). Pasmo HVN jest kreskowane, VA – jednolite i półprzezroczyste. Mid = (VAH+VAL)/2. Okno można powiększyć przyciskiem ⛶ (cała strona, Esc przywraca) albo uchwytem w prawym dolnym rogu; wykres rysuje się w nowym rozmiarze, rozmiar jest zapamiętywany. Opis stanu profilu, nie sygnał.</p></div>`;
+          + `<p class="note">VA 70% i POC z wolumenu flex DA (krok ceny instrumentu). HVN wokół POC = ciągły odcinek profilu z biegiem POC, w obie strony dopóki wolumen biegu wynosi co najmniej 80% wolumenu POC (próg jak strefy HVN w footprintcie DA Flow; tu na surowym profilu danego okna). Pasmo HVN jest kreskowane, VA – jednolite i półprzezroczyste. Mid = (VAH+VAL)/2. Okno można powiększyć przyciskiem ⛶ (cała strona, Esc przywraca) albo uchwytem w prawym dolnym rogu; wykres rysuje się w nowym rozmiarze, rozmiar jest zapamiętywany. ATR godzinowy = średni zakres (high−low) świecy H1 danej godziny zegarowej (czas PL) z ostatnich 10 dni handlowych, w których ta godzina jest w danych M5; przy mniejszej liczbie dni pokazywane jest n dni. Bieżąca godzina (wyróżniona): dotychczasowy zakres / ATR. Linie na wykresie (jak oczekiwany zakres godziny na Flow): dla każdej godziny max ≈ dołek + ATR, min ≈ szczyt − ATR, odcinki tworzą schodki co 60 min (migracja zakresu). Pasmo między liniami ma szerokość 2·ATR − zakres i pokazuje zawężanie; przy zakresie ≥ ATR odcinek jest czerwony (wyczerpany). Skala Y obejmuje linie bieżącej godziny; dalsze linie są przycinane. Opis stanu profilu, nie sygnał.</p></div>`;
         // zawsze mierz slot wykresu (domyślnie 460 px; w ciasnym oknie / viewportcie kurczy się, tabela zostaje pod spodem)
         $('vmWinB').innerHTML = ctl + '<div id="vmMtmp" style="flex:1 1 460px;height:460px;min-height:240px"></div>' + footTmp;
         { const m = $('vmMtmp'); if (m) { Wd = Math.max(640, Math.round(m.clientWidth || bodyW - 8)); Hd = Math.max(240, Math.round(m.clientHeight || 460)); } }
@@ -4015,9 +4074,20 @@ function render(keep) {
         const hvnB = get => { let out = '', seg = []; const flush = () => { if (seg.length) { out += seg.map(([a, b, h], i) => `${i ? 'L' : 'M'}${a.toFixed(1)},${ys(h).toFixed(1)}L${b.toFixed(1)},${ys(h).toFixed(1)}`).join('') + seg.slice().reverse().map(([a, b, , l]) => `L${b.toFixed(1)},${ys(l).toFixed(1)}L${a.toFixed(1)},${ys(l).toFixed(1)}`).join('') + 'Z'; } seg = []; };
           PT.forEach((p, q) => { const v = get(p); if (!v || v.nh == null) { flush(); return; } seg.push([Math.max(x0, xs(q) - st / 2), Math.min(x1, xs(q) + st / 2), v.nh, v.nl]); }); flush(); return out; };
         const defs = WINS.map(([m, , tok]) => `<pattern id="vmhvn${m}" patternUnits="userSpaceOnUse" width="6" height="6"><path d="M0 6L6 0" stroke="${css(tok)}" stroke-width="1.15"/></pattern>`).join('') + `<pattern id="vmhvndz" patternUnits="userSpaceOnUse" width="6" height="6"><path d="M0 6L6 0" stroke="${css('--poc')}" stroke-width="1.15"/></pattern>`;
-        let svg = `<svg viewBox="0 0 ${Wd} ${Hd}" width="100%" height="100%" preserveAspectRatio="none" role="img" aria-label="Migracja VA, POC i HVN" style="display:block;width:100%;height:100%;overflow:hidden;font:11px var(--mono, monospace);cursor:crosshair" id="vmSvg"${xhA({x0, x1, y0, y1, v0: lo, v1: hi, f: 'p', ys: 'l', xm: 'p', xl: PT.map(p => p.t).join('|')})}><defs>${defs}</defs>`;
+        let svg = `<svg viewBox="0 0 ${Wd} ${Hd}" width="100%" height="100%" preserveAspectRatio="none" role="img" aria-label="Migracja VA, POC i HVN" style="display:block;width:100%;height:100%;overflow:hidden;font:11px var(--mono, monospace);cursor:crosshair" id="vmSvg"${xhA({x0, x1, y0, y1, v0: lo, v1: hi, f: 'p', ys: 'l', xm: 'p', xl: PT.map(p => p.t).join('|')})}><defs>${defs}<clipPath id="vmAtrClip"><rect x="${x0}" y="${y0}" width="${Math.max(0, x1 - x0)}" height="${Math.max(0, y1 - y0)}"/></clipPath></defs>`;
         for (let g = 0; g <= 6; g++) { const v = lo + (hi - lo) * g / 6; svg += `<line x1="${x0}" x2="${x1}" y1="${ys(v).toFixed(1)}" y2="${ys(v).toFixed(1)}" stroke="${css('--line')}" stroke-width=".6"/><text x="${x0 - 6}" y="${(ys(v) + 4).toFixed(1)}" text-anchor="end" fill="${css('--mut')}">${f_(v)}</text>`; }
         PT.forEach((p, q) => { if (p.t.slice(3) === '00' && (+p.t.slice(0, 2)) % (n > 150 ? 2 : 1) === 0) svg += `<line x1="${xs(q).toFixed(1)}" x2="${xs(q).toFixed(1)}" y1="${y0}" y2="${y1}" stroke="${css('--line')}" stroke-width=".5"/><text x="${xs(q).toFixed(1)}" y="${Hd - 14}" text-anchor="middle" fill="${css('--mut')}">${p.t.slice(0, 5)}</text>`; });
+        if (S.vmAtrL) {
+          const showAll = S.vmAtrAll !== false, cV = css('--vpk') || css('--ib'), cS = css('--sell');
+          svg += '<g id="vmAtrFills" clip-path="url(#vmAtrClip)" pointer-events="none">';
+          for (const r of atrHrs) {
+            if ((!showAll && !r.cur) || r.pmx == null || r.band == null || r.band <= 0) continue;
+            const xA = Math.max(x0, xs(r.q0) - st / 2), xB = r.cur ? x1 : Math.min(x1, xs(r.q1) + st / 2), yT = ys(r.pmx), yB = ys(r.pmn), nar = !!(atrNar && atrNar.h === r.h);
+            const op = r.cur ? (nar ? .15 : .11) : (nar ? .11 : .07);
+            svg += `<rect data-h="${r.h}" data-band="${r.band}" data-nar="${nar ? 1 : 0}" x="${xA.toFixed(1)}" y="${Math.min(yT, yB).toFixed(1)}" width="${Math.max(0, xB - xA).toFixed(1)}" height="${Math.abs(yB - yT).toFixed(1)}" fill="${r.exh ? cS : cV}" fill-opacity="${op}"/>`;
+          }
+          svg += '</g>';
+        }
         for (let w = WINS.length - 1; w >= 0; w--) { const [m, , tok] = WINS[w], c = css(tok); if (on(m, 'v')) svg += `<path d="${band(p => p.w[w])}" fill="${c}" fill-opacity=".12" stroke="none"/>`; }
         if (S.vmD) svg += `<path d="${band(p => p.dz)}" fill="${css('--va')}" fill-opacity=".14" stroke="none"/>`;
         // HVN: kreskowanie (odróżnialne od wypełnienia VA), dłuższe okna spod spodu
@@ -4054,6 +4124,39 @@ function render(keep) {
             }
           }
           for (const z of L) svg += `<text x="${x1 + 4}" y="${z.y.toFixed(1)}" font-size="10" font-weight="700" fill="${z.c}">${z.tx}</text>`; }
+        if (S.vmAtrL && atrHrs.some(r => r.pmx != null)) {
+          const showAll = S.vmAtrAll !== false, cV = css('--vpk') || css('--ib'), cS = css('--sell');
+          const labY = (yy, up) => Math.max(y0 + 8, Math.min(Hd - 8, yy + (up ? -4 : 12)));
+          const lab = (yy, txt, up, col) => `<text class="vmatr-lab" x="${(x1 - 2).toFixed(1)}" y="${labY(yy, up).toFixed(1)}" text-anchor="end" font-size="9.5" font-weight="700" fill="${col}" paint-order="stroke" stroke="${css('--panel')}" stroke-width="3">${txt}</text>`;
+          if (showAll) {
+            svg += '<g id="vmAtrJoin" clip-path="url(#vmAtrClip)" fill="none">';
+            for (let i = 1; i < atrHrs.length; i++) {
+              const a = atrHrs[i - 1], b = atrHrs[i]; if (a.pmx == null || b.pmx == null) continue;
+              const xJ = Math.min(x1, Math.max(x0, xs(b.q0) - st / 2)), col = (a.exh && b.exh) ? cS : cV;
+              svg += `<line x1="${xJ.toFixed(1)}" x2="${xJ.toFixed(1)}" y1="${ys(a.pmx).toFixed(1)}" y2="${ys(b.pmx).toFixed(1)}" stroke="${col}" stroke-width="1" opacity=".35"/><line x1="${xJ.toFixed(1)}" x2="${xJ.toFixed(1)}" y1="${ys(a.pmn).toFixed(1)}" y2="${ys(b.pmn).toFixed(1)}" stroke="${col}" stroke-width="1" opacity=".35"/>`;
+            }
+            svg += '</g>';
+          }
+          svg += '<g id="vmAtrLns">';
+          for (const r of atrHrs) {
+            if ((!showAll && !r.cur) || r.pmx == null) continue;
+            const col = r.exh ? cS : cV, xA = Math.max(x0, xs(r.q0) - st / 2), xB = r.cur ? x1 : Math.min(x1, xs(r.q1) + st / 2), op = r.cur ? 1 : .5;
+            const clip = r.cur ? '' : ' clip-path="url(#vmAtrClip)"';
+            const tp = 'Godzina ' + padH(r.h) + ':00 – ATR z 10 dni ' + fA(r.atr) + ' pkt · zakres ' + fA(r.rng) + ' · pasmo ' + (r.band == null ? '–' : fA(Math.max(0, r.band))) + ' pkt (2·ATR − zakres). Max ≈ dołek + ATR (' + f_(r.lo) + ' + ' + fA(r.atr) + '), min ≈ szczyt − ATR (' + f_(r.hi) + ' − ' + fA(r.atr) + ').' + (r.exh ? ' ATR wyczerpany (zakres ≥ ATR).' : '') + (atrNar && atrNar.h === r.h ? ' Najwęższe pasmo w widoku.' : '') + ' Wielkość ruchu, nie kierunek. Opis, nie sygnał.';
+            svg += '<g data-h="' + r.h + '" data-pmx="' + r.pmx + '" data-pmn="' + r.pmn + '" data-band="' + r.band + '" data-exh="' + (r.exh ? 1 : 0) + '" data-cur="' + (r.cur ? 1 : 0) + '" opacity="' + op + '"' + clip + '><title>' + tp + '</title><line x1="' + xA.toFixed(1) + '" x2="' + xB.toFixed(1) + '" y1="' + ys(r.pmx).toFixed(1) + '" y2="' + ys(r.pmx).toFixed(1) + '" stroke="' + col + '" stroke-width="' + (r.cur ? 1.4 : 1.15) + '" stroke-dasharray="7 4"/><line x1="' + xA.toFixed(1) + '" x2="' + xB.toFixed(1) + '" y1="' + ys(r.pmn).toFixed(1) + '" y2="' + ys(r.pmn).toFixed(1) + '" stroke="' + col + '" stroke-width="' + (r.cur ? 1.4 : 1.15) + '" stroke-dasharray="7 4"/></g>';
+          }
+          if (rCur && rCur.pmx != null) {
+            const col = rCur.exh ? cS : cV, hLab = padH(hNow);
+            const bandN = rCur.band == null ? '–' : fA(Math.max(0, rCur.band));
+            const exN = rCur.exh ? ' · wyczerpany' : '';
+            svg += lab(ys(rCur.pmx), hLab + ':00 max ≈ ' + f_(rCur.pmx) + ' · pasmo ' + bandN + ' pkt' + exN, true, col) + lab(ys(rCur.pmn), hLab + ':00 min ≈ ' + f_(rCur.pmn) + exN, false, col);
+          }
+          svg += '</g>';
+          if (S.vmAtrH2 && atrH2u != null && q0 >= 0) {
+            const cH = atrExh ? cS : cV, x0h = Math.max(x0, xs(q0) - st / 2);
+            svg += `<g id="vmAtrH2l" data-up="${atrH2u}" data-dn="${atrH2d}" opacity=".85"><title>Otwarcie godziny ${f_(curOp)} ± ATR/2 (${fA(atrNow.atr / 2)} pkt).</title><line x1="${x0h.toFixed(1)}" x2="${x1}" y1="${ys(atrH2u).toFixed(1)}" y2="${ys(atrH2u).toFixed(1)}" stroke="${cH}" stroke-width=".9" stroke-dasharray="2 4"/><line x1="${x0h.toFixed(1)}" x2="${x1}" y1="${ys(atrH2d).toFixed(1)}" y2="${ys(atrH2d).toFixed(1)}" stroke="${cH}" stroke-width=".9" stroke-dasharray="2 4"/></g>`;
+          }
+        }
         PT.forEach((p, q) => { const fmt = (nm, v, showV, showM, showP, showN) => { if (!v || !(showV || showM || showP || showN)) return ''; let s = ` · ${nm}:`; if (showV) s += ` VAH ${f_(v.h)}`; if (showM) s += ` mid ${f_(midOf(v))}`; if (showP) s += ` POC ${f_(v.p)}`; if (showV) s += ` VAL ${f_(v.l)}`; if (showN && v.nh != null) s += ` HVN ${f_(v.nh)}–${f_(v.nl)}`; return s; };
           const tt = `${p.t}` + fmt('dziś', p.dz, S.vmD, S.vmM, S.vmD, S.vmN) + WINS.map(([m, nm], w) => fmt(nm, p.w[w], on(m, 'v'), on(m, 'm'), on(m, 'p'), on(m, 'n'))).join('');
           svg += `<rect x="${(xs(q) - st / 2).toFixed(1)}" y="${y0}" width="${st.toFixed(2)}" height="${y1 - y0}" fill="transparent" data-vmq="${q}"><title>${tt}</title></rect>`; });
@@ -4069,6 +4172,11 @@ function render(keep) {
         $('vmDz').onchange = e => { S.vmD = e.target.checked; if (S.vmD) S.vmM = true; save(); render(true); };
         $('vmMid').onchange = e => { S.vmM = e.target.checked; save(); render(true); };
         $('vmHvn').onchange = e => { S.vmN = e.target.checked; save(); render(true); };
+        if ($('vmAtrOn')) $('vmAtrOn').onchange = e => { S.vmAtr = e.target.checked; save(); render(true); };
+        if ($('vmAtrL')) $('vmAtrL').onchange = e => { S.vmAtrL = e.target.checked; save(); render(true); };
+        if ($('vmAtrAll')) $('vmAtrAll').onclick = () => { S.vmAtrAll = true; S.vmAtrL = true; save(); render(true); };
+        if ($('vmAtrCur')) $('vmAtrCur').onclick = () => { S.vmAtrAll = false; S.vmAtrL = true; save(); render(true); };
+        if ($('vmAtrH2')) $('vmAtrH2').onchange = e => { S.vmAtrH2 = e.target.checked; save(); render(true); };
         box.querySelectorAll('[data-vmp]').forEach(b => b.onchange = () => { O_['w' + b.dataset.vmp].p = b.checked; save(); render(true); });
         box.querySelectorAll('[data-vmv]').forEach(b => b.onchange = () => { O_['w' + b.dataset.vmv].v = b.checked; if (b.checked) O_['w' + b.dataset.vmv].m = true; save(); render(true); });
         box.querySelectorAll('[data-vmm]').forEach(b => b.onchange = () => { O_['w' + b.dataset.vmm].m = b.checked; save(); render(true); });
