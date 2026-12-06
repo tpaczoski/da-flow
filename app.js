@@ -187,6 +187,9 @@ $('showLNW').onchange = e => { S.lnw = e.target.checked; save(); render(true); }
 $('lnWinX').onclick = () => { S.lnw = false; save(); render(true); };
 if ($('showVMW')) $('showVMW').onchange = e => { S.vmw = e.target.checked; save(); render(true); };
  if ($('vmWinX')) $('vmWinX').onclick = () => { S.vmw = false; save(); render(true); };
+if ($('showALW')) $('showALW').onchange = e => { S.alw = e.target.checked; save(); render(true); };
+if ($('alWinX')) $('alWinX').onclick = () => { S.alw = false; save(); render(true); };
+if ($('alWinMin')) $('alWinMin').onclick = () => { S.alMin = !S.alMin; save(); render(true); };
 $('showMKW').onchange = e => { S.mkw = e.target.checked; save(); render(true); };
 $('mkWinX').onclick = () => { S.mkw = false; save(); render(true); };
 $('showZGW').onchange = e => { S.zgw = e.target.checked; save(); render(true); };
@@ -216,6 +219,144 @@ const dragWin = (wid, hid, xid, key) => { // przeciąganie pływających okien (
   h.addEventListener('pointermove', e => { if (!d) return; S[key] = {x: e.clientX - d.dx, y: e.clientY - d.dy}; place(); });
   h.addEventListener('pointerup', () => { if (d) { d = null; save(); } });
 };
+
+// v2.24 (podgląd) okno „Alerty cenowe” – break & retest wybitego swing low / swing high (MIO-108, definicja z retest_swing_20261206/core.py).
+// Rdzeń liczy wyłącznie z M5 (boxes) już obecnych w danych strony; M15 = sklejone 3 świece M5. Tylko opis, nie sygnał: historycznie setup bez przewagi po kosztach.
+// AL_CFG: tf 15 min · fractal N (5/10) po obu stronach, potwierdzony po N świecach · wybicie = pierwsze zamknięcie poniżej poziomu o ≥ k·ATR(14) w ≤ 48 h od potwierdzenia
+// · oddalenie ≥ 1 ATR (ATR z chwili wybicia) bez zamknięcia powyżej poziomu + 0,5 ATR · retest = high ≥ poziom − 0,1 ATR w ≤ 24 h od wybicia · rejection: zamknięcie pod poziomem w ≤ 6 świecach od dotknięcia.
+const AL_CFG = {tf: 15, k: 0.5, disp: 1, tol: 0.1, inv: 0.5, win: 1440, maxAge: 2880, maxGap: 90, brw: 6, recent: 1440};
+function alAtr(H, L, C, n) {   // Wilder ATR(14) – jak wilder_atr w core.py
+  const N = C.length, out = new Array(N).fill(NaN); if (N <= n) return out;
+  const tr = new Array(N); tr[0] = H[0] - L[0];
+  for (let i = 1; i < N; i++) tr[i] = Math.max(H[i] - L[i], Math.abs(H[i] - C[i - 1]), Math.abs(L[i] - C[i - 1]));
+  let a = 0; for (let i = 1; i <= n; i++) a += tr[i]; a /= n; out[n] = a;
+  for (let i = n + 1; i < N; i++) { a = (a * (n - 1) + tr[i]) / n; out[i] = a; }
+  return out;
+}
+function alBars(J, mmS, tf, asof) {   // M5 boxes (kolejne sesje) → świece M15; czas = minuty „naiwne” (czas PL jak w danych), start sesji = D−1 23:00
+  const ds = Object.keys(J).sort(), T = [], O = [], H = [], L = [], C = [];
+  let lastT = -1e12, cur = null;
+  for (const d of ds) {
+    const bx = (J[d].boxes || []).filter(b => b && b.length > 4 && Number.isFinite(b[2])); if (!bx.length) continue;
+    const base = Date.UTC(+d.slice(0, 4), +d.slice(5, 7) - 1, +d.slice(8, 10)) / 60000 - 1440 + 1380;
+    const rows = bx.map(b => ({t: base + mmS(b[0]), b})).sort((x, y) => x.t - y.t);
+    const cnt = [0, 0, 0, 0, 0]; for (const r of rows) cnt[((r.t % 5) + 5) % 5]++; const off = cnt.indexOf(Math.max(...cnt));   // kotwica M5 danego dnia (:00 lub :01)
+    for (const r of rows) {
+      if (r.t <= lastT) continue; if (asof != null && r.t > asof) continue; lastT = r.t;
+      const g = Math.floor((r.t - off) / tf), t0 = g * tf + off, b = r.b;
+      if (cur && cur.g === g) { cur.h = Math.max(cur.h, b[2]); cur.l = Math.min(cur.l, b[3]); cur.c = b[4]; cur.tl = r.t; }
+      else { if (cur) { T.push(cur.t0); O.push(cur.o); H.push(cur.h); L.push(cur.l); C.push(cur.c); } cur = {g, t0, o: b[1], h: b[2], l: b[3], c: b[4], tl: r.t}; }
+    }
+  }
+  if (cur) { T.push(cur.t0); O.push(cur.o); H.push(cur.h); L.push(cur.l); C.push(cur.c); }
+  return {t0: T, end: T.map(x => x + tf), O, H, L, C, atr: alAtr(H, L, C, 14), tf, tLast: lastT};
+}
+// Wykrywanie w przestrzeni „short” (swing low → wybicie w dół → retest od dołu). Long = ta sama logika na cenach z minusem.
+function alScan(B, N, cfg, dir) {
+  const sg = dir === 'long' ? -1 : 1, n = B.C.length, tf = B.tf, out = [];
+  const O = B.O.map(v => sg * v), C = B.C.map(v => sg * v), H = dir === 'long' ? B.L.map(v => -v) : B.H, L = dir === 'long' ? B.H.map(v => -v) : B.L;
+  const t0 = B.t0, end = B.end, atr = B.atr;
+  for (let i = N; i < n - N; i++) {
+    if (t0[i + N] - t0[i - N] > 2 * N * tf + cfg.maxGap) continue;
+    const lv = L[i]; let ok = true;
+    for (let q = i - N; q < i; q++) if (L[q] <= lv) { ok = false; break; }
+    if (!ok) continue;
+    for (let q = i + 1; q <= i + N; q++) if (L[q] < lv) { ok = false; break; }
+    if (!ok) continue;
+    const c = i + N; let j = c + 1, brk = -1;
+    while (j < n && end[j] - end[c] <= cfg.maxAge) { if (C[j] < lv) { if (!Number.isNaN(atr[j]) && C[j] < lv - cfg.k * atr[j]) brk = j; break; } j++; }
+    if (brk < 0) continue;
+    const ab = atr[brk]; let d = brk, disp = -1, inval = null;
+    while (d < n && end[d] - end[brk] <= cfg.win) { if (d > brk && C[d] > lv + cfg.inv * ab) { inval = d; break; } if (L[d] <= lv - cfg.disp * ab) { disp = d; break; } d++; }
+    if (disp < 0) continue;                                     // jeszcze bez oddalenia ≥ 1 ATR (albo unieważnione przed nim) – to nie jest strefa
+    let r = disp + 1, touch = -1; inval = null; let expired = false;
+    while (r < n && end[r] - end[brk] <= cfg.win) { if (C[r] > lv + cfg.inv * ab) { inval = r; break; } if (H[r] >= lv - cfg.tol * ab) { touch = r; break; } r++; }
+    if (touch < 0 && inval == null && r < n) expired = true;    // minęło 24 h od wybicia bez retestu
+    let sb = -1;
+    if (touch >= 0) { let s = touch; while (s < n && s <= touch + cfg.brw) { if (C[s] > lv + cfg.inv * ab) { inval = s; break; } if (C[s] < lv) { sb = s; break; } s++; } }
+    let ext = L[brk]; const eEnd = touch >= 0 ? touch : n - 1; for (let q = brk; q <= eEnd; q++) ext = Math.min(ext, L[q]);   // krawędź ruchu = ekstremum od wybicia do retestu (lub do teraz)
+    out.push({dir, sw: i, brk, disp, touch, sb, inval, expired, lv, ab, ext, c});
+  }
+  return out;
+}
+function alFmtT(m) { const d = new Date(m * 60000), p = x => String(x).padStart(2, '0'); return `${p(d.getUTCDate())}.${p(d.getUTCMonth() + 1)} ${p(d.getUTCHours())}:${p(d.getUTCMinutes())}`; }
+function alZonesFor(J, name, mmS, o) {   // o: {N, near, asof}
+  const cfg = AL_CFG, B = alBars(J, mmS, cfg.tf, o.asof), n = B.C.length; if (n < 60) return {name, zones: [], n, B: null};
+  let aN = n - 1; while (aN > 0 && Number.isNaN(B.atr[aN])) aN--;
+  const atrNow = B.atr[aN], px = B.C[n - 1], tLast = B.tLast, all = [];
+  for (const dir of ['short', 'long']) for (const z of alScan(B, o.N, cfg, dir)) {
+    const sg = dir === 'long' ? -1 : 1, lv = sg * z.lv, ab = z.ab, tb = B.t0[z.brk];
+    const recent = tLast - B.end[z.brk] <= cfg.recent || (z.touch < 0 && !z.inval && !z.expired);
+    let st, note = '';
+    if (z.touch >= 0 && !z.inval) {
+      const dNow = dir === 'short' ? lv - px : px - lv;
+      if (n - 1 - z.touch <= cfg.brw) { if (z.sb >= 0 && dNow > o.near * atrNow) { st = 'used'; note = 'retest ✓ + odrz. (cena odeszła)'; } else { st = 'zone'; note = z.sb >= 0 ? 'odrzucenie ✓ (zamknięcie za poziomem)' : 'dotknięta – czeka na odrzucenie'; } }
+      else { st = 'used'; note = z.sb >= 0 ? 'retest ✓, było odrzucenie' : 'retest ✓, bez odrzucenia'; }
+    } else if (z.inval != null) { st = 'inval'; note = 'zamknięcie ' + (dir === 'short' ? 'nad' : 'pod') + ' poziomem ' + (dir === 'short' ? '+' : '−') + '0,5 ATR'; }
+    else if (z.expired) { st = 'used'; note = 'wygasła (24 h bez retestu)'; }
+    else st = 'wait';
+    const dist = sg === 1 ? lv - px : px - lv;                 // >0: cena jeszcze przed strefą (short: pod poziomem, long: nad poziomem)
+    if (st === 'wait' && dist <= o.near * atrNow) st = 'near';
+    const tgt = sg * z.ext, sl = dir === 'short' ? lv + cfg.inv * ab : lv - cfg.inv * ab, risk = Math.max(Math.abs(sl - lv), 0.3 * ab), rew = Math.abs(lv - tgt);
+    all.push({inst: name, dir, lv, tb, tbS: alFmtT(tb), st, note, dist, distA: dist / atrNow, atr: atrNow, ab, tgt, sl, rr: rew / risk, rew, recent, swT: B.t0[z.sw], tTouch: z.touch >= 0 ? B.t0[z.touch] : null});
+  }
+  // duplikaty (kilka fraktali o prawie tym samym poziomie, ta sama strona; aktywne razem, zużyte razem) → zostaje najświeższe wybicie, reszta jako „×n”
+  const ord = {zone: 0, near: 0, wait: 0, used: 1, inval: 1}; all.sort((a, b) => b.tb - a.tb || ord[a.st] - ord[b.st]); const zs = [];
+  for (const z of all) { if (!z.recent) continue; const m = zs.find(q => q.dir === z.dir && ord[q.st] === ord[z.st] && Math.abs(q.lv - z.lv) < 0.5 * atrNow); if (m) { m.merged = (m.merged || 1) + 1; continue; } zs.push(z); }
+  return {name, zones: zs, n, px, atr: atrNow, tLast, tLastS: alFmtT(tLast)};
+}
+
+// ---- v2.24 (podgląd) „Alerty cenowe”: stan, obliczenia na żywo, powiadomienia, rysowanie stref na wykresie ----
+const AL = {cache: {}, seen: null, known: new Set()};
+window.AL_ASOF = (() => { const m = location.search.match(/(?:^|[?&])alasof=(\d{4})-(\d{2})-(\d{2})[T_ ](\d{2}):?(\d{2})/); return m ? Date.UTC(+m[1], +m[2] - 1, +m[3], +m[4], +m[5]) / 60000 : null; })();   // tylko do testów: „odtwórz stan na dany moment” (czas PL jak w danych)
+const alNames = () => Object.keys(INSTS).filter(n => n !== 'VIX');
+const alJ = n => n === INST ? DATA : CACHE[n];
+function alGet(n) {
+  const J = alJ(n); if (!J) return null; const ds = Object.keys(J).sort(); if (!ds.length) return null;
+  const dl = ds[ds.length - 1], bx = J[dl].boxes || [], lb = bx.length ? bx[bx.length - 1] : null;
+  const N = +S.alN === 5 ? 5 : 10, nr = [0.25, 0.5, 0.75, 1].includes(+S.alNear) ? +S.alNear : 0.5;
+  const sig = [N, nr, ds.length, dl, bx.length, lb ? lb[0] + ':' + lb[4] : '', window.AL_ASOF].join('|');
+  const c = AL.cache[n]; if (c && c.sig === sig) return c.r;
+  let r; try { r = alZonesFor(J, n, mmS, {N, near: nr, asof: window.AL_ASOF}); } catch (e) { r = {name: n, zones: [], err: String(e)}; }
+  AL.cache[n] = {sig, r}; return r;
+}
+const alLive = z => z.st === 'wait' || z.st === 'near' || z.st === 'zone';
+function alAll() { const out = []; for (const n of alNames()) { const r = alJ(n) ? alGet(n) : null; if (r) for (const z of r.zones) out.push(Object.assign({dec: (INSTS[n] || [1, 1])[1], pxLast: r.px, tLastS: r.tLastS}, z)); } return out; }
+const alStatTxt = {wait: 'czeka', near: 'blisko', zone: 'w strefie', used: 'zużyta', inval: 'unieważniona'};
+function alBeep() { try { const A = window.AudioContext || window.webkitAudioContext; if (!A) return; const ac = new A(); [0, .22].forEach(t => { const o = ac.createOscillator(), g = ac.createGain(); o.frequency.value = 880; g.gain.value = .12; o.connect(g); g.connect(ac.destination); o.start(ac.currentTime + t); o.stop(ac.currentTime + t + .14); }); setTimeout(() => ac.close && ac.close(), 800); } catch (e) {} }
+function alNotifyCheck(zs) {   // powiadomienie raz na zmianę: czeka → blisko / w strefie (klucz: instrument|strona|poziom|wybicie|status); pierwszy raz tylko zapamiętuje stan
+  if ((!S.aln && !S.als) || window.DAF_LOCK === 'nauka') return;
+  if (AL.seen == null) { try { AL.seen = JSON.parse(localStorage.getItem('fp-alerts-seen') || 'null'); } catch (e) { AL.seen = null; } if (AL.seen == null) AL.seen = {}; }
+  const fresh = [];   // pierwsze zobaczenie rynku w tej karcie = tylko zapamiętanie stanu (bez powiadomienia)
+  for (const z of zs) if (z.st === 'near' || z.st === 'zone') { const k = `${z.inst}|${z.dir}|${z.lv}|${z.tb}|${z.st}`; if (!AL.seen[k]) { AL.seen[k] = Date.now(); if (AL.known.has(z.inst)) fresh.push(z); } }
+  for (const n of alNames()) if (alJ(n)) AL.known.add(n);
+  const ks = Object.keys(AL.seen); if (ks.length > 400) for (const k of ks.sort((a, b) => AL.seen[a] - AL.seen[b]).slice(0, ks.length - 300)) delete AL.seen[k];
+  try { localStorage.setItem('fp-alerts-seen', JSON.stringify(AL.seen)); } catch (e) {}
+  if (!fresh.length) return;
+  for (const z of fresh) {
+    const px = v => (+v).toFixed(z.dec).replace('.', ','), txt = z.st === 'zone' ? `cena w strefie ${z.dir === 'short' ? 'short' : 'long'} ${px(z.lv)}` : `cena zbliża się do strefy ${z.dir === 'short' ? 'short' : 'long'} ${px(z.lv)} (${z.distA.toFixed(2).replace('.', ',')} ATR)`;
+    if (S.aln && 'Notification' in window && Notification.permission === 'granted') { try { new Notification(`${z.inst}: ${txt}`, {body: `Cel ${px(z.tgt)} · SL ${px(z.sl)} · opis, nie sygnał (setup historycznie bez przewagi po kosztach)`, tag: `daf-al-${z.inst}-${z.lv}`}); } catch (e) {} }
+    window.AL_LAST_ALERTS = (window.AL_LAST_ALERTS || []).concat([`${z.inst}: ${txt}`]).slice(-20);
+  }
+  if (S.als) alBeep();
+}
+function alChartOverlay(y, lo, hi, W, C) {   // aktywne strefy bieżącego rynku na wykresie głównym (przełącznik „strefy na wykresie”); tylko dla najnowszej sesji
+  const ov = [], lab = []; if (!S.alz || window.DAF_LOCK === 'nauka') return {ov, lab};
+  const ds = Object.keys(DATA).sort(); if (S.day !== ds[ds.length - 1]) return {ov, lab};
+  const r = alJ(INST) ? alGet(INST) : null; if (!r) return {ov, lab};
+  const px = v => (+v).toFixed(DEC);
+  for (const z of r.zones) {
+    if (!alLive(z)) continue; const sh = z.dir === 'short', col = sh ? C.sell : C.buy, hot = z.st !== 'wait';
+    const a = sh ? z.lv - AL_CFG.tol * z.ab : z.lv + AL_CFG.tol * z.ab, b = sh ? z.lv + AL_CFG.inv * z.ab : z.lv - AL_CFG.inv * z.ab, top = Math.min(hi, Math.max(a, b)), bot = Math.max(lo, Math.min(a, b));
+    const tt = `Alert: ${sh ? 'short po retescie wybitego swing low' : 'long po retescie wybitego swing high'} ${px(z.lv)} · wybicie ${z.tbS} · ${alStatTxt[z.st]} · cel (krawędź ruchu) ${px(z.tgt)} · SL ${px(z.sl)} · R:R ${z.rr.toFixed(1)}. Opis, nie sygnał – historycznie bez przewagi po kosztach.`;
+    if (top > bot) ov.push(`<g><title>${tt}</title><rect x="0" y="${y(top)}" width="${W}" height="${Math.max(2, y(bot) - y(top))}" fill="${col}" opacity="${hot ? .22 : .11}"/></g>`);
+    if (z.lv >= lo && z.lv <= hi) { ov.push(`<g><title>${tt}</title><line x1="0" x2="${W}" y1="${y(z.lv)}" y2="${y(z.lv)}" stroke="${col}" stroke-width="${hot ? 2.4 : 1.6}" stroke-dasharray="7 3"/></g>`);
+      lab.push(`<text x="4" y="${y(z.lv) - 3}" font-size="10" font-weight="800" fill="${col}" paint-order="stroke" stroke="${css('--panel')}" stroke-width="3">⚑ ALERT ${sh ? 'short ↓' : 'long ↑'} ${px(z.lv)} · ${alStatTxt[z.st]}${z.st === 'wait' || z.st === 'near' ? ' ' + z.distA.toFixed(1).replace('.', ',') + ' ATR' : ''}</text>`); }
+    if (z.tgt >= lo && z.tgt <= hi) { ov.push(`<g><title>Cel = krawędź ruchu (ekstremum od wybicia): ${px(z.tgt)}</title><line x1="0" x2="${W}" y1="${y(z.tgt)}" y2="${y(z.tgt)}" stroke="${col}" stroke-width="1.2" stroke-dasharray="2 4" opacity=".8"/></g>`);
+      lab.push(`<text x="4" y="${y(z.tgt) - 3}" font-size="9.5" font-weight="700" fill="${col}" paint-order="stroke" stroke="${css('--panel')}" stroke-width="3">⚑ cel alertu ${px(z.tgt)}</text>`); }
+  }
+  return {ov, lab};
+}
 
 // v2.6 kopiowanie okien i wykresu jako obraz (html2canvas z cdnjs, ładowany przy pierwszym użyciu); CSS-zmienne w SVG zamieniane na wartości przed zrzutem
 // v2.10 kopiowanie okien jako obraz: html-to-image (SVG przez foreignObject – wierne kolory, czcionki i wykresy), html2canvas jako zapas.
@@ -303,7 +444,7 @@ document.querySelectorAll('.vawh').forEach(h => { const w = h.parentElement, x =
   b.onclick = e => { e.stopPropagation(); const nm = (h.querySelector('b') || {}).textContent || 'okno', fr = w.querySelector('iframe');
     if (fr && fr.contentDocument && fr.contentDocument.body) CP.snap(fr.contentDocument.body, nm); else CP.snap(w, nm); };
   if (x) h.insertBefore(b, h.id === 'opWinH' ? $('opWinF') : x); else h.appendChild(b); });
-dragWin.z = 30; dragWin('rgWin', 'rgWinH', 'rgWinX', 'rgwPos'); dragWin('emgWin', 'emgWinH', 'emgWinX', 'emgPos'); dragWin('gxmWin', 'gxmWinH', 'gxmWinX', 'gxmPos'); dragWin('szwWin', 'szwWinH', 'szwWinX', 'szwPos'); dragWin('bgwWin', 'bgwWinH', 'bgwWinX', 'bgwPos'); dragWin('fgwWin', 'fgwWinH', 'fgwWinX', 'fgwPos'); dragWin('o3wWin', 'o3wWinH', 'o3wWinX', 'o3wPos'); dragWin('umWin', 'umWinH', 'umWinX', 'umwPos'); dragWin('ctWin', 'ctWinH', 'ctWinX', 'ctwPos'); dragWin('rrWin', 'rrWinH', 'rrWinX', 'rrwPos'); dragWin('ichWin', 'ichWinH', 'ichWinX', 'ichPos'); dragWin('rsiWin', 'rsiWinH', 'rsiWinX', 'rsiPos'); dragWin('maWin', 'maWinH', 'maWinX', 'maPos'); dragWin('cvdWin', 'cvdWinH', 'cvdWinX', 'cvdPos'); dragWin('fxWin', 'fxWinH', 'fxWinX', 'fxPos'); dragWin('atWin', 'atWinH', 'atWinX', 'atPos'); dragWin('gdmWin', 'gdmWinH', 'gdmWinX', 'gdmPos'); dragWin('pcrWin', 'pcrWinH', 'pcrWinX', 'pcrPos'); dragWin('vxoWin', 'vxoWinH', 'vxoWinX', 'vxoPos'); dragWin('gdiWin', 'gdiWinH', 'gdiWinX', 'gdiPos'); dragWin('pciWin', 'pciWinH', 'pciWinX', 'pciPos'); dragWin('gxiWin', 'gxiWinH', 'gxiWinX', 'gxiPos'); dragWin('stWin', 'stWinH', 'stWinX', 'stwPos'); dragWin('vaWin', 'vaWinH', 'vaWinX', 'vawPos'); dragWin('dlWin', 'dlWinH', 'dlWinX', 'dlwPos'); dragWin('psWin', 'psWinH', 'psWinX', 'pswPos'); dragWin('cdWin', 'cdWinH', 'cdWinX', 'cdwPos'); dragWin('inWin', 'inWinH', 'inWinX', 'inwPos'); dragWin('evWin', 'evWinH', 'evWinX', 'evwPos'); dragWin('mkWin', 'mkWinH', 'mkWinX', 'mkwPos'); dragWin('opWin', 'opWinH', 'opWinX', 'opwPos'); dragWin('omWin', 'omWinH', 'omWinX', 'omwPos'); dragWin('zgWin', 'zgWinH', 'zgWinX', 'zgwPos'); dragWin('mtWin', 'mtWinH', 'mtWinX', 'mtwPos'); dragWin('djWin', 'djWinH', 'djWinX', 'djwPos'); dragWin('lnWin', 'lnWinH', 'lnWinX', 'lnwPos'); if ($('vmWin')) dragWin('vmWin', 'vmWinH', 'vmWinX', 'vmwPos'); dragWin('krWin', 'krWinH', 'krWinX', 'krwPos'); dragWin('plWin', 'plWinH', 'plWinX', 'plwPos'); dragWin('ldWin', 'ldWinH', 'ldWinX', 'ldwPos'); dragWin('scWin', 'scWinH', 'scWinX', 'scwPos'); dragWin('hmWin', 'hmWinH', 'hmWinX', 'hmwPos'); dragWin('flWin', 'flWinH', 'flWinX', 'flwPos'); dragWin('ofWin', 'ofWinH', 'ofWinX', 'ofwPos');
+dragWin.z = 30; dragWin('rgWin', 'rgWinH', 'rgWinX', 'rgwPos'); dragWin('emgWin', 'emgWinH', 'emgWinX', 'emgPos'); dragWin('gxmWin', 'gxmWinH', 'gxmWinX', 'gxmPos'); dragWin('szwWin', 'szwWinH', 'szwWinX', 'szwPos'); dragWin('bgwWin', 'bgwWinH', 'bgwWinX', 'bgwPos'); dragWin('fgwWin', 'fgwWinH', 'fgwWinX', 'fgwPos'); dragWin('o3wWin', 'o3wWinH', 'o3wWinX', 'o3wPos'); dragWin('umWin', 'umWinH', 'umWinX', 'umwPos'); dragWin('ctWin', 'ctWinH', 'ctWinX', 'ctwPos'); dragWin('rrWin', 'rrWinH', 'rrWinX', 'rrwPos'); dragWin('ichWin', 'ichWinH', 'ichWinX', 'ichPos'); dragWin('rsiWin', 'rsiWinH', 'rsiWinX', 'rsiPos'); dragWin('maWin', 'maWinH', 'maWinX', 'maPos'); dragWin('cvdWin', 'cvdWinH', 'cvdWinX', 'cvdPos'); dragWin('fxWin', 'fxWinH', 'fxWinX', 'fxPos'); dragWin('atWin', 'atWinH', 'atWinX', 'atPos'); dragWin('gdmWin', 'gdmWinH', 'gdmWinX', 'gdmPos'); dragWin('pcrWin', 'pcrWinH', 'pcrWinX', 'pcrPos'); dragWin('vxoWin', 'vxoWinH', 'vxoWinX', 'vxoPos'); dragWin('gdiWin', 'gdiWinH', 'gdiWinX', 'gdiPos'); dragWin('pciWin', 'pciWinH', 'pciWinX', 'pciPos'); dragWin('gxiWin', 'gxiWinH', 'gxiWinX', 'gxiPos'); dragWin('stWin', 'stWinH', 'stWinX', 'stwPos'); dragWin('vaWin', 'vaWinH', 'vaWinX', 'vawPos'); dragWin('dlWin', 'dlWinH', 'dlWinX', 'dlwPos'); dragWin('psWin', 'psWinH', 'psWinX', 'pswPos'); dragWin('cdWin', 'cdWinH', 'cdWinX', 'cdwPos'); dragWin('inWin', 'inWinH', 'inWinX', 'inwPos'); dragWin('evWin', 'evWinH', 'evWinX', 'evwPos'); dragWin('mkWin', 'mkWinH', 'mkWinX', 'mkwPos'); dragWin('opWin', 'opWinH', 'opWinX', 'opwPos'); dragWin('omWin', 'omWinH', 'omWinX', 'omwPos'); dragWin('zgWin', 'zgWinH', 'zgWinX', 'zgwPos'); dragWin('mtWin', 'mtWinH', 'mtWinX', 'mtwPos'); dragWin('djWin', 'djWinH', 'djWinX', 'djwPos'); dragWin('lnWin', 'lnWinH', 'lnWinX', 'lnwPos'); if ($('vmWin')) dragWin('vmWin', 'vmWinH', 'vmWinX', 'vmwPos'); dragWin('krWin', 'krWinH', 'krWinX', 'krwPos'); dragWin('plWin', 'plWinH', 'plWinX', 'plwPos'); dragWin('ldWin', 'ldWinH', 'ldWinX', 'ldwPos'); dragWin('scWin', 'scWinH', 'scWinX', 'scwPos'); dragWin('hmWin', 'hmWinH', 'hmWinX', 'hmwPos'); dragWin('flWin', 'flWinH', 'flWinX', 'flwPos'); dragWin('ofWin', 'ofWinH', 'ofWinX', 'ofwPos'); if ($('alWin')) dragWin('alWin', 'alWinH', 'alWinX', 'alwPos');
 dragWin('hvWin', 'hvWinH', 'hvWinX', 'hvwPos'); dragWin('p2Win', 'p2WinH', 'p2WinX', 'p2wPos'); dragWin('ctaWin', 'ctaWinH', 'ctaWinX', 'ctaPos');
 $('pfTreeV').onchange = e => { S.treeV = e.target.checked; save(); render(true); };
 // odtwarzanie (replay)
@@ -395,7 +536,7 @@ const PRESETS = {
   intra: {label: '+ VWAP, poziomy, opcje, ATR, HVN/LVN, DVMZ, aukcje, panel delty', set: {z: true, cz: true, ua: true, ea: false, trap: true, zf: false, ew: true, div: false, nodes: true, tv: false, va: true, vw: 'rth', ref: true, naked: true, opt: true, atr: true, dp: true, st: false, tree: false, sumOn: true, legOn: true, cell: {ba: true, v: true, d: true}, pf: {day: true, rth: true}}},
   full: {label: 'wszystko: także dywergencje, W/A, TPO, statystyki świec, profile D-1 i 5 sesji, VA kroczące 60', set: {z: true, cz: true, ua: true, ea: true, trap: true, zf: true, ew: true, div: true, nodes: true, tv: true, va: true, vw: 'rth', ref: true, naked: true, opt: true, atr: true, dp: true, st: true, tree: false, sumOn: true, legOn: true, cell: {ba: true, v: true, d: true}, pf: {day: true, rth: true, pre: true, d1: true, c5: true, l60: true}}}};
 // v2.5 zestawy sytuacyjne (włączają też okna; reszta okien wyłączona)
-const WINK = ['vaw', 'dlw', 'lnw', 'vmw', 'plw', 'krw', 'ldw', 'scw', 'hmw', 'ofw', 'flw', 'psw', 'inw', 'mtw', 'opw', 'omw', 'rgw', 'stw', 'emg', 'gxm', 'gdm', 'pcr', 'gxi', 'pci', 'gdi', 'vxo', 'szw', 'bgw', 'fgw', 'o3w'];
+const WINK = ['vaw', 'dlw', 'lnw', 'vmw', 'alw', 'plw', 'krw', 'ldw', 'scw', 'hmw', 'ofw', 'flw', 'psw', 'inw', 'mtw', 'opw', 'omw', 'rgw', 'stw', 'emg', 'gxm', 'gdm', 'pcr', 'gxi', 'pci', 'gdi', 'vxo', 'szw', 'bgw', 'fgw', 'o3w'];
 const winSet = on => Object.fromEntries(WINK.map(k => [k, on.includes(k)]));
 PRESETS.eu = {label: 'Europa rano: cała doba, VA, PDH/PDL i noc, naked, ATR5 i plan, HVN/LVN, pasek trendu, siatka R, powrót nad VAL dnia', set: Object.assign({}, PRESETS.clean.set, {rng: 'all', ref: true, naked: true, atr: true, plan: true, nodes: true, vw: 'day', trb: true, vlr: true, sumOn: true, legOn: true, pf: {day: true, d1: true}}, winSet(['rgw']))};
 PRESETS.us = {label: 'Otwarcie USA: sesja kasowa, IB, VWAP sesji, opcje, panel delty, przepływ 0DTE, pasek trendu, siatka R', set: Object.assign({}, PRESETS.intra.set, {rng: 'rth', trb: true, vlr: false, pf: {day: true, rth: true}}, winSet(['ofw', 'rgw']))};
@@ -1040,7 +1181,7 @@ function render(keep) {
   try { instBadges(); } catch (e) {}
   applyMode();
   document.querySelectorAll('.seg:not(#theme)').forEach(s => s.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.v == S[{tf: 'tf', rng: 'rng', bin: 'bin', vwm: 'vw', fpm: 'fpm'}[s.id]]))));
-  $('showREF').checked = S.ref !== false; $('showNK').checked = S.naked !== false; $('showOPT').checked = S.opt !== false; $('showATR').checked = S.atr !== false; $('showPLAN').checked = S.plan !== false; $('showPLW').checked = !!S.plw; $('showST').checked = !!S.st; $('showSUM').checked = S.sumOn !== false; $('sum').hidden = S.sumOn === false; $('showLEG').checked = S.legOn !== false; $('legBox').hidden = S.legOn === false; $('showEA').checked = S.ea !== false; $('showUT').checked = S.trap !== false; $('showZF').checked = !!S.zf; $('showOB').checked = S.ob !== false; $('showVP').checked = S.vp !== false; $('showHR').checked = S.hr !== false; $('showFVG').checked = !!S.fvg; $('showEW').checked = S.ew !== false; $('pfTree').checked = !!S.tree; $('showVAW').checked = !!S.vaw; $('showDLW').checked = !!S.dlw; $('showLNW').checked = !!S.lnw; if ($('showVMW')) $('showVMW').checked = !!S.vmw; $('showKRW').checked = !!S.krw; $('showLDW').checked = !!S.ldw; $('showSCW').checked = !!S.scw; $('showHMW').checked = !!S.hmw; $('showOFW').checked = !!S.ofw; $('showFLW').checked = !!S.flw; $('showPSW').checked = !!S.psw; $('showINW').checked = !!S.inw; $('showMTW').checked = !!S.mtw; $('showDJW').checked = !!S.djw; $('showEVW').checked = !!S.evw; $('showMKW').checked = !!S.mkw; $('showOPW').checked = !!S.opw; $('showOMW').checked = !!S.omw; $('showZGW').checked = !!S.zgw; $('pfTreeV').checked = !!S.treeV; $('pfTreeV').disabled = !S.tree; $('pfTreeV').parentNode.style.opacity = S.tree ? 1 : .45;
+  $('showREF').checked = S.ref !== false; $('showNK').checked = S.naked !== false; $('showOPT').checked = S.opt !== false; $('showATR').checked = S.atr !== false; $('showPLAN').checked = S.plan !== false; $('showPLW').checked = !!S.plw; $('showST').checked = !!S.st; $('showSUM').checked = S.sumOn !== false; $('sum').hidden = S.sumOn === false; $('showLEG').checked = S.legOn !== false; $('legBox').hidden = S.legOn === false; $('showEA').checked = S.ea !== false; $('showUT').checked = S.trap !== false; $('showZF').checked = !!S.zf; $('showOB').checked = S.ob !== false; $('showVP').checked = S.vp !== false; $('showHR').checked = S.hr !== false; $('showFVG').checked = !!S.fvg; $('showEW').checked = S.ew !== false; $('pfTree').checked = !!S.tree; $('showVAW').checked = !!S.vaw; $('showDLW').checked = !!S.dlw; $('showLNW').checked = !!S.lnw; if ($('showVMW')) $('showVMW').checked = !!S.vmw; if ($('showALW')) $('showALW').checked = !!S.alw; $('showKRW').checked = !!S.krw; $('showLDW').checked = !!S.ldw; $('showSCW').checked = !!S.scw; $('showHMW').checked = !!S.hmw; $('showOFW').checked = !!S.ofw; $('showFLW').checked = !!S.flw; $('showPSW').checked = !!S.psw; $('showINW').checked = !!S.inw; $('showMTW').checked = !!S.mtw; $('showDJW').checked = !!S.djw; $('showEVW').checked = !!S.evw; $('showMKW').checked = !!S.mkw; $('showOPW').checked = !!S.opw; $('showOMW').checked = !!S.omw; $('showZGW').checked = !!S.zgw; $('pfTreeV').checked = !!S.treeV; $('pfTreeV').disabled = !S.tree; $('pfTreeV').parentNode.style.opacity = S.tree ? 1 : .45;
   markPreset(); DS.clear();
   $('showRGW').checked = !!S.rgw; $('showTRB').checked = !!S.trb; $('showSTW').checked = !!S.stw; $('showVLR').checked = !!S.vlr; $('showTLN').checked = !!S.tln; $('showEMG').checked = !!S.emg; $('showGXM').checked = !!S.gxm; $('showSZW').checked = !!S.szw; $('showBGW').checked = !!S.bgw; $('showFGW').checked = !!S.fgw; $('showO3W').checked = !!S.o3w;   $('showRRW').checked = !!S.rrw; $('showICH').checked = !!S.ich; $('showRSW').checked = !!S.rsw; $('showMAW').checked = !!S.maw; $('showCVW').checked = !!S.cvw; $('showFXW').checked = !!S.fxw; $('showATW').checked = !!S.atw; $('showGDM').checked = !!S.gdm; $('showPCR').checked = !!S.pcr; $('showVXO').checked = !!S.vxo; $('showGDI').checked = !!S.gdi; $('showPCI').checked = !!S.pci; $('showGXI').checked = !!S.gxi;
   { const R = rgS(); if (R.c == null && INST === 'US500') R.c = .6; for (const [id, k] of [['rgE', 'e'], ['rgS', 'sl'], ['rgC', 'c']]) { const el = $(id); if (document.activeElement !== el) el.value = R[k] ?? ''; }
@@ -1484,6 +1625,7 @@ function render(keep) {
     if (sig) { const ci = cols.findIndex(c => c.idx === sig.k || (c.parts && c.parts.some(p => p.idx === sig.k)) || (c.last >= sig.k && (c.idx ?? c.last) <= sig.k));
       if (ci >= 0) { const x = ci * CW + CW / 2, yy = y(cols[ci].L) + 14;
         ov.push(`<g><title>Powrót nad VAL dnia ${sig.t} PL: zamknięcie ${PXF(sig.c)} nad VAL ${PXF(sig.val)} po wcześniejszym zamknięciu pod VAL. Test 20.11 (limit long na VAL, SL 0,06 × zakres 5 sesji, okno Europa): indeksy +0,16…+0,42R zależnie od TP (n 97, 20 sesji), kontrola −0,04…−0,36; US500 n 8. Status: obserwacja. Opis, nie sygnał.</title><path d="M${x} ${yy - 9}l6 9h-12z" fill="${C.buy}"/><line x1="${Math.max(0, x - 3 * CW)}" x2="${Math.min(W, x + 8 * CW)}" y1="${y(sig.val)}" y2="${y(sig.val)}" stroke="${C.buy}" stroke-width="1.4" stroke-dasharray="3 2"/><text x="${x + 8}" y="${yy}" font-size="9.5" font-weight="700" fill="${C.buy}" paint-order="stroke" stroke="${css('--panel')}" stroke-width="3">VAL ↑ ${PXF(sig.val)} · obserwacja</text></g>`); } } }
+  { const A_ = alChartOverlay(y, lo, hi, W, C); ov.push(...A_.ov); olab.push(...A_.lab); }   // v2.24 strefy alertów (przełącznik)
   for (const [v, col, dash, lab, side, endX] of LEV) {
     if (v < lo || v > hi) continue; const xe = endX ?? W;
     const wg = /^ATR5/.test(lab) ? {w: 1, nb: []} : WGT(+v), sw = wg.w >= 3 ? 3.4 : wg.w === 2 ? 2.4 : 1.5;
@@ -2441,6 +2583,48 @@ function render(keep) {
 
   // v2.3 okno „Skaner instrumentów” (wzór: raport godzinowy silnika): wszystkie rynki na jednej liście, sortowanie kliknięciem nagłówka, klik w wiersz = przejście na rynek.
   // Dla każdego rynku sesja = wybrana albo ostatnia wcześniejsza w jego danych; w odtwarzaniu dane ucięte do godziny świecy w widoku. Opis, nie sygnał.
+  // v2.24 (podgląd) okno „Alerty cenowe” – tabela stref break & retest dla wszystkich rynków DA Flow (M15 z M5 na stronie), sortowanie wg odległości ceny od strefy.
+  // Short = wybity swing low (retest od dołu), long = wybity swing high (retest od góry). Status: czeka / blisko (≤ próg ATR) / w strefie (retest do 6 świec M15) / zużyta / unieważniona.
+  // Cena = ostatnia świeca M5 w danych: na żywo tylko US500 (odświeżanie live co 60 s), pozostałe rynki z paczki dziennej (BTC/ETH – weekendowe aktualizacje). Tylko wersja wewnętrzna (nie Nauka). Opis, nie sygnał.
+  { const box = $('alWin'); if (box) { if (window.DAF_LOCK === 'nauka') S.alw = false; box.hidden = !S.alw; box.classList.toggle('almin', !!S.alMin); { const mb = $('alWinMin'); if (mb) { mb.textContent = S.alMin ? '▢' : '▁'; mb.title = S.alMin ? 'Rozwiń okno' : 'Zwiń okno do paska'; } }
+    if (S.alw) {
+      const NM = alNames(), wait = NM.filter(n => !alJ(n)); wait.forEach(needInst);
+      if (S.alN == null) S.alN = 10; if (S.alNear == null) S.alNear = 0.5; if (S.alUsed == null) S.alUsed = true;
+      const all = alAll(), rank = z => z.st === 'zone' ? 0 : z.st === 'near' ? 1 : z.st === 'wait' ? 2 : 3;
+      let zs = all.filter(z => S.alUsed || alLive(z));
+      zs.sort((a, b) => rank(a) - rank(b) || (rank(a) < 3 ? (a.st === 'zone' ? b.tb - a.tb : a.distA - b.distA) : b.tb - a.tb));
+      const f = (v, dc) => (+v).toFixed(dc).replace('.', ','), fa = v => (v >= 0 ? '' : '−') + f(Math.abs(v), 2);
+      const nLive = all.filter(alLive).length, nNear = all.filter(z => z.st === 'near' || z.st === 'zone').length;
+      const sel = (id, opts, cur) => `<select id="${id}">${opts.map(([v, t]) => `<option value="${v}"${+v === +cur ? ' selected' : ''}>${t}</option>`).join('')}</select>`;
+      const ctl = `<div class="vmc"><span class="vmg">fractal N ${sel('alN', [[5, '5 (więcej stref)'], [10, '10 (większe swingi)']], S.alN)}</span><span class="vmg">„blisko” ≤ ${sel('alNear', [[0.25, '0,25 ATR'], [0.5, '0,5 ATR'], [0.75, '0,75 ATR'], [1, '1 ATR']], S.alNear)}</span>`
+        + `<label class="chk"><input type="checkbox" id="alUsed"${S.alUsed ? ' checked' : ''}> pokaż zużyte / unieważnione (≤ 24 h)</label><label class="chk" title="Poziom strefy (od −0,1 ATR do +0,5 ATR), cel i etykieta na wykresie bieżącego rynku – dla najnowszej sesji"><input type="checkbox" id="alZ"${S.alz ? ' checked' : ''}> strefy na wykresie</label>`
+        + `<label class="chk" title="Powiadomienie przeglądarki, gdy strefa przechodzi w „blisko” albo „w strefie”. Działa tylko przy otwartej karcie DA Flow."><input type="checkbox" id="alNt"${S.aln ? ' checked' : ''}> 🔔 powiadomienie</label><label class="chk"><input type="checkbox" id="alSd"${S.als ? ' checked' : ''}> 🔊 dźwięk</label></div>`;
+      const th = (t, tip) => `<th title="${tip || ''}">${t}</th>`;
+      const rows = zs.map(z => {
+        const sh = z.dir === 'short', dc = z.dec, cls = z.st === 'zone' ? 'alr-in' : z.st === 'near' ? 'alr-near' : alLive(z) ? '' : 'alr-dead';
+        const dist = z.st === 'zone' ? '<b>w strefie</b>' : alLive(z) ? `${f(z.dist, dc)} pkt · <b>${f(z.distA, 2)} ATR</b>` : '<span class="mut">–</span>';
+        const stc = z.st === 'zone' ? 'sell' : z.st === 'near' ? 'hot' : '';
+        return `<tr data-aln="${z.inst}" class="${cls}${z.inst === INST ? ' on' : ''}" style="cursor:pointer" title="${z.note ? z.note.replace(/"/g, '') : ''}"><td><b>${z.inst}</b></td>`
+          + `<td class="${sh ? 'sell' : 'buy'}" style="text-align:left"><b>${sh ? 'SHORT ↓' : 'LONG ↑'}</b> <small>${sh ? 'swing low' : 'swing high'}</small></td>`
+          + `<td><b>${f(z.lv, dc)}</b>${z.merged ? ` <small title="${z.merged} fraktali o prawie tym samym poziomie">×${z.merged}</small>` : ''}</td><td>${z.tbS}</td><td>${dist}</td>`
+          + `<td style="text-align:left"><span class="als als-${z.st}">${alStatTxt[z.st]}</span>${z.st === 'zone' && z.note ? ` <small>${z.note.indexOf('✓') >= 0 ? '✓ odrzucenie' : 'czeka na odrzucenie'}</small>` : ''}${!alLive(z) ? ` <small>${z.note.replace(/, było odrzucenie/, ' + odrz.').replace(/, bez odrzucenia/, '').replace(/^wygasła.*/, 'bez retestu 24 h').replace(/^zamknięcie (nad|pod) poziomem /, 'close ')}</small>` : ''}</td>`
+          + `<td>${f(z.tgt, dc)} <small>${(z.tgt >= z.lv ? '+' : '−') + f(Math.abs(z.tgt - z.lv), dc)}</small></td><td>${f(z.sl, dc)} <small>${(z.sl >= z.lv ? '+' : '−') + f(Math.abs(z.sl - z.lv), dc)}</small></td><td>${f(z.rr, 1)}</td>`
+          + `<td class="mut">${f(z.pxLast, dc)} <small>${z.tLastS.slice(0, 5)} ${z.tLastS.slice(6)}</small></td></tr>`; }).join('');
+      let h = ctl + `<div class="dls">aktywne strefy: <b>${nLive}</b> · blisko / w strefie: <b${nNear ? ' class="sell"' : ''}>${nNear}</b>${wait.length ? ` · wczytywanie rynków: ${wait.length}…` : ''}${window.AL_ASOF != null ? ' · <b class="sell">TRYB TESTOWY: stan odtworzony na ' + alFmtT(window.AL_ASOF) + '</b>' : ''} · klik w wiersz = przejście na rynek</div>`
+        + `<div id="alTb" style="max-height:calc(100vh - 330px);overflow:auto"><table class="zgt alt"><tr>${th('rynek')}${th('kierunek', 'short przy wybitym swing low, long przy wybitym swing high')}${th('poziom strefy', 'poziom wybitego swingu; strefa wejścia od −0,1 ATR do +0,5 ATR (poziom unieważnienia)')}${th('wybicie', 'początek świecy M15 z pierwszym zamknięciem za poziomem o ≥ 0,5 ATR (czas PL)')}${th('dystans ceny', 'ostatnia cena M5 do poziomu: pkt i w ATR(14) M15 z ostatniej świecy')}${th('status')}${th('cel (krawędź ruchu)', 'ekstremum ruchu między wybiciem a retestem (do teraz, jeśli retestu jeszcze nie było)')}${th('SL (propozycja)', 'poziom ± 0,5 ATR z chwili wybicia, jak w backteście')}${th('R:R', 'odległość do celu / ryzyko do SL')}${th('cena · z', 'ostatnia świeca M5 w danych strony; na żywo tylko US500')}</tr>`
+        + (rows || `<tr><td colspan="9" class="mut" style="text-align:center;padding:14px">Brak stref spełniających definicję w ostatnich 24 h${wait.length ? ' (jeszcze wczytuję rynki)' : ''}.</td></tr>`) + '</table></div>';
+      h += `<p class="note"><b>Uwaga: historycznie ten setup nie ma przewagi po kosztach</b> (backtest 6.12.2026, 768 wariantów US500/US100 od 2011: najlepszy OOS −0,03R; przed kosztami ≈ 0). To narzędzie wizualne – pokazuje, gdzie cena wraca do wybitego swingu, nie jest sygnałem. `
+        + `Definicja: świece M15 (3 × M5), fractal N=${S.alN} po obu stronach, wybicie = zamknięcie za poziomem o ≥ 0,5 ATR(14) w ≤ 48 h od potwierdzenia swingu, oddalenie ≥ 1 ATR bez zamknięcia za poziomem + 0,5 ATR, retest = dotknięcie poziomu −0,1 ATR w ≤ 24 h od wybicia; „w strefie” = do 6 świec M15 po dotknięciu. `
+        + `Cena i status liczone na ostatniej świecy danych strony – na żywo tylko US500; inne rynki odświeżają się z paczką dzienną (BTC/ETH w weekend dwa razy dziennie). Wiersze „blisko” (pomarańczowe) i „w strefie” (czerwone) są podświetlone.</p>`;
+      $('alWinPx').innerHTML = `${nLive} aktywnych${nNear ? ` · <span style="color:var(--sell)">${nNear} blisko / w strefie</span>` : ''}`;
+      const keep = $('alTb') ? $('alTb').scrollTop : 0; $('alWinB').innerHTML = h; if ($('alTb')) $('alTb').scrollTop = keep;
+      $('alN').onchange = e => { S.alN = +e.target.value; save(); render(true); }; $('alNear').onchange = e => { S.alNear = +e.target.value; save(); render(true); };
+      $('alUsed').onchange = e => { S.alUsed = e.target.checked; save(); render(true); }; $('alZ').onchange = e => { S.alz = e.target.checked; save(); render(true); };
+      $('alNt').onchange = e => { S.aln = e.target.checked; if (S.aln && 'Notification' in window && Notification.permission === 'default') Notification.requestPermission(); save(); render(true); };
+      $('alSd').onchange = e => { S.als = e.target.checked; if (S.als) alBeep(); save(); render(true); };
+      box.querySelectorAll('tr[data-aln]').forEach(tr => tr.onclick = () => { const n = tr.dataset.aln; if (n === INST) return; $('inst').value = n; $('inst').dispatchEvent(new Event('change')); });
+    } } }
+  if (S.aln || S.als) { try { alNotifyCheck(alAll()); } catch (e) {} }
   { const box = $('scWin'); if (box) { box.hidden = !S.scw;
     if (S.scw) {
       const NM = Object.keys(INSTS).filter(n => n !== 'VIX'), Jn = n => n === INST ? DATA : CACHE[n], wait = NM.filter(n => !Jn(n)); wait.forEach(needInst);

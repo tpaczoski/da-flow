@@ -16,7 +16,9 @@ def _strip_nauka(html: str) -> str:
     import re
     html = re.sub(r'<label class="chk"[^>]*>[^<]*<input type="checkbox" id="showVMW">[^<]*</label>', '', html, count=1)
     html = re.sub(r'<div id="vmWin"[^>]*>.*?</div></div>', '', html, count=1, flags=re.S)
-    if 'id="showVMW"' in html or 'id="vmWin"' in html:
+    html = re.sub(r'<label class="chk"[^>]*>[^<]*<input type="checkbox" id="showALW">[^<]*</label>', '', html, count=1)   # v2.24: okno Alerty cenowe tylko w wersji wewnętrznej
+    html = re.sub(r'<div id="alWin"[^>]*>.*?</div></div>', '', html, count=1, flags=re.S)
+    if 'id="showVMW"' in html or 'id="vmWin"' in html or 'id="showALW"' in html or 'id="alWin"' in html:
         raise SystemExit('build.py: nie usunięto okna Migracja VA z footprint_nauka.html')
     return html
 open('footprint_nauka.html', 'w', encoding='utf-8').write(_strip_nauka(nauka))
