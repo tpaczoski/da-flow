@@ -272,6 +272,9 @@ WDN = ['pn', 'wt', 'śr', 'cz', 'pt', 'sb', 'nd']
 def exp_lab(iso):
     d = dt.date.fromisoformat(iso); return '%s %d.%02d' % (WDN[d.weekday()], d.day, d.month)
 
+MARGIN_UP = 25.0    # margines GÓRA zakresu okien ponad max(ATR5; EM_tyg × 1,25)
+MARGIN_DN = 50.0    # margines DÓŁ zakresu okien (Mio 21:50: dół = zakres + 50, żeby put wall 7000 nie był na krawędzi)
+RESERVE_PTS = 50.0  # zapas: dane powinny sięgać zakres okna + 50 pkt; rutyny czytają CAŁY łańcuch (Show All), więc to tylko kontrola
 def week_exps(day):
     """Wygaśnięcia SPX (pn–pt), które okna mają pokazać: od D do najbliższego piątku włącznie; w czw/pt także do piątku przyszłego tygodnia."""
     d = dt.date.fromisoformat(day); wd = d.weekday()
@@ -291,6 +294,11 @@ def opt5_series(e, kg, grid, D):
         r = by.get(kk)
         k.append([r['c_vol'], r['p_vol'], r['c_oi'], r['p_oi'], round((r['c_gex'] - r['p_gex']) * S2, 4)] if r else [0, 0, 0, 0, 0.0])
     cur = [round(sum(bs_gamma(S, r['k'], r['iv_otm'], T) * (r['c_oi'] - r['p_oi']) * S * S for r in rows if r['iv_otm'] and (r['c_oi'] or r['p_oi']) and abs(r['k'] - spot) <= 400) / 1e9, 4) for S in grid]
+    # strike'i spoza siatki co 5 w obrębie wyświetlanego zakresu: doliczane do najbliższego strike'a siatki (nic nie ginie); dalekie (poza oknem) zostają w danych źródłowych
+    extra = [r for r in rows if round(r['k'] % 5, 3) != 0 and kg and kg[0] - 2.5 <= r['k'] <= kg[-1] + 2.5]
+    for r in extra:
+        n = min(range(len(kg)), key=lambda q: abs(kg[q] - r['k'])); t = k[n]
+        k[n] = [t[0] + r['c_vol'], t[1] + r['p_vol'], t[2] + r['c_oi'], t[3] + r['p_oi'], round(t[4] + (r['c_gex'] - r['p_gex']) * S2, 4)]
     ctx = e['ctx']; iv = e['iv']
     cs = [r for r in rows if r['c_delta'] is not None and r['c_iv'] and abs(r['k'] - spot) <= 250]; ps = [r for r in rows if r['p_delta'] is not None and r['p_iv'] and abs(r['k'] - spot) <= 250]
     rr = bf = k25 = iv25 = None
@@ -334,11 +342,13 @@ def build_opt5(exps, day, atr5, basis, site, em_mult=1.25):
     else:
         o = next((s for s in (old or {}).get('series', []) if s['exp'] == fri), None)
         if o: wk, wsrc = o['straddle'], 'BRAK odczytu Barchart %s – tymczasowo ttechou %s (straddle z zamknięcia pt, zawyżony)' % (exp_lab(fri), old['asof'])
-    rng = max(atr5, em_mult * wk) if wk else atr5
+    base = max(atr5, em_mult * wk) if wk else atr5
+    rng_up = 5.0 * math.ceil((base + MARGIN_UP) / 5.0 - 1e-9); rng_dn = 5.0 * math.ceil((base + MARGIN_DN) / 5.0 - 1e-9)   # margines kilku strike'ów; dół większy
+    rng = rng_up
     ref = (have[min(have)] if have else None)
     if not ref: return None, {}
-    spot = ref['spx']; kg = sorted({r['k'] for e in exps for r in e['rows'] if abs(r['k'] - spot) <= rng and r['k'] % 5 == 0})
-    c0 = round(spot / 5) * 5; grid = [float(x) for x in range(int(c0 - rng - 10), int(c0 + rng + 11), 5)]
+    spot = ref['spx']; kg = sorted({r['k'] for e in exps for r in e['rows'] if spot - rng_dn <= r['k'] <= spot + rng_up and r['k'] % 5 == 0})
+    c0 = round(spot / 5) * 5; grid = [float(x) for x in range(int(c0 - rng_dn - 10), int(c0 + rng_up + 11), 5)]
     series = [opt5_series(e, kg, grid, day) for e in exps if e['exp'] in want]
     miss = []
     for exp in want:
@@ -363,6 +373,16 @@ def build_opt5(exps, day, atr5, basis, site, em_mult=1.25):
           'src': 'SPX · Barchart (%s) + brakujące dni: ttechou' % ', '.join(e['exp'][8:] + '.' + e['exp'][5:7] for e in exps if e['exp'] in want),
           'T': 'dni kalendarzowe do wygaśnięcia', 'rng': round(rng, 1), 'atr5': round(atr5, 1), 'week_em': wk, 'week_em_exp': fri, 'week_em_src': wsrc, 'em_mult': em_mult,
           'missing': miss, 'srcs': [{'exp': s['exp'], 'lab': s['lab'], 'src': s['src'], 'partial': s['partial']} for s in series]}
+    cov = {}
+    for e in exps:
+        ks = sorted(r['k'] for r in e['rows'])
+        full = (ks[0] < 0.75 * spot and ks[-1] > 1.25 * spot)   # „cały łańcuch SPX”: od < 75% do > 125% ceny (Show All)
+        cov[e['exp']] = {'lo': ks[0], 'hi': ks[-1], 'n': len(ks), 'full_chain': full, 'covers_window': bool(ks[0] <= spot - rng_dn and ks[-1] >= spot + rng_up),
+                         'covers_reserve': bool(ks[0] <= spot - rng_dn - RESERVE_PTS and ks[-1] >= spot + rng_up + RESERVE_PTS),
+                         'off_grid5': [k for k in ks if round(k % 5, 3) not in (0.0,)]} if ks else None
+    o5['rng_base'] = round(base, 1); o5['margin'] = MARGIN_UP; o5['rng_up'] = rng_up; o5['rng_dn'] = rng_dn; o5['margin_dn'] = MARGIN_DN; o5['reserve'] = RESERVE_PTS
+    o5['need_fetch'] = [round(spot - rng_dn - RESERVE_PTS, 0), round(spot + rng_up + RESERVE_PTS, 0)]
+    o5['coverage'] = cov
     if old and old.get('pcr'): o5['pcr'] = old['pcr']
     return o5, dict(missing=miss, week_em=wk, rng=rng, src=wsrc)
 
@@ -385,7 +405,7 @@ def cmd_build(A):
         o5, m5 = build_opt5(exps, A.day, atr5, basis, site)
     except Exception as ex:
         o5, m5 = None, {}; print('bc: opt5 NIE zbudowane:', repr(ex))
-    if o5: out['opt5'] = o5; out['week'] = dict(exps=week_exps(A.day), missing=m5['missing'], week_em=m5['week_em'], rng=round(m5['rng'], 1), src=m5['src'])
+    if o5: out['opt5'] = o5; out['week'] = dict(exps=week_exps(A.day), missing=m5['missing'], week_em=m5['week_em'], rng=round(m5['rng'], 1), src=m5['src'], coverage=o5.get('coverage'), need_fetch=o5.get('need_fetch'))
     es = os.path.join(A.arch, A.day, 'es_cmp.json')
     if os.path.exists(es): out['es'] = json.load(open(es))
     p = A.out or os.path.join(site, 'data', 'bc_opt.json'); tmp = p + '.tmp'
@@ -395,6 +415,7 @@ def cmd_build(A):
             e['exp'], e['dte'], e['srcl'], e['spx'], e['straddle'], e['straddle'], e['iv'], e['n_win'], *(e['range_spx'] or ['-', '-']), e['step'], e['n_all'],
             e['ctx']['call_wall'], e['ctx']['put_wall'], e['ctx']['flip'], e['ctx']['gex'], e['gamma_src']))
     if o5: print('bc: opt5 serie %s | brak odczytu: %s | EM tygodnia %s (%s) -> zakres ±%.0f pkt, %d strike\'ów' % ([x['lab'] for x in o5['series']], m5['missing'] or '-', m5['week_em'], m5['src'], m5['rng'], len(o5['kg'])))
+    if o5: print('bc: coverage ' + '; '.join('%s %s–%s %s' % (e, c['lo'], c['hi'], 'cały łańcuch' if c['full_chain'] else 'WYCINEK') for e, c in sorted((o5.get('coverage') or {}).items()) if c))
     print('bc: ATR5 %.1f (%s), baza %+.2f (%s) -> %s' % (atr5, asrc, basis, bsrc, p))
 
 def cmd_to_chain(A):
