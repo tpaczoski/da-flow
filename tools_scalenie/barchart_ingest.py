@@ -12,6 +12,7 @@ Czas danych = czas ze stopki − opóźnienie Barchart (15 min), chyba że jest 
 Polecenia:
   barchart_ingest.py build    --day YYYY-MM-DD [--site .] [--arch DIR] [--atr5 N] [--basis N] [--out data/bc_opt.json]
   barchart_ingest.py to-chain --day YYYY-MM-DD --exp YYYY-MM-DD --root options_archive/SPX_CHAIN [--only-if-missing]
+  barchart_ingest.py import   --day YYYY-MM-DD [--downloads ~/Downloads] [--max-age-min 30]   (świeże CSV z Barchart -> archiwum z nazwami znormalizowanymi)
   barchart_ingest.py parse    <plik.csv> [<greeks.csv>]
 Nie rusza niczego poza wskazanym --out / --root. Brak sekretów. Opis, nie sygnał."""
 import os, sys, re, csv, json, math, glob, argparse, datetime as dt
@@ -301,6 +302,22 @@ def cmd_to_chain(A):
     J = to_chain_json(e, atr5, includingDte=n); json.dump(J, open(dst + '.tmp', 'w'), ensure_ascii=False); os.replace(dst + '.tmp', dst)
     print('chain:', dst, 'strike\'i', len(J['optionStrikeLevels']), e['srcl'])
 
+def cmd_import(A):
+    """Kopiuje świeże CSV z Barchart z Downloads do archiwum z nazwami znormalizowanymi (SPX_exp-<EXP>_<stacked|greeks>_csv_<HHMM>PL.csv)."""
+    import shutil
+    now = dt.datetime.now(WA); n = 0
+    os.makedirs(os.path.join(A.arch, A.day, 'csv'), exist_ok=True)
+    for f in sorted(glob.glob(os.path.join(A.downloads, '$spx-*.csv'))):
+        m = re.match(r'\$spx-(options|volatility-greeks)-exp-(\d{4}-\d\d-\d\d)-(?:weekly|monthly)-show-all(?:-stacked)?-(\d\d)-(\d\d)-(\d{4})(?: \(\d+\))?\.csv$', os.path.basename(f))
+        if not m: continue
+        kind = 'greeks' if m.group(1) == 'volatility-greeks' else 'stacked'; exp = m.group(2)
+        mt = dt.datetime.fromtimestamp(os.path.getmtime(f), WA)
+        if (now - mt).total_seconds() > A.max_age_min * 60: continue
+        dst = os.path.join(A.arch, A.day, 'csv', 'SPX_exp-%s_%s_csv_%sPL.csv' % (exp, kind, mt.strftime('%H%M')))
+        if os.path.exists(dst): continue
+        shutil.copyfile(f, dst); n += 1; print('import:', os.path.basename(f), '->', dst)
+    print('import: skopiowano', n); sys.exit(0 if n else 3)
+
 def cmd_parse(A):
     ch, asof, foot = parse_stacked(A.file); ch.pop('_oi_chg_rows', None); ng = merge_greeks(ch, A.greeks) if A.greeks else 0
     print('strike\'i', len(ch), 'zakres', min(ch), max(ch), 'gamma vendor', ng, 'stopka', foot[-1:] , 'asof UTC', asof)
@@ -309,6 +326,7 @@ def main():
     ap = argparse.ArgumentParser(); sp = ap.add_subparsers(dest='cmd', required=True)
     b = sp.add_parser('build'); b.add_argument('--day', required=True); b.add_argument('--site', default=SITE0); b.add_argument('--arch', default=ARCH); b.add_argument('--atr5', type=float); b.add_argument('--basis', type=float); b.add_argument('--out'); b.add_argument('--max-exp', type=int, default=2)
     c = sp.add_parser('to-chain'); c.add_argument('--day', required=True); c.add_argument('--exp', required=True); c.add_argument('--root', required=True); c.add_argument('--site', default=SITE0); c.add_argument('--arch', default=ARCH); c.add_argument('--only-if-missing', action='store_true')
+    i = sp.add_parser('import'); i.add_argument('--day', required=True); i.add_argument('--downloads', default='/home/box/Downloads'); i.add_argument('--arch', default=ARCH); i.add_argument('--max-age-min', type=int, default=30)
     p = sp.add_parser('parse'); p.add_argument('file'); p.add_argument('greeks', nargs='?')
-    A = ap.parse_args(); {'build': cmd_build, 'to-chain': cmd_to_chain, 'parse': cmd_parse}[A.cmd](A)
+    A = ap.parse_args(); {'build': cmd_build, 'to-chain': cmd_to_chain, 'parse': cmd_parse, 'import': cmd_import}[A.cmd](A)
 if __name__ == '__main__': main()
