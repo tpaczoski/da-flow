@@ -491,7 +491,7 @@ function o5xa(o){return ` data-xh='${JSON.stringify(o).replace(/'/g,'&#39;')}'`}
 // stan z DA Flow (hash): dzień sesji, cena i godzina ostatniej świecy widoku, motyw
 // --- NA ŻYWO (EM v2.25-podgląd): data/em_live.json (zrzuty Option Edge 0DTE, model BS z IV) nakłada się na wpis dnia; odświeżane co 60 s ---
 function LIVE_APPLY(){const L=window.LIVEEM,e=JSON.parse(JSON.stringify(OPTSEL.em));
- e.rows=e.rows.filter(r=>!r.live);L.row.live=1;e.rows.splice(1,0,L.row);
+ e.rows=e.rows.filter(r=>!r.live);L.row.live=1;e.rows.unshift(L.row);   // OE live 0DTE zawsze pierwszy (nagłówek/pasek), także gdy Barchart nie ma serii tej sesji
  const c=Object.assign({},e.ctx||{});Object.keys(L.ctx).forEach(k=>{const v=L.ctx[k];if(v!=null||k==='flip'||k==='call_wall'||k==='put_wall')c[k]=v});if(L.ctx.k25==null)c.k25=(e.ctx&&e.ctx.k25)||[0,0];
  ['rr25','bf25'].forEach(k=>{if(c[k]==null)c[k]=0});e.ctx=c;
  if(L.prof&&L.prof.length)e.prof=L.prof;
@@ -511,7 +511,7 @@ function ES_HTML(e){const x=e.es;if(!x||!x.rows||!x.rows.length)return '';const 
   x.rows.map(r=>`<tr><td>${r.type}</td><td class="num">${f(r.spx,1)}</td><td class="num">${f(r.es,1)}</td><td class="num">${f(r.es_conv,1)}</td><td class="num">${r.diff==null?'–':(r.diff>=0?'+':'−')+fmt(Math.abs(r.diff),1)}</td><td>${r.agree==null?'–':c(r.agree)}</td></tr>`).join('')+`</tbody></table></details>`}
 function BC_APPLY(ke){const Bc=window.BCOPT,L=window.LIVEEM&&window.LIVEEM.day===ke?window.LIVEEM:null;if(!Bc||!OPTSEL.em)return;
  if(Bc.opt5&&Bc.opt5.asof===ke&&Bc.opt5.kg&&Bc.opt5.series&&Bc.opt5.series.length)OPTSEL.opt5=Bc.opt5;
- const x0=(Bc.exps||[]).find(z=>z.exp===ke);if(!x0)return;const x1=(Bc.exps||[]).filter(z=>z.exp>ke)[0],e=JSON.parse(JSON.stringify(OPTSEL.em)),orig=OPTD[ke]&&OPTD[ke].em;
+ const x0=(Bc.exps||[]).find(z=>z.exp===ke);if(!x0){if(L||(Bc.sessions&&Bc.sessions[ke]))BC_NEXTED(ke,Bc,L);return}const x1=(Bc.exps||[]).filter(z=>z.exp>ke)[0],e=JSON.parse(JSON.stringify(OPTSEL.em)),orig=OPTD[ke]&&OPTD[ke].em;
  const oeNew=!!(L&&(x0.asof_day!==ke||L.snap_pl>=x0.asof_pl)),mk=(x,lab)=>({dte:x.dte,lab,exp:DMF(x.exp),asof:x.srcl,srcl:x.srcl,hrs:x.T_h,spx:x.spx,straddle:x.straddle,iv:x.iv,em:x.straddle,em_iv:x.iv?Math.round(x.spx*x.iv*Math.sqrt(x.T_h/8760)*10)/10:null,pct:x.pct,ref:x.ref,lo:x.lo,hi:x.hi,bc:1,src:'barchart '+x.src_file});
  e.rows=e.rows.filter(r=>!r.bc);let at=e.rows.reduce((a,r,i)=>r.live?i+1:a,1);
  e.rows.splice(at,0,mk(x0,`teraz ${DMF(x0.exp)} · prawdziwy straddle bid/ask`));if(x1)e.rows.splice(at+1,0,mk(x1,`następna sesja · prawdziwy straddle`));
@@ -537,6 +537,31 @@ function BC_APPLY(ke){const Bc=window.BCOPT,L=window.LIVEEM&&window.LIVEEM.day==
   gexsrc:`Barchart ${x0.asof_et} ET · γ ${x0.gamma_src} · mld $/1%`};
  e.srcs=[`3 DTE/ścieżka dnia: ttechou ${orig?orig.asof:e.asof}`,L?`OE live ${L.snap_pl} PL (0DTE, model z IV)`:null,`Barchart ${x0.asof_et} ET = ${x0.asof_pl} PL${x0.asof_day!==ke?' ('+DMF(x0.asof_day)+')':''} (bid/ask, OI${x0.oi_chg_rows===0?' z poprz. dnia':''}, wolumen, γ ${x0.gamma_src})`].filter(Boolean);
  if(Bc.es)e.es=Bc.es;OPTSEL.em=e}
+
+
+// Barchart bez serii wybranej sesji ke (np. wieczorna publikacja danych NASTĘPNEJ sesji: bc_opt.day > ke, seria ke wypadła).
+// Kolejność: OE live 0DTE (pierwszy) → Barchart 0DTE ke z poprzedniej publikacji (Bc.sessions[ke], jeśli zapisana) → Barchart kolejne wygaśnięcia → pozostałe ttechou → ttechou „z zamknięcia” ke jako archiwum.
+// Okna tygodnia (opt5): z Bc.sessions[ke], jeśli jest.
+function BC_NEXTED(ke,Bc,L){const SS=(Bc.sessions&&Bc.sessions[ke])||null,nx=(Bc.exps||[]).filter(z=>z.exp>ke),e=JSON.parse(JSON.stringify(OPTSEL.em));
+ const mk=(x,lab)=>({dte:x.dte,lab,exp:DMF(x.exp),asof:x.srcl,srcl:x.srcl,hrs:x.T_h,spx:x.spx,straddle:x.straddle,iv:x.iv,em:x.straddle,em_iv:x.iv?Math.round(x.spx*x.iv*Math.sqrt(x.T_h/8760)*10)/10:null,pct:x.pct,ref:x.ref,lo:x.lo,hi:x.hi,bc:1,src:'barchart '+x.src_file});
+ e.rows=e.rows.filter(r=>!r.bc);
+ const px=SS&&(SS.exps||[]).find(z=>z.exp===ke);
+ const cur=e.rows.filter(r=>r.live),b0=px?[mk(px,`teraz ${DMF(px.exp)} · prawdziwy straddle bid/ask`)]:[];
+ const bcr=nx.map((z,i)=>mk(z,i===0?`${DMF(z.exp)} · prawdziwy straddle (następna sesja)`:`${DMF(z.exp)} · prawdziwy straddle (tydzień)`)),bce=new Set([...b0,...bcr].map(r=>r.exp));
+ const hist=e.rows.filter(r=>!r.live&&!bce.has(r.exp));
+ const arch=hist.filter((r,q)=>q===0&&r.exp===DMF(ke)),rest=hist.filter(r=>!arch.includes(r));
+ e.rows=[...cur,...b0,...bcr,...rest,...arch.map(r=>Object.assign({},r,{lab:(r.lab||'')+' · archiwum (stara cena z zamknięcia)'}))];
+ if(px){const c=Object.assign({},e.ctx||{}),cx=px.ctx||{},keys=['call_wall','put_wall','flip','walls_put','walls_gpos','oi_call','oi_put','rr25','k25','pcr_vol','pcr_oi','vol'];
+  if(!L){keys.forEach(k=>{if(cx[k]!=null)c[k]=cx[k]});if(px.iv)c.atm_iv=px.iv*100;if(cx.gex!=null)c.gex=cx.gex}else{keys.forEach(k=>{if(c[k]==null&&cx[k]!=null)c[k]=cx[k]});if(c.atm_iv==null&&px.iv)c.atm_iv=px.iv*100}
+  ['rr25','bf25'].forEach(k=>{if(c[k]==null)c[k]=0});if(!c.k25)c.k25=[0,0];e.ctx=c;
+  const oe=L&&L.prof&&L.prof.length?L.prof:null,m=new Map(),cnt={oe:0,bc:0},put=(arr,t)=>(arr||[]).forEach(r=>{if(!m.has(r[0])){m.set(r[0],r);cnt[t]++}});
+  if(oe)put(oe,'oe');put(px.prof,'bc');e.prof=[...m.values()].sort((a,b)=>a[0]-b[0]);if(px.gexk)e.gexk=px.gexk;if(px.gcurve)e.gcurve=px.gcurve;
+  e.bc={atr5:SS.atr5||Bc.atr5,n_strikes:e.prof.length,cb:cnt.bc,co:cnt.oe,profsrc:[cnt.bc?`Barchart ${px.asof_et} ET (${cnt.bc} str.)`:null,cnt.oe?`OE live ${L.snap_pl} PL (${cnt.oe} str.)`:null].filter(Boolean).join(' + ')||'–',gexsrc:`Barchart ${px.asof_et} ET · γ ${px.gamma_src} · mld $/1%`};}
+ else if(L&&L.prof&&L.prof.length)e.prof=L.prof;
+ if(SS&&SS.opt5&&SS.opt5.kg&&SS.opt5.series&&SS.opt5.series.length)OPTSEL.opt5=SS.opt5;
+ if(Bc.es&&!e.es)e.es=Bc.es;
+ e.srcs=[`3 DTE/ścieżka dnia: ttechou ${e.asof}`,L?`OE live ${L.snap_pl} PL (0DTE, model z IV)`:null,px?`Barchart 0DTE ${DMF(ke)}: publikacja ${SS.gen||''} (zachowana po publikacji na ${DMF(Bc.day||'')})`:null,nx.length?`Barchart kolejne wygaśnięcia: ${nx.map(z=>DMF(z.exp)).join(', ')} (publikacja ${DMF(Bc.day||'')})`:null].filter(Boolean);
+ OPTSEL.em=e}
 function BC_POLL(){if(window.__bp)return;window.__bp=1;
  const go=()=>fetch('data/bc_opt.json?t='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.json():null).then(j=>{if(j&&j.exps&&(!window.BCOPT||window.BCOPT.gen!==j.gen)){window.BCOPT=j;window.boot&&window.boot()}}).catch(()=>{});
  go();setInterval(go,120000)}

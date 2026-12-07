@@ -405,6 +405,18 @@ def cmd_build(A):
         o5, m5 = build_opt5(exps, A.day, atr5, basis, site)
     except Exception as ex:
         o5, m5 = None, {}; print('bc: opt5 NIE zbudowane:', repr(ex))
+    # zachowaj publikacje poprzednich sesji (np. 7.12), gdy publikujemy dane następnej sesji (8.12) – okno EM dla bieżącej sesji bierze je z out['sessions'][ke]
+    try:
+        prevp = os.path.join(site, 'data', 'bc_opt.json')
+        if os.path.exists(prevp):
+            pj = json.load(open(prevp, encoding='utf-8')); sess = dict(pj.get('sessions') or {})
+            if pj.get('day') and pj['day'] < A.day:
+                sess[pj['day']] = {k: pj[k] for k in ('gen', 'day', 'atr5', 'exps', 'opt5', 'week') if k in pj}
+            sess = {k: v for k, v in sess.items() if k < A.day}
+            keep = sorted(sess)[-3:]
+            if keep: out['sessions'] = {k: sess[k] for k in keep}
+    except Exception as ex:
+        print('bc: sessions nie zachowane:', repr(ex))
     if o5: out['opt5'] = o5; out['week'] = dict(exps=week_exps(A.day), missing=m5['missing'], week_em=m5['week_em'], rng=round(m5['rng'], 1), src=m5['src'], coverage=o5.get('coverage'), need_fetch=o5.get('need_fetch'))
     es = os.path.join(A.arch, A.day, 'es_cmp.json')
     if os.path.exists(es): out['es'] = json.load(open(es))
