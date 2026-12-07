@@ -705,6 +705,36 @@ def build_session(D: str, store: dict) -> dict:
                 rec = {"t": t, "S": None, "src": f"gamma_delta/archiwum/{D}"}
                 rec.update({k: gd[t][k] for k in ("zero", "tc1", "tp1") if k in gd[t]})
                 steps.append(rec)
+    # kroki 0DTE z zrzutów Option Edge na żywo (theta_hist/api_raw_live/day_<D>*.json): EM 1σ z IV ATM, ściany OI, najaktywniejsze strike'i, topy γ×δ (model BS).
+    # Gdy są też kroki gamma×delta z archiwum (zero/tc1/tp1) – ich wartości mają pierwszeństwo.
+    try:
+        sys.path.insert(0, str(HERE / "tools_scalenie"))
+        from em_live import oe_steps as _oe_steps
+        _oe = _oe_steps(D, str(HERE), basis)
+    except Exception:
+        _oe = []
+    if _oe:
+        if gd:
+            _hm = lambda t: int(t[:2]) * 60 + int(t[3:5])
+            for _q in _oe:
+                _c = min(gd, key=lambda t: abs(_hm(t) - _hm(_q["t"])))
+                if abs(_hm(_c) - _hm(_q["t"])) <= 5:
+                    _q.update({k: gd[_c][k] for k in ("zero", "tc1", "tp1") if k in gd[_c]})
+        if steps:
+            # sesje z archiwum (gamma×delta / SPX_0DTE): NIE zastępuj kroków – tylko dopisz pola OE (EM 1σ, ściany…) do najbliższego kroku (±5 min),
+            # a kroki OE bez odpowiednika dopisz. Dzięki temu historia (np. 3.12/4.12, kroki do 21:59) zostaje bez zmian.
+            _hm = lambda t: int(t[:2]) * 60 + int(t[3:5])
+            for _q in _oe:
+                _i = min(range(len(steps)), key=lambda i: abs(_hm(steps[i]["t"]) - _hm(_q["t"])))
+                if abs(_hm(steps[_i]["t"]) - _hm(_q["t"])) <= 5:
+                    for k, v in _q.items():
+                        if k not in ("t", "src") and v is not None and steps[_i].get(k) is None:
+                            steps[_i][k] = v
+                else:
+                    steps.append(dict(_q))
+            steps.sort(key=lambda s: _hm(s["t"]))
+        else:
+            steps = _oe
     opt0 = {
         "basis": round(basis, 2),
         "pre": pre,

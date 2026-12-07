@@ -114,6 +114,7 @@ function EM_UPD(){const d=D(),e=d.em;if(!e||!e.rows||!e.rows.length||!$('em1'))r
  const ref=r.ref!=null?r.ref:e.ref,off=s.price-ref,u=off/r.em,pos=s.price>r.hi?['nad zakresem','p-bad']:s.price<r.lo?['pod zakresem','p-bad']:Math.abs(u)>=.75?['przy krawędzi','p-warn']:['w zakresie','p-ok'];
  $('em1').innerHTML=`<b>${r.dte} DTE${r.lab?' '+r.lab:''}</b> (wygasa ${r.exp} 22:00): <b>± ${fmt(r.em,1)} pkt</b> (${fmt(r.pct,2)}%) → zakres US500 <b>${fmt(r.lo,dc)} – ${fmt(r.hi,dc)}</b>. `+
   `Cena ${s.partial?s.partial+'*':s.cut}: <b>${fmt(s.price,dc)}</b>, ${off>=0?'+':'−'}${fmt(Math.abs(off),1)} pkt od środka = <b>${fmt(Math.abs(u)*100,0)}% EM</b> ${off>=0?'w górę':'w dół'}<span class="pos ${pos[1]}">${pos[0]}</span>`;
+ if(e.live){const q=e.rows.find(z=>z.live);if(q)$('em1').innerHTML+=`<br><b>Na żywo (${e.live.snap_pl} PL · 0 DTE do zamknięcia)</b>: <b>± ${fmt(q.em,1)} pkt</b> (${fmt(q.pct,2)}%) → US500 <b>${fmt(q.lo,dc)} – ${fmt(q.hi,dc)}</b> · cena ${fmt(Math.abs(s.price-q.ref)/q.em*100,0)}% EM od środka · IV ATM ${fmt(q.iv*100,1)}% <span style="color:var(--muted)">(model z IV, OE bez bid/ask)</span>`}
  const k=Math.max(-1.25,Math.min(1.25,u));$('embar').querySelector('i').style.left=`calc(${50+k/1.25*50}% - 1.5px)`;
  const st=$('emstrip');if(st){const x=e.ctx,B=e.basis||0;st.hidden=false;
   st.innerHTML=`<div class="k">Expected Move · <b>${r.dte} DTE</b></div><div class="v"><b>± ${fmt(r.em,1)} pkt</b> (${fmt(r.pct,2)}%) · zakres US500 <b>${fmt(r.lo,dc)} – ${fmt(r.hi,dc)}</b> · cena ${s.partial?s.partial+'*':s.cut} <b>${fmt(s.price,dc)}</b> = <b>${fmt(Math.abs(u)*100,0)}% EM</b> ${off>=0?'↑':'↓'}<span class="pos ${pos[1]}">${pos[0]}</span>`+
@@ -122,7 +123,7 @@ function EM_UPD(){const d=D(),e=d.em;if(!e||!e.rows||!e.rows.length||!$('em1'))r
    `<button class="dabtn" type="button" onclick="$('emopen').click()">Szczegóły</button>`}if(!$('emw').hidden){EM_PROF();if(window.O5_UPD)O5_UPD()}}
 // wykres w oknie EM: profil wolumenu DA (dziś, footprint H1 do wybranej godziny) | wolumen opcji dziś (put ← → call) | OI (put ← → call); wspólna oś ceny US500
 function EM_PROF(){const d=D(),e=d.em,svg=$('emsvg');if(!svg)return;if(!e||!e.prof||!e.prof.length){svg.innerHTML='';svg.style.display='none';return}svg.style.display='';
- const s=d.snaps[idx],dc=dec(),B=e.basis||0,r0=e.rows[0],W=1240,H=574,pt=34,pb=26,ph=H-pt-pb,ax=62;
+ const s=d.snaps[idx],dc=dec(),B=e.basis||0,r0=(e.live&&e.rows.find(z=>z.live))||e.rows[0],W=1240,H=574,pt=34,pb=26,ph=H-pt-pb,ax=62;
  // profil DA: godziny footprintu zamknięte do wybranej migawki
  const at=j=>d.snaps.findIndex(z=>z.cut===j),pv={};(d.tfp||[]).forEach(o=>{const j=at(String((+o.h+1)%24).padStart(2,'0')+':00');if(j<0||j>idx)return;o.rows.forEach(r=>{pv[r[0]]=(pv[r[0]]||0)+r[1]})});
  const P=Object.keys(pv).map(Number);
@@ -484,6 +485,17 @@ function o5xa(o){return ` data-xh='${JSON.stringify(o).replace(/'/g,'&#39;')}'`}
 </script>
 <script>
 // stan z DA Flow (hash): dzień sesji, cena i godzina ostatniej świecy widoku, motyw
+// --- NA ŻYWO (EM v2.25-podgląd): data/em_live.json (zrzuty Option Edge 0DTE, model BS z IV) nakłada się na wpis dnia; odświeżane co 60 s ---
+function LIVE_APPLY(){const L=window.LIVEEM,e=JSON.parse(JSON.stringify(OPTSEL.em));
+ e.rows=e.rows.filter(r=>!r.live);L.row.live=1;e.rows.splice(1,0,L.row);
+ const c=Object.assign({},e.ctx||{});Object.keys(L.ctx).forEach(k=>{const v=L.ctx[k];if(v!=null||k==='flip'||k==='call_wall'||k==='put_wall')c[k]=v});if(L.ctx.k25==null)c.k25=(e.ctx&&e.ctx.k25)||[0,0];
+ ['rr25','bf25'].forEach(k=>{if(c[k]==null)c[k]=0});e.ctx=c;
+ if(L.prof&&L.prof.length)e.prof=L.prof;
+ e.basis=L.basis;e.spx=L.spx;e.ref=L.row.ref;e.live=L;e.asof=`${e.asof} → na żywo ${L.snap_pl} PL (OE 0DTE)`;e.src=(e.src||'')+' · na żywo: Option Edge 0DTE (model BS z IV)';
+ OPTSEL.em=e}
+function LIVE_POLL(){if(window.__lp)return;window.__lp=1;
+ const go=()=>fetch('data/em_live.json?t='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.json():null).then(j=>{if(j&&j.row&&(!window.LIVEEM||window.LIVEEM.gen!==j.gen)){window.LIVEEM=j;window.boot&&window.boot()}}).catch(()=>{});
+ go();setInterval(go,60000)}
 function boot() {
   const S0 = window.DAF || {}, H = new URLSearchParams(location.hash.slice(1)), day = S0.day || H.get('day') || '', p = parseFloat(S0.p ?? H.get('p')), t = S0.t || H.get('t') || '', th = S0.theme || H.get('theme');
   if (th === 'light' || th === 'dark') document.documentElement.setAttribute('data-theme', th); else document.documentElement.removeAttribute('data-theme');
@@ -499,7 +511,9 @@ function boot() {
     OPTSEL.snaps = [{cut: '00:00', price: OPTSEL.snaps[0].price}, OPTSEL.snaps[0]];
     idx = 1;
   }
+  if (window.LIVEEM && window.LIVEEM.day === ke && OPTSEL.em) { try { LIVE_APPLY(); } catch (e) { console.warn('em live', e); } }
   try { EM_DOM(); if (window.EM_PROF) EM_PROF(); if (window.O5_UPD) O5_UPD(); } catch (e) { console.warn('okno opcji', e); }
+  LIVE_POLL();
   if (ke !== day || ko !== day) { const s = $('emsub'); if (s) s.textContent += ` · dane DN z ${(ke || ko).split('-').reverse().join('.')} (ostatnie dostępne do wybranej sesji)`; }
 }
 window.boot = boot; addEventListener('hashchange', boot); boot();
