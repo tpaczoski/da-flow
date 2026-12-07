@@ -112,10 +112,12 @@ def build_live(D, site, raw_dir=None, upto=None, session_basis=None):
         st = dict(t=tp.strftime('%H:%M'), S=r1(S + basis), em=r1(a['sig']), emH=r1(S + a['sig'] + basis) if a['sig'] else None, emL=r1(S - a['sig'] + basis) if a['sig'] else None,
                   cw=r1(a['cw_oi'] + basis), pw=r1(a['pw_oi'] + basis), vc=r1(a['vcw'] + basis), vp=r1(a['vpw'] + basis), tc1=r1(a['dcw'] + basis), tp1=r1(a['dpw'] + basis), src='OE 0DTE day_%s' % D)
         steps.append(st); last = (t, s, a, S, left)
-    t, s, a, S, left = last; tp = t.astimezone(WA); fx = a['sig'] * 0.7979 if a['sig'] else None
+    t, s, a, S, left = last; tp = t.astimezone(WA)
+    # EM wiersza „teraz”: czas KALENDARZOWY do zamknięcia (IV 0DTE jest kalendarzowa; kontrola: straddle Barchart 17,6 pkt przy 111 min do zamknięcia). Kroki `steps` zostają w czasie sesyjnym jak archiwalne opt0.
+    sig_cal = S * a['iv'] * math.sqrt(left / 525600) if a['iv'] else None; fx = sig_cal * 0.7979 if sig_cal else None
     iv = a['iv']; ref = S + basis; dm = '%d.%02d' % (int(D[8:]), int(D[5:7]))
     row = dict(dte=0, lab='teraz %s %s PL · OE 0DTE, model z IV' % (dm, tp.strftime('%H:%M')), exp=dm, asof='%s %s' % (dm, tp.strftime('%H:%M')), hrs=round(left / 60, 2), spx=r1(S), straddle=round(fx, 2) if fx else None,
-               iv=round(iv, 4) if iv else None, em=r1(fx), em_iv=r1(a['sig']), pct=round(100 * fx / S, 2) if fx else None, ref=r1(ref), lo=r1(ref - fx) if fx else None, hi=r1(ref + fx) if fx else None, src='theta_hist/api_raw_live/day_%s' % D)
+               iv=round(iv, 4) if iv else None, em=r1(fx), em_iv=r1(sig_cal), pct=round(100 * fx / S, 2) if fx else None, ref=r1(ref), lo=r1(ref - fx) if fx else None, hi=r1(ref + fx) if fx else None, src='theta_hist/api_raw_live/day_%s' % D)
     pcr = round(a['vp'] / a['vc'], 2) if a['vc'] else None
     ctx = dict(gex=round(a['gex'], 3), flip=a['flip'], flips=[a['flip']] if a['flip'] is not None else [], walls_put=a['walls_put'], walls_gpos=a['walls_gpos'], oi_call=a['oi_call'], oi_put=a['oi_put'],
                call_wall=a['cw'], put_wall=a['pw'], rr25=a['rr'], bf25=a['bf'], k25=a['k25'], atm_iv=round(iv * 100, 2) if iv else None, pcr_vol=pcr, pcr_oi=round(a['op'] / a['oc'], 2) if a['oc'] else None,
@@ -123,7 +125,7 @@ def build_live(D, site, raw_dir=None, upto=None, session_basis=None):
     return dict(gen=dt.datetime.now(WA).isoformat(timespec='seconds'), day=D, snap_pl=tp.strftime('%H:%M'), snap_utc=t.astimezone(UTC).strftime('%Y-%m-%dT%H:%MZ'), n_snaps=len(good), n_raw=n_all,
                 basis=basis, basis_src=bsrc, spx=r1(S), row=row, ctx=ctx, prof=a['prof'], steps=steps, skipped=skipped,
                 nota='Odczyt w trakcie sesji z Option Edge (opóźnienie ~15 min), 24 strike\'i wokół ceny. Bez bid/ask i bez GEX dostawcy: straddle, gamma i GEX z modelu Blacka-Scholesa z IV (przybliżenie – poziomy i znaki jak u dostawcy, wartości bezwzględne orientacyjne). '
-                     'EM „teraz” = 1σ do zamknięcia kasowego z IV ATM (straddle ≈ 0,798·σ). Opis, nie sygnał.')
+                     'EM „teraz” = 1σ do zamknięcia kasowego z IV ATM, czas kalendarzowy (straddle ≈ 0,798·σ). Opis, nie sygnał.')
 
 def oe_steps(D, site, basis=None, raw_dir=None):
     """Dla build_opt_levels: lista kroków opt0.steps z zrzutów OE (albo [])."""

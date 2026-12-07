@@ -97,7 +97,7 @@ function EM_DOM(){EM_WIRE();const d=D(),e=d.em,c=$('emc'),b=$('emopen');if(!e||!
  let t=
   `<div class="em1" id="em1"></div><div class="bar" id="embar"><s></s><i></i></div><svg id="emsvg" viewBox="0 0 1240 574" role="img" aria-label="Profil wolumenu DA, wolumen opcji i OI"></svg>`+
   `<div class="tbl"><table><thead><tr><th>DTE</th><th>wygasa</th><th style="text-align:right">straddle ATM</th><th style="text-align:right">± EM (pkt)</th><th style="text-align:right">± %</th><th style="text-align:right">zakres US500</th><th style="text-align:right">± 1σ z IV</th><th style="text-align:right">IV ATM</th><th>zrzut</th></tr></thead><tbody>`;
- e.rows.forEach((r,i)=>{t+=`<tr class="${i?'':'emm'}"><td>${r.dte}${r.lab?` <span style="color:var(--muted)">· ${r.lab}</span>`:''}</td><td>${r.exp} 22:00</td><td class="num">${f(r.straddle,2)}</td><td class="num">± ${f(r.em)}</td><td class="num">${f(r.pct,2)}%</td><td class="num">${f(r.lo,dc)} – ${f(r.hi,dc)}</td><td class="num">± ${f(r.em_iv)}</td><td class="num">${f(r.iv*100,1)}%</td><td style="color:var(--muted)">${r.asof}</td></tr>`});
+ e.rows.forEach((r,i)=>{t+=`<tr class="${i?'':'emm'}"><td>${r.dte}${r.lab?` <span style="color:var(--muted)">· ${r.lab}</span>`:''}</td><td>${r.exp} 22:00</td><td class="num">${f(r.straddle,2)}</td><td class="num">± ${f(r.em)}</td><td class="num">${f(r.pct,2)}%</td><td class="num">${f(r.lo,dc)} – ${f(r.hi,dc)}</td><td class="num">± ${f(r.em_iv)}</td><td class="num">${f(r.iv*100,1)}%</td><td style="color:var(--muted)">${SRCB(r)}</td></tr>`});
  t+=`</tbody></table></div>`;
  const x=e.ctx;if(x){const L=(a)=>(a||[]).map(v=>fmt(v,0)).join(' / '),B=v=>v==null?'–':fmt(v+(e.basis||0),dc);
   t+=`<div class="emx"><div><span>GEX tej serii (OI)</span><b>${x.gex>=0?'+':'−'}${fmt(Math.abs(x.gex),2)} mld $ / 1%</b><i>${x.gex<0?'ujemna gamma – ruchy mogą się wydłużać':'dodatnia gamma – ruchy gaszone'}</i></div>`+
@@ -107,6 +107,7 @@ function EM_DOM(){EM_WIRE();const d=D(),e=d.em,c=$('emc'),b=$('emopen');if(!e||!
    `<div><span>Dodatnia gamma / OI call</span><b>${L(x.walls_gpos)}</b><i>największe OI call: ${L(x.oi_call)}</i></div>`+
    `<div><span>IV ATM · RR 25Δ · BF 25Δ</span><b>${fmt(x.atm_iv,1)}% · ${x.rr25>=0?'+':'−'}${fmt(Math.abs(x.rr25),2)} · ${x.bf25>=0?'+':'−'}${fmt(Math.abs(x.bf25),2)}</b><i>25Δ: put ${fmt(x.k25[0],0)}, call ${fmt(x.k25[1],0)}</i></div>`+
    (x.pcr_vol!=null?`<div><span>Put/Call wolumen (dziś)</span><b style="color:${x.pcr_vol<1?'var(--up)':x.pcr_vol>1?'var(--down)':'var(--ink)'}">${fmt(x.pcr_vol,2)}</b><i>put ${fmt(x.vol[1],0)} · call ${fmt(x.vol[0],0)}</i></div>`:'')+`</div>`}
+ t+=`<p class="note" id="srcnote"><b>Źródła:</b> ${(e.srcs&&e.srcs.length?e.srcs:[`ttechou ${e.asof}`]).join(' · ')}${e.bc?` · zakres paneli: cena ± ATR5 (${fmt(e.bc.atr5,1)} pkt; ${e.bc.n_strikes} strike'ów w paneli opcji: Barchart ${e.bc.cb}${e.bc.co?`, OE live ${e.bc.co}`:''})`:''}</p>`+ES_HTML(e);
  t+=`<p class="note">${e.prices?'Ceny: '+e.prices+'. ':''}Poziomy GEX, flip i ściany w punktach SPX (US500 ≈ SPX ${e.basis!=null?(e.basis>=0?'+':'−')+fmt(Math.abs(e.basis),2):''}); GEX tylko tej serii, konwencja: call +, put − (dealer krótko w putach) – opis pozycjonowania, nie sygnał. `;
  t+=`EM = cena straddle ATM (call + put, środek bid/ask) interpolowana do ceny SPX – rynek wycenia ruch o tyle punktów do wygaśnięcia; przy rozkładzie normalnym zamknięcie w zakresie ± straddle ma ok. 58% szans, w zakresie ± 1σ z IV ok. 68%. Zakres US500 = środek ± EM (różnica US500 − SPX przeniesiona z chwili zrzutu). Na wykresie – zakres ${r0.dte} DTE. Analiza, nie rekomendacja.</p>`;
  c.innerHTML=t;EM_UPD();if(window.O5_DOM)O5_DOM()}
@@ -129,6 +130,7 @@ function EM_PROF(){const d=D(),e=d.em,svg=$('emsvg');if(!svg)return;if(!e||!e.pr
  const P=Object.keys(pv).map(Number);
  let lo=Math.min(r0.lo,s.price,...(P.length?P:[s.price])),hi=Math.max(r0.hi,s.price,...(P.length?P:[s.price]));
  if(e.ctx&&e.ctx.flip!=null&&Math.abs(e.ctx.flip+B-s.price)<r0.em*2.2){lo=Math.min(lo,e.ctx.flip+B);hi=Math.max(hi,e.ctx.flip+B)}
+ if(e.bc){lo=Math.min(lo,s.price-e.bc.atr5);hi=Math.max(hi,s.price+e.bc.atr5)}
  const pad=(hi-lo)*.06;lo-=pad;hi+=pad;const y=p=>pt+(hi-p)/(hi-lo)*ph;
  const OP=e.prof.map(r=>({p:r[0]+B,cv:r[1],pv:r[2],co:r[3],po:r[4]})).filter(r=>r.p>=lo-2.5&&r.p<=hi+2.5);
  const NP=e.gexk&&e.gexk.length?5:3,pw=(W-ax-12*NP)/NP,X=[...Array(NP)].map((_,i)=>ax+i*(pw+12)),w=pw-12,col={up:css('--up'),dn:css('--down'),gold:css('--gold'),navy:css('--navy'),mut:css('--muted'),ink:css('--ink'),line:css('--line'),em:css('--em')};
@@ -137,6 +139,7 @@ function EM_PROF(){const d=D(),e=d.em,svg=$('emsvg');if(!svg)return;if(!e||!e.pr
  const step=(hi-lo)>160?20:(hi-lo)>80?10:5;for(let p=Math.ceil(lo/step)*step;p<=hi;p+=step){g+=`<line x1="${ax}" x2="${W-12}" y1="${y(p)}" y2="${y(p)}" stroke="${col.line}" stroke-width=".6"/><text x="${ax-6}" y="${y(p)+3.5}" text-anchor="end" font-size="10" fill="${col.mut}" ${FM}>${fmt(p,0)}</text>`}
  const tit=[`Wolumen DA · dziś do ${s.partial?s.partial+'*':s.cut}`,`Wolumen opcji ${r0.exp} (put ← | → call)`,`OI ${r0.exp} (put ← | → call)`,`GEX wg strike'ów (− ← | → +)`,`GEX całkowity przy cenie`].slice(0,NP);
  tit.forEach((t,i)=>g+=`<text x="${X[i]+(i?w/2:0)}" y="16" ${i?'text-anchor="middle"':''} font-size="11.5" font-weight="600" fill="${col.ink}" ${F}>${t}</text>`);
+ if(e.bc){const sb=[`DA Flow M1 (dziś)`,e.bc.profsrc,e.bc.profsrc,e.bc.gexsrc,e.bc.gexsrc];sb.slice(0,NP).forEach((t,i)=>{if(t)g+=`<text x="${X[i]+(i?w/2:0)}" y="28" ${i?'text-anchor="middle"':''} font-size="9.5" fill="${col.mut}" ${F}>${t}</text>`})}
  // 1) DA
  if(P.length){const vm=Math.max(...P.map(p=>pv[p])),pc=P.reduce((a,b)=>pv[b]>pv[a]?b:a,P[0]),bh=Math.max(1,ph/(hi-lo)*.85);
   P.forEach(p=>{if(p<lo||p>hi)return;g+=`<rect x="${X[0]}" y="${y(p)-bh/2}" width="${Math.max(1,pv[p]/vm*w)}" height="${bh}" fill="${p===pc?col.gold:col.navy}" fill-opacity="${p===pc?.95:.45}"><title>${fmt(p,dc)} · wolumen ${fmt(pv[p],0)}</title></rect>`});
@@ -169,6 +172,7 @@ function EM_PROF(){const d=D(),e=d.em,svg=$('emsvg');if(!svg)return;if(!e||!e.pr
  L(r0.hi,col.em,'7 4',`EM +${fmt(r0.em,1)} · ${fmt(r0.hi,dc)}`);L(r0.lo,col.em,'7 4',`EM −${fmt(r0.em,1)} · ${fmt(r0.lo,dc)}`);
  if(e.ctx&&e.ctx.flip!=null)L(e.ctx.flip+B,col.em,'1 3',`zero gamma (flip) SPX ${fmt(e.ctx.flip,0)} · US500 ${fmt(e.ctx.flip+B,dc)}`,1.4);
  if(e.ctx&&e.ctx.call_wall!=null){L(e.ctx.call_wall+B,col.dn,'',`Call wall SPX ${fmt(e.ctx.call_wall,0)}`,1.8);L(e.ctx.put_wall+B,col.up,'',`Put wall SPX ${fmt(e.ctx.put_wall,0)}`,1.8)}
+ if(e.bc){L(s.price+e.bc.atr5,col.mut,'2 3',`+ATR5 ${fmt(e.bc.atr5,1)} · ${fmt(s.price+e.bc.atr5,dc)}`,1);L(s.price-e.bc.atr5,col.mut,'2 3',`−ATR5 ${fmt(e.bc.atr5,1)} · ${fmt(s.price-e.bc.atr5,dc)}`,1)}
  L(s.price,col.ink,'',`cena ${fmt(s.price,dc)}`,1.4);
  g+=`<text x="${ax}" y="${H-18}" font-size="10" fill="${col.mut}" ${F}>Oś: US500. Strike'i SPX przesunięte o bazę ${B>=0?'+':'−'}${fmt(Math.abs(B),2)} (etykiety słupków opcji = strike SPX). Wolumen opcji = ${e.prices&&e.prices.startsWith('brak')?'transakcje dzisiejszej sesji nocnej':'wolumen dnia'}; OI = stan na początek dnia.</text><text x="${ax}" y="${H-5}" font-size="10" fill="${col.mut}" ${F}>GEX: OI × gamma (Black–Scholes, IV strike'a) × 100 × S² × 1%, call +, put − (dealer krótko w putach), tylko ta seria; krzywa = GEX całkowity przeliczony przy cenie z osi, zero gamma = zmiana znaku.</text>`;
  svg.dataset.xh=JSON.stringify({y:[pt,pt+ph,hi,lo],yd:dc,yl:'US500',alt:-B,altl:'SPX',rx:[ax,W-12],ry:[pt,pt+ph]});svg.innerHTML=g}
@@ -496,6 +500,37 @@ function LIVE_APPLY(){const L=window.LIVEEM,e=JSON.parse(JSON.stringify(OPTSEL.e
 function LIVE_POLL(){if(window.__lp)return;window.__lp=1;
  const go=()=>fetch('data/em_live.json?t='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.json():null).then(j=>{if(j&&j.row&&(!window.LIVEEM||window.LIVEEM.gen!==j.gen)){window.LIVEEM=j;window.boot&&window.boot()}}).catch(()=>{});
  go();setInterval(go,60000)}
+
+// --- BARCHART (EM v2.26-podgląd): data/bc_opt.json (odczyt Barchart SPX: CSV wieczorem / z ekranu 07:00 i 15:00 PL) – zakres paneli = cena ± ATR5, dopełnienie strike'ów, wiersze EM z prawdziwego straddle, źródła ---
+const DMF=x=>`${+x.slice(8)}.${x.slice(5,7)}`;
+function SRCB(r){const a=r.asof||'',q=r.srcl?r.srcl:r.live?`OE live ${a} PL`:/SPX_CHAIN/.test(r.src||'')?`ttechou ${a}`:'';return q?`<b style="color:var(--ink)">${q}</b>`:a}
+function ES_HTML(e){const x=e.es;if(!x||!x.rows||!x.rows.length)return '';const f=(v,d)=>v==null?'–':fmt(v,d==null?0:d),c=a=>a?'<b style="color:var(--up)">tak</b>':'<b style="color:var(--down)">nie</b>';
+ return `<details class="es" open style="margin:6px 0 10px"><summary style="cursor:pointer;font-weight:600;font-size:12.5px">Korelacja ES ↔ SPX · zgodność ${x.agree_n}/${x.total} = ${fmt(x.agree_pct,0)}%</summary>`+
+  `<div style="font-size:11.5px;color:var(--muted);margin:3px 0">ES ${x.contract} ${x.exp} · odczyt ${x.asof_pl} PL (${x.src}) · cena ES ${f(x.es_price,2)} − SPX ${f(x.spx_spot,2)} = baza ${x.basis_es_spx>=0?'+':'−'}${f(Math.abs(x.basis_es_spx),2)} · tolerancja strike'ów ±${x.tol_pts} pkt, EM ±${x.tol_em_pct}%</div>`+
+  `<table style="font-size:12px"><thead><tr><th>poziom</th><th style="text-align:right">SPX strike</th><th style="text-align:right">ES strike</th><th style="text-align:right">ES → SPX</th><th style="text-align:right">różnica (pkt)</th><th>zgodny</th></tr></thead><tbody>`+
+  x.rows.map(r=>`<tr><td>${r.type}</td><td class="num">${f(r.spx,1)}</td><td class="num">${f(r.es,1)}</td><td class="num">${f(r.es_conv,1)}</td><td class="num">${r.diff==null?'–':(r.diff>=0?'+':'−')+fmt(Math.abs(r.diff),1)}</td><td>${r.agree==null?'–':c(r.agree)}</td></tr>`).join('')+`</tbody></table></details>`}
+function BC_APPLY(ke){const Bc=window.BCOPT,L=window.LIVEEM&&window.LIVEEM.day===ke?window.LIVEEM:null;if(!Bc||!OPTSEL.em)return;
+ const x0=(Bc.exps||[]).find(z=>z.exp===ke);if(!x0)return;const x1=(Bc.exps||[]).filter(z=>z.exp>ke)[0],e=JSON.parse(JSON.stringify(OPTSEL.em)),orig=OPTD[ke]&&OPTD[ke].em;
+ const oeNew=!!(L&&(x0.asof_day!==ke||L.snap_pl>=x0.asof_pl)),mk=(x,lab)=>({dte:x.dte,lab,exp:DMF(x.exp),asof:x.srcl,srcl:x.srcl,hrs:x.T_h,spx:x.spx,straddle:x.straddle,iv:x.iv,em:x.straddle,em_iv:x.iv?Math.round(x.spx*x.iv*Math.sqrt(x.T_h/8760)*10)/10:null,pct:x.pct,ref:x.ref,lo:x.lo,hi:x.hi,bc:1,src:'barchart '+x.src_file});
+ e.rows=e.rows.filter(r=>!r.bc);let at=e.rows.reduce((a,r,i)=>r.live?i+1:a,1);
+ e.rows.splice(at,0,mk(x0,`teraz ${DMF(x0.exp)} · prawdziwy straddle bid/ask`));if(x1)e.rows.splice(at+1,0,mk(x1,`następna sesja · prawdziwy straddle`));
+ // ctx: nowsze źródło wygrywa, drugie dopełnia braki (null)
+ const c=Object.assign({},e.ctx||{}),cx=x0.ctx,keys=['call_wall','put_wall','flip','walls_put','walls_gpos','oi_call','oi_put','rr25','k25','pcr_vol','pcr_oi','vol'];
+ if(oeNew){keys.forEach(k=>{if(c[k]==null&&cx[k]!=null)c[k]=cx[k]});if(c.atm_iv==null)c.atm_iv=x0.iv*100}
+ else{keys.forEach(k=>{if(cx[k]!=null)c[k]=cx[k]});c.atm_iv=x0.iv*100;c.gex=cx.gex}
+ ['rr25','bf25'].forEach(k=>{if(c[k]==null)c[k]=0});if(!c.k25)c.k25=[0,0];e.ctx=c;
+ // profil wolumen/OI: nowsze źródło ma pierwszeństwo, resztę dopełnia drugie (strike'i spoza okna OE)
+ const oe=L&&L.prof&&L.prof.length?L.prof:null,m=new Map(),cnt={oe:0,bc:0},put=(a,t)=>a.forEach(r=>{if(!m.has(r[0])){m.set(r[0],r);cnt[t]++}});
+ if(oe&&oeNew){put(oe,'oe');put(x0.prof,'bc')}else{put(x0.prof,'bc');if(oe)put(oe,'oe')}
+ e.prof=[...m.values()].sort((a,b)=>a[0]-b[0]);e.gexk=x0.gexk;e.gcurve=x0.gcurve;
+ const fill=oe?(oeNew?cnt.bc:cnt.oe):0,ks=e.prof.map(r=>r[0]);
+ e.bc={atr5:Bc.atr5,n_strikes:e.prof.length,cb:cnt.bc,co:cnt.oe,profsrc:[cnt.bc?`Barchart ${x0.asof_et} ET (${cnt.bc} str.)`:null,cnt.oe?`OE live ${L.snap_pl} PL (${cnt.oe} str.)`:null].filter(Boolean).sort((p,q)=>oe&&oeNew?(p[0]==='O'?-1:1):0).join(' + ')||'–',
+  gexsrc:`Barchart ${x0.asof_et} ET · γ ${x0.gamma_src} · mld $/1%`};
+ e.srcs=[`3 DTE/ścieżka dnia: ttechou ${orig?orig.asof:e.asof}`,L?`OE live ${L.snap_pl} PL (0DTE, model z IV)`:null,`Barchart ${x0.asof_et} ET = ${x0.asof_pl} PL${x0.asof_day!==ke?' ('+DMF(x0.asof_day)+')':''} (bid/ask, OI${x0.oi_chg_rows===0?' z poprz. dnia':''}, wolumen, γ ${x0.gamma_src})`].filter(Boolean);
+ if(Bc.es)e.es=Bc.es;OPTSEL.em=e}
+function BC_POLL(){if(window.__bp)return;window.__bp=1;
+ const go=()=>fetch('data/bc_opt.json?t='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.json():null).then(j=>{if(j&&j.exps&&(!window.BCOPT||window.BCOPT.gen!==j.gen)){window.BCOPT=j;window.boot&&window.boot()}}).catch(()=>{});
+ go();setInterval(go,120000)}
 function boot() {
   const S0 = window.DAF || {}, H = new URLSearchParams(location.hash.slice(1)), day = S0.day || H.get('day') || '', p = parseFloat(S0.p ?? H.get('p')), t = S0.t || H.get('t') || '', th = S0.theme || H.get('theme');
   if (th === 'light' || th === 'dark') document.documentElement.setAttribute('data-theme', th); else document.documentElement.removeAttribute('data-theme');
@@ -512,8 +547,9 @@ function boot() {
     idx = 1;
   }
   if (window.LIVEEM && window.LIVEEM.day === ke && OPTSEL.em) { try { LIVE_APPLY(); } catch (e) { console.warn('em live', e); } }
+  if (window.BCOPT && OPTSEL.em && ke) { try { BC_APPLY(ke); } catch (e) { console.warn('barchart', e); } }
   try { EM_DOM(); if (window.EM_PROF) EM_PROF(); if (window.O5_UPD) O5_UPD(); } catch (e) { console.warn('okno opcji', e); }
-  LIVE_POLL();
+  LIVE_POLL(); BC_POLL();
   if (ke !== day || ko !== day) { const s = $('emsub'); if (s) s.textContent += ` · dane DN z ${(ke || ko).split('-').reverse().join('.')} (ostatnie dostępne do wybranej sesji)`; }
 }
 window.boot = boot; addEventListener('hashchange', boot); boot();

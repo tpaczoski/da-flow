@@ -1,0 +1,314 @@
+# -*- coding: utf-8 -*-
+"""DA Flow – Barchart (SPX) -> format łańcucha DA Flow + plik okna EM `data/bc_opt.json`.
+
+Wejście (archiwum /workspace/raporty/barchart_opcje/<dzień PL>/{csv,screen}/):
+  SPX_exp-<EXP>_stacked_<csv|screen>_<HHMM>PL.csv   (Strike,Moneyness,Bid,Mid,Ask,Latest,Change,%Change,Volume,"Open Int","OI Chg",IV,Delta,Type,Time)
+  SPX_exp-<EXP>_greeks_<csv|screen>_<HHMM>PL.csv    (opcjonalnie: Strike,Latest,Theor.,IV,Delta,Gamma,Theta,Vega,Rho,Volume,"Open Int","Vol/OI","ITM Prob",Type,"Last Trade")
+  ES_<KONTRAKT>_exp-<EXP>_stacked_screen_<HHMM>PL.csv (odczyt z ekranu, opcje na futures ES – zob. es_compare.py)
+Stopka (ostatnia linia, jeśli jest) jest ignorowana poza odczytem czasu: 'Downloaded from Barchart.com as of MM-DD-YYYY hh:mmam CST'
+albo (odczyt z ekranu) 'Screen read Barchart.com as of MM-DD-YYYY HH:MM CET; data_asof_et=HH:MM'.
+Czas danych = czas ze stopki − opóźnienie Barchart (15 min), chyba że jest data_asof_et.
+
+Polecenia:
+  barchart_ingest.py build    --day YYYY-MM-DD [--site .] [--arch DIR] [--atr5 N] [--basis N] [--out data/bc_opt.json]
+  barchart_ingest.py to-chain --day YYYY-MM-DD --exp YYYY-MM-DD --root options_archive/SPX_CHAIN [--only-if-missing]
+  barchart_ingest.py parse    <plik.csv> [<greeks.csv>]
+Nie rusza niczego poza wskazanym --out / --root. Brak sekretów. Opis, nie sygnał."""
+import os, sys, re, csv, json, math, glob, argparse, datetime as dt
+from zoneinfo import ZoneInfo
+HERE = os.path.dirname(os.path.abspath(__file__)); SITE0 = os.path.dirname(HERE)
+sys.path.insert(0, SITE0)
+NY, WA, UTC = ZoneInfo('America/New_York'), ZoneInfo('Europe/Warsaw'), ZoneInfo('UTC')
+ARCH = os.environ.get('BARCHART_ARCH', '/workspace/raporty/barchart_opcje')
+RAP = os.environ.get('RAPORTY_DATA_ROOT', '/workspace/raporty')
+DELAY_MIN = 15
+TZ = {'CST': -6, 'CDT': -5, 'EST': -5, 'EDT': -4, 'MST': -7, 'PST': -8, 'CET': 1, 'CEST': 2, 'UTC': 0, 'GMT': 0}
+Nn = lambda x: 0.5 * math.erfc(-x / math.sqrt(2)); npdf = lambda x: math.exp(-x * x / 2) / math.sqrt(2 * math.pi)
+
+def num(s):
+    """'4,400.60' -> 4400.6; '5.58%' -> 5.58 (procenty jako liczba); 'unch'/'N/A'/'' -> None."""
+    if s is None: return None
+    s = str(s).strip().replace(',', '').replace('+', '').rstrip('%')
+    if s in ('', 'unch', 'N/A', 'NA', '-', '--'): return None
+    try:
+        v = float(s); return v if math.isfinite(v) else None
+    except ValueError: return None
+
+def footer_asof(line):
+    """Czas pobrania ze stopki -> datetime UTC (albo None). Obsługuje stopkę CSV Barchart i stopkę odczytu z ekranu."""
+    m = re.search(r'as of (\d\d)-(\d\d)-(\d{4}) (\d{1,2}):(\d\d)\s*([ap]m)?\s*([A-Z]{2,4})?', line, re.I)
+    if not m: return None
+    mo, d, y, h, mi, ap, tz = m.groups(); h = int(h)
+    if ap:
+        h = h % 12 + (12 if ap.lower() == 'pm' else 0)
+    off = TZ.get((tz or 'CET').upper(), 1)
+    return dt.datetime(int(y), int(mo), int(d), h, int(mi), tzinfo=dt.timezone(dt.timedelta(hours=off))).astimezone(UTC)
+
+def read_csv(path):
+    """-> (rows[dict], footer_lines[str]). Wiersz = krotka z numerycznym Strike; reszta (stopka, puste) trafia do footer_lines."""
+    rows, foot, hdr = [], [], None
+    with open(path, newline='', encoding='utf-8-sig') as f:
+        for r in csv.reader(f):
+            if not r or not any(c.strip() for c in r): continue
+            if hdr is None:
+                if r[0].strip().lower() == 'strike': hdr = [c.strip() for c in r]; continue
+                foot.append(','.join(r)); continue
+            if len(r) >= 5 and num(r[0]) is not None and len(r) == len(hdr): rows.append(dict(zip(hdr, r)))
+            else: foot.append(','.join(r))
+    return rows, foot
+
+def parse_stacked(path):
+    rows, foot = read_csv(path); out = {}
+    for r in rows:
+        k = num(r['Strike']); side = 'c' if r.get('Type', '').strip().lower().startswith('c') else 'p'
+        o = out.setdefault(k, {'k': k})
+        o[side] = dict(bid=num(r.get('Bid')), ask=num(r.get('Ask')), mid=num(r.get('Mid')), last=num(r.get('Latest')),
+                       vol=int(num(r.get('Volume')) or 0), oi=int(num(r.get('Open Int')) or 0), oichg=num(r.get('OI Chg')),
+                       iv=(num(r.get('IV')) / 100.0 if num(r.get('IV')) is not None else None), delta=num(r.get('Delta')), gamma=None)
+    asof = next((footer_asof(l) for l in reversed(foot) if footer_asof(l)), None)
+    out['_oi_chg_rows'] = sum(1 for k, v in out.items() if k != '_oi_chg_rows' for sd in ('c', 'p') if (v.get(sd) or {}).get('oichg'))
+    return out, asof, foot
+
+def merge_greeks(chain, path):
+    rows, foot = read_csv(path); n = 0
+    for r in rows:
+        k = num(r['Strike']); side = 'c' if r.get('Type', '').strip().lower().startswith('c') else 'p'
+        o = (chain.get(k) or {}).get(side)
+        if not o: continue
+        g = num(r.get('Gamma'))
+        if g is not None: o['gamma'] = g; n += 1
+        for a, b in (('theta', 'Theta'), ('vega', 'Vega')): o[a] = num(r.get(b))
+        if o.get('iv') is None and num(r.get('IV')) is not None: o['iv'] = num(r.get('IV')) / 100.0
+        if o.get('delta') is None: o['delta'] = num(r.get('Delta'))
+    return n
+
+def bs_gamma(S, K, iv, T):
+    if not iv or iv <= 0 or T <= 0: return 0.0
+    d1 = (math.log(S / K) + 0.5 * iv * iv * T) / (iv * math.sqrt(T)); return npdf(d1) / (S * iv * math.sqrt(T))
+
+def bs_price(S, K, iv, T, call):
+    if iv <= 0 or T <= 0: return max(0.0, (S - K) if call else (K - S))
+    d1 = (math.log(S / K) + 0.5 * iv * iv * T) / (iv * math.sqrt(T)); d2 = d1 - iv * math.sqrt(T)
+    return S * Nn(d1) - K * Nn(d2) if call else K * Nn(-d2) - S * Nn(-d1)
+
+def implied_vol(price, S, K, T, call):
+    """IV z ceny (r=0, kalendarzowe T) – bisekcja; None gdy cena ≤ wartość wewnętrzna lub poza zakresem."""
+    intr = max(0.0, (S - K) if call else (K - S))
+    if price is None or price <= intr + 0.01 or T <= 0: return None
+    lo, hi = 0.005, 3.0
+    if bs_price(S, K, hi, T, call) < price: return None
+    for _ in range(50):
+        m = (lo + hi) / 2
+        if bs_price(S, K, m, T, call) < price: lo = m
+        else: hi = m
+    return (lo + hi) / 2
+
+def T_years(asof_utc, exp_iso):
+    close = dt.datetime.fromisoformat(exp_iso + 'T16:00:00').replace(tzinfo=NY)
+    return max((close - asof_utc).total_seconds() / 60.0, 1.0) / 525600.0
+
+# --- zgodność z generatorami: wiersze jak load_strikes() z build_opt_levels (k,c_oi,... cm,pm) ---
+def gen_rows(chain, spot, T, implied=False):
+    """Dodaje gamma (z IV OTM, gdy brak vendorowej) i zwraca listę wierszy w formacie build_opt_levels.load_strikes."""
+    out = []
+    for k in sorted(chain):
+        c, p = chain[k].get('c') or {}, chain[k].get('p') or {}
+        if implied:   # Barchart podaje dla 0DTE IV liczone inaczej niż cena -> bierzemy IV z mid (BS, kalendarzowe T)
+            for o, call in ((c, True), (p, False)):
+                if o:
+                    m = o.get('mid') or (((o.get('bid') or 0) + (o.get('ask') or 0)) / 2 or None)
+                    o['iv_vendor'] = o.get('iv'); o['iv'] = implied_vol(m, spot, k, T, call)
+        iv_otm = (p.get('iv') if k <= spot else c.get('iv')) or c.get('iv') or p.get('iv')
+        if iv_otm and iv_otm > 3.0: iv_otm = None   # >300% = śmieci dla głębokich ITM
+        for o in (c, p):
+            if o and o.get('gamma') is None: o['_g'] = bs_gamma(spot, k, iv_otm, T)
+        g = lambda o: (o.get('gamma') if o.get('gamma') is not None else o.get('_g', 0.0)) if o else 0.0
+        def mid(o):
+            if not o: return None
+            b, a = o.get('bid') or 0.0, o.get('ask') or 0.0
+            if a <= 0 and b <= 0: return None
+            return a if b < 0 else (b if a <= 0 else (a + b) / 2)
+        out.append(dict(k=k, c_oi=c.get('oi', 0), p_oi=p.get('oi', 0), c_vol=c.get('vol', 0), p_vol=p.get('vol', 0),
+                        c_gamma=g(c), p_gamma=g(p), c_gex=g(c) * c.get('oi', 0), p_gex=g(p) * p.get('oi', 0),
+                        c_delta=c.get('delta'), p_delta=p.get('delta'), c_iv=(c.get('iv') if (c.get('iv') or 0) < 3 else None), p_iv=(p.get('iv') if (p.get('iv') or 0) < 3 else None),
+                        cm=mid(c), pm=mid(p), iv_otm=iv_otm))
+    return out
+
+def spot_parity(rows):
+    from build_opt_levels import parity_spot
+    near = [r for r in rows if r['cm'] and r['pm'] and abs(r['cm'] - r['pm']) < 0.5 * max(r['cm'], r['pm'], 1) + 400]
+    return parity_spot(near)
+
+def straddle_at(rows, spot):
+    from build_opt_levels import interp_straddle
+    good = [dict(r) for r in rows if r['cm'] is not None and r['pm'] is not None and r['c_iv'] is not None or (r['cm'] and r['pm'])]
+    return interp_straddle(good, spot)
+
+def gex_curve(rows, S0, span, T, step=2.0):
+    """GEX netto (mld $/1%, konwencja dealer: call +, put −) jako funkcja ceny SPX; IV per strike stałe. -> [[S, v]]."""
+    use = [r for r in rows if abs(r['k'] - S0) <= 6 * span and (r['c_oi'] or r['p_oi']) and r['iv_otm']]
+    cur, S = [], S0 - span
+    while S <= S0 + span + 1e-9:
+        v = 0.0
+        for r in use:
+            g = bs_gamma(S, r['k'], r['iv_otm'], T); v += g * (r['c_oi'] - r['p_oi']) * S * S
+        cur.append([round(S, 1), round(v / 1e9, 4)]); S += step
+    return cur
+
+def zero_cross(cur, ref):
+    best = None
+    for (a, va), (b, vb) in zip(cur, cur[1:]):
+        if va == 0 or va * vb < 0:
+            x = a + (b - a) * abs(va) / (abs(va) + abs(vb)) if va != 0 else a
+            if best is None or abs(x - ref) < abs(best - ref): best = x
+    return None if best is None else round(best, 1)
+
+def levels(rows, spot, T, atr5, basis):
+    """Poziomy w SPX (okno bez sztucznych 24 strike'ów: cały łańcuch, wykres ma ±ATR5)."""
+    S2 = spot * spot / 1e9
+    near = [r for r in rows if abs(r['k'] - spot) <= atr5 * 1.25]
+    above = [r for r in near if r['k'] >= spot]; below = [r for r in near if r['k'] <= spot]   # ściany tylko w pasie ±1,25·ATR5 (dalekie OTM nie są ścianą)
+    cw = max(above, key=lambda r: r['c_oi'])['k'] if above else None; pw = max(below, key=lambda r: r['p_oi'])['k'] if below else None
+    cgw = max(above, key=lambda r: r['c_gex'])['k'] if above else None; pgw = max(below, key=lambda r: r['p_gex'])['k'] if below else None
+    cv = max(near, key=lambda r: r['c_vol']); pv = max(near, key=lambda r: r['p_vol'])
+    gcur = gex_curve(rows, spot, atr5 * 1.5, T); flip = zero_cross(gcur, spot)
+    top = lambda key, n=3: [r['k'] for r in sorted(near, key=lambda r: r[key], reverse=True)[:n]]
+    gnet = sum((r['c_gex'] - r['p_gex']) for r in rows) * S2
+    # 25Δ
+    cs = [r for r in near if r['c_delta'] is not None and r['c_iv']]; ps = [r for r in near if r['p_delta'] is not None and r['p_iv']]
+    rr = bf = k25 = None
+    if cs and ps:
+        c25 = min(cs, key=lambda r: abs(r['c_delta'] - 0.25)); p25 = min(ps, key=lambda r: abs(r['p_delta'] + 0.25))
+        if abs(c25['c_delta'] - 0.25) < 0.08 and abs(p25['p_delta'] + 0.25) < 0.08:
+            rr = round((p25['p_iv'] - c25['c_iv']) * 100, 2); k25 = [p25['k'], c25['k']]
+    vc, vp = sum(r['c_vol'] for r in rows), sum(r['p_vol'] for r in rows); oc, op = sum(r['c_oi'] for r in rows), sum(r['p_oi'] for r in rows)
+    return dict(call_wall=cw, put_wall=pw, call_wall_gamma=cgw, put_wall_gamma=pgw, max_vol_call=cv['k'], max_vol_put=pv['k'], flip=flip, gcurve=gcur,
+                gex=round(gnet, 3), walls_put=top('p_gex'), walls_gpos=top('c_gex'), oi_call=top('c_oi'), oi_put=top('p_oi'),
+                rr25=rr, k25=k25, vol=[vc, vp], oi=[oc, op], pcr_vol=None if not vc else round(vp / vc, 2), pcr_oi=None if not oc else round(op / oc, 2))
+
+def build_exp(path_stacked, path_greeks, exp, atr5, basis, delay=DELAY_MIN, keep_mult=1.25):
+    chain, asof_f, foot = parse_stacked(path_stacked); oi_chg = chain.pop('_oi_chg_rows', 0)
+    if not chain: raise SystemExit('pusty plik ' + path_stacked)
+    ng = merge_greeks(chain, path_greeks) if path_greeks else 0
+    ex = next((re.search(r'data_asof_et=(\d\d:\d\d)', l) for l in foot if 'data_asof_et' in l), None)
+    asof = asof_f - dt.timedelta(minutes=delay) if asof_f else dt.datetime.now(UTC) - dt.timedelta(minutes=delay)
+    if ex:
+        a_et = asof.astimezone(NY).replace(hour=int(ex.group(1)[:2]), minute=int(ex.group(1)[3:]), second=0, microsecond=0)
+        while a_et > asof or a_et.weekday() >= 5: a_et -= dt.timedelta(days=1)   # np. odczyt 07:00 PL pokazuje notowanie z poprzedniej sesji (16:15 ET wczoraj / w piątek)
+        asof = a_et.astimezone(UTC)
+    T = T_years(asof, exp)
+    rows = gen_rows(chain, 7000.0, T)           # wstępnie – do parytetu (IV nieistotne dla bid/ask)
+    spot = spot_parity([r for r in rows if r['cm'] and r['pm']])
+    rows = gen_rows(chain, spot, T, implied=not ng)
+    st, iv, br = straddle_at(rows, spot)
+    lv = levels(rows, spot, T, atr5, basis)
+    lo_k, hi_k = spot - atr5 * keep_mult, spot + atr5 * keep_mult
+    win = [r for r in rows if lo_k <= r['k'] <= hi_k]
+    g1 = lambda r: round((r['c_gex'] - r['p_gex']) * spot * spot / 1e9, 4)
+    dte = (dt.date.fromisoformat(exp) - asof.astimezone(NY).date()).days
+    ap, ae = asof.astimezone(WA), asof.astimezone(NY)
+    lab = 'Barchart %s ET (%s PL, opóźn. %d min)' % (ae.strftime('%H:%M'), ap.strftime('%H:%M'), delay)
+    ref = spot + (basis or 0.0)
+    return dict(exp=exp, dte=dte, oi_chg_rows=oi_chg, asof_day=ap.date().isoformat(), asof_pl=ap.strftime('%H:%M'), asof_et=ae.strftime('%H:%M'), asof_utc=asof.strftime('%Y-%m-%dT%H:%MZ'), srcl=lab,
+                gamma_src='vendor (greeks CSV)' if ng else 'model BS z IV OTM', T_h=round(T * 8760, 2), spx=round(spot, 2), ref=round(ref, 1),
+                straddle=None if st is None else round(st, 2), iv=None if iv is None else round(iv, 4), pct=None if st is None else round(100 * st / spot, 2),
+                lo=None if st is None else round(ref - st, 1), hi=None if st is None else round(ref + st, 1), n_all=len(rows), n_win=len(win), range_spx=[win[0]['k'], win[-1]['k']] if win else None,
+                step=min([b['k'] - a['k'] for a, b in zip(win, win[1:])] or [5]),
+                prof=[[r['k'], r['c_vol'], r['p_vol'], r['c_oi'], r['p_oi']] for r in win],
+                gexk=[[r['k'], g1(r), round(r['c_gex'] * spot * spot / 1e9, 4), round(r['p_gex'] * spot * spot / 1e9, 4)] for r in win],
+                ctx={k: v for k, v in lv.items() if k != 'gcurve'}, gcurve=lv['gcurve'], rows=rows, chain=chain)
+
+def to_chain_json(e, atr5, includingDte=None, window=True):
+    """Łańcuch w schemacie ttechou (build_opt_levels.load_strikes): gex = gamma × OI (jednostki dostawcy)."""
+    L = []
+    for r in e['rows']:
+        if window and e['range_spx'] and not (e['range_spx'][0] <= r['k'] <= e['range_spx'][1]): continue
+        c, p = e['chain'][r['k']].get('c') or {}, e['chain'][r['k']].get('p') or {}
+        mk = lambda o, g, gx, side: dict(side=side, bidPrice=o.get('bid'), askPrice=o.get('ask'), volume=o.get('vol', 0), oi=o.get('oi', 0), iv=o.get('iv'), delta=o.get('delta'),
+                                           gamma=round(g, 6), gex=round(gx, 5))
+        L.append(dict(strike=r['k'], putOption=mk(p, r['p_gamma'], r['p_gex'], 0), callOption=mk(c, r['c_gamma'], r['c_gex'], 1)))
+    return dict(timestamp=e['asof_utc'].replace('Z', ':00Z') if len(e['asof_utc']) == 16 else e['asof_utc'], optionStrikeLevels=L, iv=e['iv'],
+                includingDte=[includingDte] if includingDte is not None else None, source='barchart', source_label=e['srcl'], gamma_src=e['gamma_src'],
+                note='Barchart, bid/ask rzeczywiste; zrzut z opóźnieniem ~15 min; gex = gamma×OI')
+
+# --- wybór plików z archiwum ---
+def pick_files(day, arch=ARCH, und='SPX'):
+    """-> {exp: (stacked, greeks|None, HHMM, src)}; najnowszy odczyt (HHMM PL, potem screen>csv) z folderu dnia i dnia poprzedniego."""
+    best = {}
+    d0 = dt.date.fromisoformat(day)
+    for dd in (d0, d0 - dt.timedelta(days=1), d0 - dt.timedelta(days=2), d0 - dt.timedelta(days=3)):
+        for f in glob.glob(os.path.join(arch, dd.isoformat(), '*', '%s_exp-*_stacked_*_*PL.csv' % und)):
+            m = re.match(r'%s_exp-(\d{4}-\d\d-\d\d)_stacked_(csv|screen)_(\d{4})PL\.csv$' % und, os.path.basename(f))
+            if not m: continue
+            exp, src, hm = m.groups()
+            if exp < day: continue
+            key = (dd.isoformat(), hm, src == 'screen')
+            if exp not in best or key > best[exp][0]:
+                gr = None
+                for g in glob.glob(os.path.join(arch, dd.isoformat(), '*', '%s_exp-%s_greeks_*_*PL.csv' % (und, exp))):
+                    mg = re.search(r'_(\d{4})PL\.csv$', g)
+                    if mg and abs(int(mg.group(1)[:2]) * 60 + int(mg.group(1)[2:]) - (int(hm[:2]) * 60 + int(hm[2:]))) <= 30: gr = g
+                best[exp] = (key, f, gr)
+    return {e: (v[1], v[2], v[0][1], 'screen' if v[0][2] else 'csv') for e, v in best.items()}
+
+def find_atr5(default=None):
+    fs = sorted(glob.glob(os.path.join(RAP, 'godzinowy', 'out', 'live', 'raport_godzinowy_US500_*.json')))
+    for f in reversed(fs):
+        try: a = json.load(open(f))['US500']['live']['atr5']
+        except Exception: continue
+        if a: return float(a), os.path.basename(f)
+    return default, None
+
+def find_basis(site):
+    try: j = json.load(open(os.path.join(site, 'data', 'em_live.json'))); return float(j['basis']), 'em_live.json (%s PL)' % j['snap_pl']
+    except Exception: pass
+    try:
+        S = json.load(open(os.path.join(site, 'data', 'US500_opt.json')))['sessions']; D = sorted(S)[-1]; return float(S[D]['opt0']['basis']), 'US500_opt.json ' + D
+    except Exception: return 0.0, 'brak (0)'
+
+def cmd_build(A):
+    site = os.path.abspath(A.site); atr5, asrc = (A.atr5, 'parametr') if A.atr5 else find_atr5(96.0)
+    basis, bsrc = (A.basis, 'parametr') if A.basis is not None else find_basis(site)
+    files = pick_files(A.day, A.arch); exps = []
+    for exp in sorted(files)[:A.max_exp]:
+        st, gr, hm, src = files[exp]
+        e = build_exp(st, gr, exp, atr5, basis)
+        if e['asof_day'] != A.day: e['srcl'] = '%d.%02d %s' % (int(e['asof_day'][8:]), int(e['asof_day'][5:7]), e['srcl'])
+        e['src_file'] = os.path.basename(st) + (' + ' + os.path.basename(gr) if gr else ''); e['src_kind'] = src
+        exps.append(e)
+    if not exps: print('bc: brak plików Barchart dla', A.day); sys.exit(3)
+    out = dict(gen=dt.datetime.now(WA).isoformat(timespec='seconds'), day=A.day, atr5=round(atr5, 2), atr5_src=asrc, basis=basis, basis_src=bsrc,
+               exps=[{k: v for k, v in e.items() if k not in ('rows', 'chain')} for e in exps])
+    es = os.path.join(A.arch, A.day, 'es_cmp.json')
+    if os.path.exists(es): out['es'] = json.load(open(es))
+    p = A.out or os.path.join(site, 'data', 'bc_opt.json'); tmp = p + '.tmp'
+    json.dump(out, open(tmp, 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':')); os.replace(tmp, p)
+    for e in out['exps']:
+        print('bc: %s dte%d %s | SPX %.2f straddle %s (±%s) IV %s | strike\'i w oknie %d (%s–%s, krok %s) z %d | cw/pw OI %s/%s flip %s GEX %s mld$ | gamma: %s' % (
+            e['exp'], e['dte'], e['srcl'], e['spx'], e['straddle'], e['straddle'], e['iv'], e['n_win'], *(e['range_spx'] or ['-', '-']), e['step'], e['n_all'],
+            e['ctx']['call_wall'], e['ctx']['put_wall'], e['ctx']['flip'], e['ctx']['gex'], e['gamma_src']))
+    print('bc: ATR5 %.1f (%s), baza %+.2f (%s) -> %s' % (atr5, asrc, basis, bsrc, p))
+
+def cmd_to_chain(A):
+    atr5, _ = find_atr5(96.0); basis, _ = find_basis(os.path.abspath(A.site))
+    files = pick_files(A.day, A.arch)
+    if A.exp not in files: print('brak pliku Barchart dla exp', A.exp); sys.exit(3)
+    st, gr, hm, src = files[A.exp]; e = build_exp(st, gr, A.exp, atr5, basis)
+    n = (dt.date.fromisoformat(A.exp) - dt.date.fromisoformat(A.day)).days
+    dst = os.path.join(A.root, A.day, 'chain_dte%d.json' % n)
+    if A.only_if_missing and os.path.exists(dst): print('istnieje (ttechou?) – nie nadpisuję', dst); return
+    os.makedirs(os.path.dirname(dst), exist_ok=True)
+    J = to_chain_json(e, atr5, includingDte=n); json.dump(J, open(dst + '.tmp', 'w'), ensure_ascii=False); os.replace(dst + '.tmp', dst)
+    print('chain:', dst, 'strike\'i', len(J['optionStrikeLevels']), e['srcl'])
+
+def cmd_parse(A):
+    ch, asof, foot = parse_stacked(A.file); ch.pop('_oi_chg_rows', None); ng = merge_greeks(ch, A.greeks) if A.greeks else 0
+    print('strike\'i', len(ch), 'zakres', min(ch), max(ch), 'gamma vendor', ng, 'stopka', foot[-1:] , 'asof UTC', asof)
+
+def main():
+    ap = argparse.ArgumentParser(); sp = ap.add_subparsers(dest='cmd', required=True)
+    b = sp.add_parser('build'); b.add_argument('--day', required=True); b.add_argument('--site', default=SITE0); b.add_argument('--arch', default=ARCH); b.add_argument('--atr5', type=float); b.add_argument('--basis', type=float); b.add_argument('--out'); b.add_argument('--max-exp', type=int, default=2)
+    c = sp.add_parser('to-chain'); c.add_argument('--day', required=True); c.add_argument('--exp', required=True); c.add_argument('--root', required=True); c.add_argument('--site', default=SITE0); c.add_argument('--arch', default=ARCH); c.add_argument('--only-if-missing', action='store_true')
+    p = sp.add_parser('parse'); p.add_argument('file'); p.add_argument('greeks', nargs='?')
+    A = ap.parse_args(); {'build': cmd_build, 'to-chain': cmd_to_chain, 'parse': cmd_parse}[A.cmd](A)
+if __name__ == '__main__': main()
