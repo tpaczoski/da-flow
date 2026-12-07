@@ -2367,14 +2367,14 @@ function render(keep) {
         for (const c of (D.cells || [])) { if (c[0] > liP) continue; const q = pv[c[1]] || (pv[c[1]] = [c[1], 0, 0]); q[1] += c[2] + c[3]; q[2] += c[3] - c[2]; }
         const ohlc = (DS.ohlc(S.day, liP) || {}).doba || null;
         const emX = S.inst === 'US500' ? DS.em(S.day) : null, st = {day: S.day, p: lc_.C, t: lc_.t2 || lc_.t, theme: th, ohlc, em1: emX ? {em: emX.em, ctr: emX.ctr, src: emX.src, exp: emX.e1.exp, od: DS.prev(S.day)} : null, prof: Object.values(pv).sort((a, b) => b[0] - a[0])}, key = JSON.stringify([S.day, lc_.C, st.t, th, liP]); let fr = $('opFrame'); if (fr && fr.dataset.page !== OPG) { fr = null; }
-        const push = () => { try { const w = fr.contentWindow; if (w && w.boot) { w.DAF = st; w.boot(); fr.dataset.k = key; } } catch (e) { console.warn('okno opcji', e); } };
-        if (!fr) { $('opWinB').innerHTML = '<iframe id="opFrame" title="Opcje"></iframe>'; fr = $('opFrame'); fr.dataset.k = ''; fr.dataset.page = OPG;
+        const push = () => { try { const w = fr.contentWindow, st_ = fr._dafSt || st; if (w && w.boot) { w.DAF = st_; w.boot(); fr.dataset.k = fr._dafKey || key; } } catch (e) { console.warn('okno opcji', e); } };   // v2.25: po wczytaniu ramki bierzemy najnowszy stan (dzień mógł się zmienić, gdy dochodziły dane live)
+        if (!fr) { $('opWinB').innerHTML = '<iframe id="opFrame" title="Opcje"></iframe>'; fr = $('opFrame'); fr.dataset.k = ''; fr.dataset.page = OPG; fr._dafSt = st; fr._dafKey = key;
           $('opWinB').insertAdjacentHTML('afterbegin', '<p class="note" id="opLoad" style="padding:8px 12px">Wczytywanie okna opcji…</p>');
           fetch(OPG).then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.text(); }).then(txt => {
             fr.addEventListener('load', () => { const l = $('opLoad'); if (l) l.remove(); fr.dataset.ready = '1'; push(); }, {once: true});
-            fr.srcdoc = txt.replace('<head>', '<head><script>window.DAF=' + JSON.stringify(st) + '<\/script>'); })
+            fr.srcdoc = txt.replace('<head>', '<head><script>window.DAF=' + JSON.stringify(fr._dafSt || st) + '<\/script>'); })
           .catch(e => { const l = $('opLoad'); if (l) l.textContent = 'Nie udało się wczytać okna opcji (' + e.message + ').'; }); }
-        else if (fr.dataset.ready && fr.dataset.k !== key) push();
+        else { fr._dafSt = st; fr._dafKey = key; if (fr.dataset.ready && fr.dataset.k !== key) push(); }
         $('opWinPx').innerHTML = `${S.day.slice(8)}.${S.day.slice(5, 7)} · cena ${lc_.C} (${lc_.t2 || lc_.t})`; } } }
   // zakres na najbliższy tydzień z opcji SPX (1–5 DTE): stożek EM z ostatniego zrzutu ≤ wybranej sesji i jego migracja względem wcześniejszego zrzutu
   { const box = $('omWin'); box.hidden = !S.omw;
@@ -5477,6 +5477,10 @@ function loadUS500Updates() {
   });
 }
 loadUS500Updates();
+// v2.25 (08.12.2026): startowe fetch data/US500.json i live/US500_day.json bywają anulowane przed zdarzeniem load (net::ERR_ABORTED),
+// więc po odświeżeniu strona zostawała na ostatniej sesji osadzonej (04.12) aż do odpytania po 60 s. Ponawiamy krótko po load.
+(function () { const retry = () => { [200, 1200, 3000].forEach(ms => setTimeout(() => { try { loadUS500Updates(); } catch (e) {} }, ms)); };
+  if (document.readyState === 'complete') retry(); else addEventListener('load', retry, {once: true}); })();
 let FLOW_SIG = '';   // v2.22 przepływ 0DTE na żywo: odświeżanie data/flow0dte.json co ~5 min bez przeładowania strony (render tylko przy zmianie danych)
 function loadFlow() { return fetch('data/flow0dte.json?t=' + Date.now(), {cache: 'no-store'}).then(r => r.ok ? r.text() : null).then(t => { if (!t) return; const j = JSON.parse(t); if (!j || !j.meta) return; const sig = t.length + ':' + ((j.meta.live && j.meta.live.gen) || '') + ':' + ((j.meta.live && j.meta.live.ostatni_zrzut_PL) || '') + ':' + (j.meta.gen || ''); if (sig === FLOW_SIG) return; FLOW_SIG = sig; try { document.getElementById('flow0dte').textContent = t; } catch (e) {} DS._m = {oflow: j}; render(true); }).catch(() => {}); }   // dane opcji SPX z naszego archiwum (gen_opt_windows.py) + zrzuty na żywo (gen_intra_live.py)
 loadFlow(); setInterval(() => { if (!document.hidden) loadFlow(); }, 300000);
