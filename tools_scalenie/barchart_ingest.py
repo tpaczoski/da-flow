@@ -267,11 +267,112 @@ def find_basis(site):
         S = json.load(open(os.path.join(site, 'data', 'US500_opt.json')))['sessions']; D = sorted(S)[-1]; return float(S[D]['opt0']['basis']), 'US500_opt.json ' + D
     except Exception: return 0.0, 'brak (0)'
 
+# ---------- OKNA OPCJI NA KOLEJNE DNI TYGODNIA (opt5: profil strike'ów, mapa tygodnia, struktura terminowa, skew, linie Σ) ----------
+WDN = ['pn', 'wt', 'śr', 'cz', 'pt', 'sb', 'nd']
+def exp_lab(iso):
+    d = dt.date.fromisoformat(iso); return '%s %d.%02d' % (WDN[d.weekday()], d.day, d.month)
+
+def week_exps(day):
+    """Wygaśnięcia SPX (pn–pt), które okna mają pokazać: od D do najbliższego piątku włącznie; w czw/pt także do piątku przyszłego tygodnia."""
+    d = dt.date.fromisoformat(day); wd = d.weekday()
+    fri = d + dt.timedelta(days=(4 - wd) % 7)
+    if wd in (3, 4): fri += dt.timedelta(days=7)
+    out, x = [], d
+    while x <= fri:
+        if x.weekday() < 5: out.append(x.isoformat())
+        x += dt.timedelta(days=1)
+    return out
+
+def opt5_series(e, kg, grid, D):
+    """Seria w schemacie gen_optd.series_from (te same pola), ale z łańcucha Barchart; wiersze k tylko dla strike'ów z kg. GEX w mld $ / 1% (jak okno EM)."""
+    rows, spot, T = e['rows'], e['spx'], e['T_h'] / 8760.0; S2 = spot * spot / 1e9; by = {r['k']: r for r in rows}
+    k = []
+    for kk in kg:
+        r = by.get(kk)
+        k.append([r['c_vol'], r['p_vol'], r['c_oi'], r['p_oi'], round((r['c_gex'] - r['p_gex']) * S2, 4)] if r else [0, 0, 0, 0, 0.0])
+    cur = [round(sum(bs_gamma(S, r['k'], r['iv_otm'], T) * (r['c_oi'] - r['p_oi']) * S * S for r in rows if r['iv_otm'] and (r['c_oi'] or r['p_oi']) and abs(r['k'] - spot) <= 400) / 1e9, 4) for S in grid]
+    ctx = e['ctx']; iv = e['iv']
+    cs = [r for r in rows if r['c_delta'] is not None and r['c_iv'] and abs(r['k'] - spot) <= 250]; ps = [r for r in rows if r['p_delta'] is not None and r['p_iv'] and abs(r['k'] - spot) <= 250]
+    rr = bf = k25 = iv25 = None
+    if cs and ps:
+        c25 = min(cs, key=lambda r: abs(r['c_delta'] - 0.25)); p25 = min(ps, key=lambda r: abs(r['p_delta'] + 0.25))
+        if abs(c25['c_delta'] - 0.25) < 0.08 and abs(p25['p_delta'] + 0.25) < 0.08:
+            rr = round((c25['c_iv'] - p25['p_iv']) * 100, 2); k25 = [p25['k'], c25['k']]; iv25 = [round(p25['p_iv'] * 100, 2), round(c25['c_iv'] * 100, 2)]
+            if iv: bf = round(((c25['c_iv'] + p25['p_iv']) / 2 - iv) * 100, 2)
+    kr = [by[x] for x in kg if x in by]; above = [r for r in kr if r['k'] >= spot]; below = [r for r in kr if r['k'] <= spot]
+    cw = max(above, key=lambda r: r['c_oi']) if above else None; pw = max(below, key=lambda r: r['p_oi']) if below else None
+    top = lambda key, n=3: [r['k'] for r in sorted(kr, key=lambda r: r[key], reverse=True)[:n]]
+    vc, vp = sum(r['c_vol'] for r in rows), sum(r['p_vol'] for r in rows); oc, op = sum(r['c_oi'] for r in rows), sum(r['p_oi'] for r in rows)
+    flip = zero_cross([[S, v] for S, v in zip(grid, cur)], spot)
+    return {'exp': e['exp'], 'lab': exp_lab(e['exp']), 'days': e['dte'], 'F': round(spot, 2), 'straddle': e['straddle'], 'pct': e['pct'], 'partial': False,
+            'atm_iv': None if iv is None else round(iv * 100, 2), 'rr25': rr, 'bf25': bf, 'k25': k25, 'iv25': iv25,
+            'smile': [[r['k'], round(r['iv_otm'] * 100, 2)] for r in rows if r['iv_otm'] and r['iv_otm'] < 1.0 and abs(r['k'] - spot) <= max(90, 4.5 * (e['straddle'] or 0))],   # dalekie skrzydła 0DTE to szum inwersji BS
+            'vol': [vc, vp], 'oi': [oc, op], 'pcr_vol': None if not vc else round(vp / vc, 2), 'pcr_oi': None if not oc else round(op / oc, 2),
+            'cpr_vol': None if not vp else round(vc / vp, 2), 'cpr_oi': None if not oc else round(oc / op, 2) if op else None,
+            'gex': round(sum(x[4] for x in k), 3), 'flip': flip, 'flips': [flip] if flip is not None else [],
+            'call_wall': cw and cw['k'], 'put_wall': pw and pw['k'], 'call_wall_g': cw and round(cw['c_gex'] * S2, 3), 'put_wall_g': pw and round(pw['p_gex'] * S2, 3),
+            'oi_call': top('c_oi'), 'oi_put': top('p_oi'), 'k': k, 'band': [kg[0], kg[-1]], 'curve': cur,
+            'src': 'Barchart %s ET (%s PL)' % (e['asof_et'], e['asof_pl']) + ('' if e['asof_day'] == D else ' ' + e['asof_day'][8:] + '.' + e['asof_day'][5:7])}
+
+def opt5_from_old(s, kg, kg_old, D, src):
+    """Seria z archiwum ttechou (wąskie okno 24 strike'ów) przepisana na szeroką siatkę kg – poza oknem zera, partial=True."""
+    i = {k: n for n, k in enumerate(kg_old)}; z = [0, 0, 0, 0, 0.0]
+    o = dict(s); o['k'] = [list(s['k'][i[x]]) if x in i else list(z) for x in kg]; o['partial'] = True; o['band'] = [kg_old[0], kg_old[-1]]
+    o['curve'] = []; o['src'] = src
+    if not o.get('iv25'): o['k25'] = None; o['iv25'] = None   # brak skosu 25Δ w starym zrzucie – okna tego nie rysują
+    return o
+
+def build_opt5(exps, day, atr5, basis, site, em_mult=1.25):
+    """exps: lista wyników build_exp (z 'rows'). Zwraca (opt5|None, meta). Zakres strike'ów = max(ATR5, EM tygodnia × em_mult); EM tygodnia = straddle ATM piątku z Barcharta (brak -> ttechou, oznaczone)."""
+    import importlib; sys.path.insert(0, HERE); sys.path.insert(0, SITE0)
+    gen_optd = importlib.import_module('gen_optd')
+    html = open(os.path.join(site, 'opcje_dn.html'), encoding='utf-8').read(); optd, _, _ = gen_optd.load_optd(html)
+    old = (optd.get(day) or {}).get('opt5')
+    want = week_exps(day); have = {e['exp']: e for e in exps}; fri = want[-1]
+    wk, wsrc = None, None
+    if fri in have and have[fri]['straddle']: wk, wsrc = have[fri]['straddle'], 'Barchart %s ET, straddle ATM %s' % (have[fri]['asof_et'], exp_lab(fri))
+    else:
+        o = next((s for s in (old or {}).get('series', []) if s['exp'] == fri), None)
+        if o: wk, wsrc = o['straddle'], 'BRAK odczytu Barchart %s – tymczasowo ttechou %s (straddle z zamknięcia pt, zawyżony)' % (exp_lab(fri), old['asof'])
+    rng = max(atr5, em_mult * wk) if wk else atr5
+    ref = (have[min(have)] if have else None)
+    if not ref: return None, {}
+    spot = ref['spx']; kg = sorted({r['k'] for e in exps for r in e['rows'] if abs(r['k'] - spot) <= rng and r['k'] % 5 == 0})
+    c0 = round(spot / 5) * 5; grid = [float(x) for x in range(int(c0 - rng - 10), int(c0 + rng + 11), 5)]
+    series = [opt5_series(e, kg, grid, day) for e in exps if e['exp'] in want]
+    miss = []
+    for exp in want:
+        if exp not in have:
+            o = next((s for s in (old or {}).get('series', []) if s['exp'] == exp), None)
+            if o: series.append(opt5_from_old(o, kg, old['kg'], day, 'ttechou %s (okno %d strike\'ów, bez odczytu Barchart)' % (old['asof'], len(old['kg']))))
+            miss.append(exp)
+    if old:   # wygaśnięcia poza tygodniem (np. kolejny pn) zostają z ttechou jak dotąd
+        for s in old['series']:
+            if s['exp'] > fri and s['exp'] not in have:
+                series.append(opt5_from_old(s, kg, old['kg'], day, 'ttechou %s' % old['asof']))
+    series.sort(key=lambda s: s['exp'])
+    sm = gen_optd.build_sum(series, kg)
+    sm['curve'] = [round(sum((s['curve'][i] if s['curve'] else 0) for s in series), 4) for i in range(len(grid))]
+    sm['flip'] = zero_cross([[S, v] for S, v in zip(grid, sm['curve'])], spot) if any(s['curve'] for s in series) else sm['flip']
+    ab = [i for i, k in enumerate(kg) if k >= spot]; be = [i for i, k in enumerate(kg) if k <= spot]   # ściany Σ: call nad ceną, put pod ceną
+    if ab and be:
+        ic = max(ab, key=lambda i: sm['k'][i][2]); ip = max(be, key=lambda i: sm['k'][i][3]); sm['call_wall'] = kg[ic]; sm['put_wall'] = kg[ip]
+        sm['call_wall_g'] = round(sm['k'][ic][4], 2); sm['put_wall_g'] = round(abs(sm['k'][ip][4]), 2)
+    sm['flips'] = [sm['flip']] if sm['flip'] is not None else []
+    o5 = {'asof': day, 'spx': spot, 'kg': kg, 'grid': grid, 'series': series, 'sum': sm, 'basis': basis, 'basis_src': 'US500 − SPX z okna Expected Move',
+          'src': 'SPX · Barchart (%s) + brakujące dni: ttechou' % ', '.join(e['exp'][8:] + '.' + e['exp'][5:7] for e in exps if e['exp'] in want),
+          'T': 'dni kalendarzowe do wygaśnięcia', 'rng': round(rng, 1), 'atr5': round(atr5, 1), 'week_em': wk, 'week_em_exp': fri, 'week_em_src': wsrc, 'em_mult': em_mult,
+          'missing': miss, 'srcs': [{'exp': s['exp'], 'lab': s['lab'], 'src': s['src'], 'partial': s['partial']} for s in series]}
+    if old and old.get('pcr'): o5['pcr'] = old['pcr']
+    return o5, dict(missing=miss, week_em=wk, rng=rng, src=wsrc)
+
 def cmd_build(A):
     site = os.path.abspath(A.site); atr5, asrc = (A.atr5, 'parametr') if A.atr5 else find_atr5(96.0)
     basis, bsrc = (A.basis, 'parametr') if A.basis is not None else find_basis(site)
     files = pick_files(A.day, A.arch); exps = []
-    for exp in sorted(files)[:A.max_exp]:
+    wk = set(week_exps(A.day)) if A.max_exp == 0 else None
+    for exp in sorted(files)[:(A.max_exp or 99)]:
+        if wk is not None and exp not in wk: continue
         st, gr, hm, src = files[exp]
         e = build_exp(st, gr, exp, atr5, basis)
         if e['asof_day'] != A.day: e['srcl'] = '%d.%02d %s' % (int(e['asof_day'][8:]), int(e['asof_day'][5:7]), e['srcl'])
@@ -280,6 +381,11 @@ def cmd_build(A):
     if not exps: print('bc: brak plików Barchart dla', A.day); sys.exit(3)
     out = dict(gen=dt.datetime.now(WA).isoformat(timespec='seconds'), day=A.day, atr5=round(atr5, 2), atr5_src=asrc, basis=basis, basis_src=bsrc,
                exps=[{k: v for k, v in e.items() if k not in ('rows', 'chain')} for e in exps])
+    try:
+        o5, m5 = build_opt5(exps, A.day, atr5, basis, site)
+    except Exception as ex:
+        o5, m5 = None, {}; print('bc: opt5 NIE zbudowane:', repr(ex))
+    if o5: out['opt5'] = o5; out['week'] = dict(exps=week_exps(A.day), missing=m5['missing'], week_em=m5['week_em'], rng=round(m5['rng'], 1), src=m5['src'])
     es = os.path.join(A.arch, A.day, 'es_cmp.json')
     if os.path.exists(es): out['es'] = json.load(open(es))
     p = A.out or os.path.join(site, 'data', 'bc_opt.json'); tmp = p + '.tmp'
@@ -288,6 +394,7 @@ def cmd_build(A):
         print('bc: %s dte%d %s | SPX %.2f straddle %s (±%s) IV %s | strike\'i w oknie %d (%s–%s, krok %s) z %d | cw/pw OI %s/%s flip %s GEX %s mld$ | gamma: %s' % (
             e['exp'], e['dte'], e['srcl'], e['spx'], e['straddle'], e['straddle'], e['iv'], e['n_win'], *(e['range_spx'] or ['-', '-']), e['step'], e['n_all'],
             e['ctx']['call_wall'], e['ctx']['put_wall'], e['ctx']['flip'], e['ctx']['gex'], e['gamma_src']))
+    if o5: print('bc: opt5 serie %s | brak odczytu: %s | EM tygodnia %s (%s) -> zakres ±%.0f pkt, %d strike\'ów' % ([x['lab'] for x in o5['series']], m5['missing'] or '-', m5['week_em'], m5['src'], m5['rng'], len(o5['kg'])))
     print('bc: ATR5 %.1f (%s), baza %+.2f (%s) -> %s' % (atr5, asrc, basis, bsrc, p))
 
 def cmd_to_chain(A):
@@ -324,7 +431,7 @@ def cmd_parse(A):
 
 def main():
     ap = argparse.ArgumentParser(); sp = ap.add_subparsers(dest='cmd', required=True)
-    b = sp.add_parser('build'); b.add_argument('--day', required=True); b.add_argument('--site', default=SITE0); b.add_argument('--arch', default=ARCH); b.add_argument('--atr5', type=float); b.add_argument('--basis', type=float); b.add_argument('--out'); b.add_argument('--max-exp', type=int, default=2)
+    b = sp.add_parser('build'); b.add_argument('--day', required=True); b.add_argument('--site', default=SITE0); b.add_argument('--arch', default=ARCH); b.add_argument('--atr5', type=float); b.add_argument('--basis', type=float); b.add_argument('--out'); b.add_argument('--max-exp', type=int, default=0)
     c = sp.add_parser('to-chain'); c.add_argument('--day', required=True); c.add_argument('--exp', required=True); c.add_argument('--root', required=True); c.add_argument('--site', default=SITE0); c.add_argument('--arch', default=ARCH); c.add_argument('--only-if-missing', action='store_true')
     i = sp.add_parser('import'); i.add_argument('--day', required=True); i.add_argument('--downloads', default='/home/box/Downloads'); i.add_argument('--arch', default=ARCH); i.add_argument('--max-age-min', type=int, default=30)
     p = sp.add_parser('parse'); p.add_argument('file'); p.add_argument('greeks', nargs='?')
