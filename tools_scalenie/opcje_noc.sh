@@ -24,9 +24,30 @@ PY
 )}"
 echo "opcje_noc: D=$D (sesja z łańcuchem 17:00 ET), site=$SITE, dry=$DRY"
 cd "$SITE"
+# (0) zapasowe pliki z Barcharta (source=barchart) z poprzedniego przebiegu kasujemy – ttechou ma pierwszeństwo, a zapas i tak powstanie od nowa (idempotentnie)
+python3 - "$CHAIN/$D" <<'PY'
+import glob, json, os, sys
+for f in glob.glob(os.path.join(sys.argv[1], 'chain_dte*.json')):
+    try:
+        if json.load(open(f)).get('source') == 'barchart': os.remove(f); print('opcje_noc: usunięto zapas Barchart', f)
+    except Exception: pass
+PY
 # (1) import z Downloads (jeśli łańcucha D nie ma jeszcze na dysku albo jest niepełny)
 rc=0; python3 "$TOOLS/chain_ingest.py" --date "$D" --downloads "$DOWNLOADS" --root "$CHAIN" || rc=$?
-if [[ $rc -ne 0 ]] && ! ls "$CHAIN/$D"/chain_dte*.json >/dev/null 2>&1; then echo "opcje_noc: brak łańcucha $D (ingest kod $rc) – poczekaj na zrzut 17:00 ET i powtórz" >&2; exit 2; fi
+if [[ $rc -ne 0 ]] && ! ls "$CHAIN/$D"/chain_dte*.json >/dev/null 2>&1; then
+  # ZAPAS (kod 2/3: ttechou jeszcze nie ma zrzutu 17:00 ET): łańcuch następnej sesji z najnowszego CSV/odczytu Barchart (archiwum /workspace/raporty/barchart_opcje) – tylko gdy brak plików ttechou
+  NEXT_EXP="$(python3 - "$D" "$HOLIDAYS" <<'PY'
+import sys, datetime as dt
+d = dt.date.fromisoformat(sys.argv[1]); hol = set(sys.argv[2].split())
+d += dt.timedelta(days=1)
+while d.weekday() >= 5 or d.isoformat() in hol: d += dt.timedelta(days=1)
+print(d.isoformat())
+PY
+)"
+  if python3 "$TOOLS/barchart_ingest.py" to-chain --day "$D" --exp "$NEXT_EXP" --root "$CHAIN" --site "$SITE" --only-if-missing; then
+    echo "opcje_noc: ZAPAS – ttechou bez zrzutu (ingest kod $rc), użyto Barchart dla $NEXT_EXP; kolejny przebieg zastąpi go łańcuchem ttechou"
+  else echo "opcje_noc: brak łańcucha $D (ingest kod $rc) i brak pliku Barchart – poczekaj na zrzut 17:00 ET i powtórz" >&2; exit 2; fi
+fi
 echo "opcje_noc: archiwum $D: $(ls -1 "$CHAIN/$D"/chain_dte*.json | wc -l) plików"
 # (2) US500_opt.json z sesją D+1
 python3 "$SITE/build_opt_levels.py" --site "$SITE" 2>&1 | tail -3

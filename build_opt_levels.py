@@ -627,7 +627,7 @@ def build_session(D: str, store: dict) -> dict:
     _, raw_rows = load_strikes(path)
     prof = [[r["k"], r["c_vol"], r["p_vol"], r["c_oi"], r["p_oi"]] for r in raw_rows]
     em_obj = {
-        "src": f"SPX · łańcuch ttechou (archiwum SPX_CHAIN, okno 24 strike'ów – poziomy liczone w oknie)",
+        "src": (f"SPX · Barchart (zapas, {J.get('source_label')}) – okno ±1,25·ATR5" if J.get("source") == "barchart" else f"SPX · łańcuch ttechou (archiwum SPX_CHAIN, okno 24 strike'ów – poziomy liczone w oknie)"),
         "asof": ts.astimezone(W).strftime("%d.%m.%Y %H:%M") if ts else P,
         "spx": round(spot, 2),
         "ref": F,
@@ -650,6 +650,7 @@ def build_session(D: str, store: dict) -> dict:
             "lo": round(F - em, 1),
             "hi": round(F + em, 1),
             "src": f"SPX_CHAIN/{P}/chain_dte{nD}.json",
+            **({"srcl": J.get("source_label")} if J.get("source") == "barchart" else {}),
         }],
         "ctx": {
             "atm_iv": None if iv is None else round(iv * 100, 2),
@@ -885,7 +886,16 @@ def main():
     store = json.loads(us_path.read_text(encoding="utf-8")) if us_path.is_file() else {}
     vixj = json.loads(vix_path.read_text(encoding="utf-8")) if vix_path.is_file() else {}
 
-    days = sorted(store)
+    # sesja bez wpisu w US500.json (paczka dnia ląduje ok. 22:40–23:45 PL; w trakcie sesji – live/US500_day.json): ceny US500 do bazy bierzemy z live/US500_day.json (tylko odczyt;
+    # NIE zapisujemy tego do US500.json). Dzięki temu nocny krok 23:05 dopisuje sesję D+1 także przed paczką dnia D.
+    store_lk = dict(store)
+    try:
+        _lj = json.loads((site / "live" / "US500_day.json").read_text(encoding="utf-8")); _ls = _lj.get("session")
+        if _ls and _ls not in store_lk and (_lj.get("boxes") or _lj.get("m1")):
+            store_lk[_ls] = _lj
+    except (OSError, ValueError):
+        pass
+    days = sorted(store_lk)
     if a.date:
         days = [d for d in days if d >= a.date]  # still mark later holidays
         if a.date not in days and a.date not in store:
@@ -901,7 +911,7 @@ def main():
     sessions = {}
     n_ok = n_miss = 0
     for D in days:
-        rec = build_session(D, store)
+        rec = build_session(D, store_lk)
         # VIX term for this session
         v1 = vix1d_s.get(D)
         vx_da = vix_from_json(vixj, D)

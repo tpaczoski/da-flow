@@ -190,6 +190,7 @@ def extra_em_rows(sess, P, fs, em):
             "lo": round(ref - st, 1),
             "hi": round(ref + st, 1),
             "src": f"SPX_CHAIN/{P}/chain_dte{n}.json",
+            **({"srcl": J.get("source_label")} if J.get("source") == "barchart" else {}),
         })
     rows.sort(key=lambda r: (r.get("dte") or 99, r.get("exp") or ""))
     return rows
