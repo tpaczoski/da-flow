@@ -30,15 +30,15 @@ US500_JSON = SITE / "data" / "US500.json"
 HVN_JSON = SITE / "data" / "US500_hvn_lvn.json"
 HVN_BUILD = SITE / "build_hvn_lvn_json.py"
 HVN_MAX_SEC = 10
-HVN_MIN_AGE = 3600  # raz na godzinę
+HVN_MIN_AGE = 600  # przy każdym przebiegu live (co 15 min); 600 s tylko chroni przed podwójnym uruchomieniem
 CTA_JSON = SITE / "data" / "US500_cta.json"
 CTA_BUILD = SITE / "build_cta_json.py"
 CTA_MAX_SEC = 10
-CTA_MIN_AGE = 3600
+CTA_MIN_AGE = 600  # j.w.
 OPT_JSON = SITE / "data" / "US500_opt.json"
 OPT_BUILD = SITE / "build_opt_levels.py"
 OPT_MAX_SEC = 10
-OPT_MIN_AGE = 3600
+OPT_MIN_AGE = 600  # j.w. (oe_live_push_em.sh też przebudowuje ten plik, więc często i tak świeży)
 REPO = "https://github.com/tpaczoski/da-flow.git"
 REMOTE = "https://x-access-token@github.com/tpaczoski/da-flow.git"
 PACK_DIRS = [
@@ -145,7 +145,7 @@ def compact_bars(bar_map: dict) -> list:
 
 
 def maybe_refresh_hvn_lvn(now_local: datetime) -> bool:
-    """Odśwież data/US500_hvn_lvn.json najwyżej raz na godzinę (budżet 10 s).
+    """(przy każdym przebiegu live, min. 10 min odstępu) Odśwież data/US500_hvn_lvn.json (budżet 10 s).
 
     Zwraca True, gdy plik na dysku zmienił się w tym przebiegu.
     Błąd lub przekroczenie czasu nie przerywa odświeżenia live.
@@ -184,7 +184,7 @@ def maybe_refresh_hvn_lvn(now_local: datetime) -> bool:
 
 
 def maybe_refresh_cta(now_local: datetime) -> bool:
-    """Odśwież data/US500_cta.json najwyżej raz na godzinę (budżet 10 s).
+    """(przy każdym przebiegu live, min. 10 min odstępu) Odśwież data/US500_cta.json (budżet 10 s).
 
     Błąd lub przekroczenie czasu nie przerywa odświeżenia live.
     """
@@ -222,7 +222,7 @@ def maybe_refresh_cta(now_local: datetime) -> bool:
 
 
 def maybe_refresh_opt(now_local: datetime) -> bool:
-    """Odśwież data/US500_opt.json najwyżej raz na godzinę (budżet 10 s).
+    """(przy każdym przebiegu live, min. 10 min odstępu) Odśwież data/US500_opt.json (budżet 10 s).
 
     Błąd lub przekroczenie czasu nie przerywa odświeżenia live.
     """

@@ -384,12 +384,12 @@ let INST = 'US500', TK = 1, DEC = 1;
 const CACHE = {US500: DATA};
 let MAKRO = null, MAKRO_ST = 0;   // kalendarz makro (data/makro.json), wczytywany przy pierwszym użyciu
 const mkLoad = () => { if (MAKRO_ST) return; MAKRO_ST = 1; fetch('data/makro.json').then(r => r.json()).then(j => { MAKRO = j; render(true); }).catch(() => { MAKRO = {ev: [], err: 1}; render(true); }); };
-let OPH = null, OPH_ST = 0; const ohLoad = () => { if (OPH_ST) return; OPH_ST = 1; fetch('data/opt_hist.json').then(r => r.json()).then(j => { OPH = j; render(true); }).catch(() => { OPH = {s: []}; render(true); }); };
+let OPH = null, OPH_ST = 0; const ohLoad = () => { if (OPH_ST) return; OPH_ST = 1; dafFetchJson('data/opt_hist.json').then(j => { OPH = j; render(true); }).catch(() => { OPH = {s: []}; render(true); }); };
 let OPT = null, OPT_ST = 0;   // podgląd: data/US500_opt.json (poziomy, GEX, Signals, VIX1D)
 const optLoad = () => {
   if (OPT_ST) return;
   OPT_ST = 1;
-  fetch('data/US500_opt.json').then(r => r.json()).then(j => { OPT = j; applyOptOverlay(); render(true); }).catch(() => { OPT = {sessions: {}, err: 1}; render(true); });
+  dafFetchJson('data/US500_opt.json').then(j => { OPT = j; applyOptOverlay(); render(true); }).catch(() => { OPT = {sessions: {}, err: 1}; render(true); });
 };
 function applyOptOverlay() {
   if (!OPT || !OPT.sessions) return;
@@ -5485,6 +5485,52 @@ let FLOW_SIG = '';   // v2.22 przepływ 0DTE na żywo: odświeżanie data/flow0d
 function loadFlow() { return fetch('data/flow0dte.json?t=' + Date.now(), {cache: 'no-store'}).then(r => r.ok ? r.text() : null).then(t => { if (!t) return; const j = JSON.parse(t); if (!j || !j.meta) return; const sig = t.length + ':' + ((j.meta.live && j.meta.live.gen) || '') + ':' + ((j.meta.live && j.meta.live.ostatni_zrzut_PL) || '') + ':' + (j.meta.gen || ''); if (sig === FLOW_SIG) return; FLOW_SIG = sig; try { document.getElementById('flow0dte').textContent = t; } catch (e) {} DS._m = {oflow: j}; render(true); }).catch(() => {}); }   // dane opcji SPX z naszego archiwum (gen_opt_windows.py) + zrzuty na żywo (gen_intra_live.py)
 loadFlow(); setInterval(() => { if (!document.hidden) loadFlow(); }, 300000);
 if (!window._dafTodayPoll) window._dafTodayPoll = setInterval(loadUS500Updates, 60000);
+
+// v2.26 (09.12.2026): okna odświeżają się same, bez przeładowania strony. Pliki okien (HVN/LVN, CTA, opcje) rutyna live przebudowuje co 15 min,
+// więc strona sprawdza je co ~2–3 min (tylko widoczna karta i tylko otwarte okno), a pliki dzienne (makro, F&G, opcje 3D, paczka instrumentów) co 15 min.
+// Odświeżenie następuje tylko przy zmianie treści pliku (sygnatura), więc bez zmiany nie ma ponownego rysowania.
+var DAF_SIG = DAF_SIG || {}, DAF_T = DAF_T || {};   // sygnatury i czasy ostatniego pobrania
+function dafHash(t) { let h = 5381; for (let i = 0; i < t.length; i++) h = ((h << 5) + h + t.charCodeAt(i)) | 0; return t.length + ':' + h; }
+function dafFetchJson(url) {   // pierwsze wczytanie: bez cache przeglądarki, z zapamiętaniem sygnatury
+  return fetch(url + '?t=' + Date.now(), {cache: 'no-store'}).then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.text(); })
+    .then(t => { DAF_SIG[url] = dafHash(t); DAF_T[url] = Date.now(); return JSON.parse(t); });
+}
+const DAF_POLLS = {
+  hvn: {url: 'data/US500_hvn_lvn.json', every: 120000, open: () => HVN_ST && S.hvw, apply: j => { HVN = j; drawHvnWin(); }},
+  cta: {url: 'data/US500_cta.json', every: 120000, open: () => CTA_ST && S.cta, apply: j => { CTA = j; drawCtaWin(); }},
+  opt: {url: 'data/US500_opt.json', every: 180000, open: () => OPT_ST, apply: j => { OPT = j; applyOptOverlay(); render(true); }},
+  oph: {url: 'data/opt_hist.json', every: 180000, open: () => OPH_ST && OPH && S.omw, apply: j => { OPH = j; render(true); }},
+  mkw: {url: 'data/makro.json', every: 900000, open: () => MAKRO_ST && (S.mkw || S.evw), apply: j => { MAKRO = j; render(true); }},
+  fg: {url: 'data/fg.json', every: 900000, open: () => window.FGD && S.fgw, apply: j => { window.FGD = (j && Array.isArray(j.rows)) ? j : {rows: []}; window.FGD_ERR = window.FGD.rows.length ? null : 'pusty plik'; render(true); }},
+  o3d: {url: 'data/oi3d.json', every: 900000, open: () => window.O3D && S.o3w, apply: j => { window.O3D = j; render(true); }},
+};
+function dafPoll(key, force) {
+  const p = DAF_POLLS[key]; if (!p || p.busy) return;
+  const now = Date.now(), last = Math.max(p.last || 0, DAF_T[p.url] || 0); if (!force && last && now - last < p.every) return;
+  let on = false; try { on = !!p.open(); } catch (e) {} if (!on) return;
+  p.busy = 1; p.last = now;
+  fetch(p.url + '?t=' + now, {cache: 'no-store'}).then(r => r.ok ? r.text() : null).then(t => {
+    if (!t) return; const sig = dafHash(t), old = DAF_SIG[p.url]; DAF_SIG[p.url] = sig;
+    if (old === undefined || old === sig) return;   // brak punktu odniesienia (pierwszy odczyt) lub bez zmian
+    p.apply(JSON.parse(t));
+  }).catch(() => {}).then(() => { p.busy = 0; });
+}
+// pliki z paczki dziennej (inne rynki, Ichimoku, kursy walut, CTA dzienne): lekkie HEAD co 15 min, pobranie dopiero przy zmianie
+const DAF_HEAD = {};
+function dafPackPoll() {
+  const jobs = Object.keys(CACHE).filter(n => n !== 'US500' && CACHE[n] && !CACHE[n].err).map(n => ({url: `data/${n}.json`, apply: j => { CACHE[n] = j; delete DJ_CACHE[n]; }}));
+  if (window.ICHD && !window.ICHD.err) jobs.push({url: 'data/ichi.json', apply: j => { window.ICHD = j; }});
+  if (window.FX8 && !window.FX8.err) jobs.push({url: 'data/fx8.json', apply: j => { window.FX8 = j; }});
+  if (window.CTD && !window.CTD.err) jobs.push({url: 'data/cta.json', apply: j => { window.CTD = j; }});
+  jobs.forEach(jb => fetch(jb.url + '?t=' + Date.now(), {method: 'HEAD', cache: 'no-store'}).then(r => r.ok ? ['etag', 'last-modified', 'content-length'].map(h => r.headers.get(h) || '').join('|') : null).then(sig => {
+    if (!sig) return; const old = DAF_HEAD[jb.url]; DAF_HEAD[jb.url] = sig; if (old === undefined || old === sig) return;
+    return fetch(jb.url + '?t=' + Date.now(), {cache: 'no-store'}).then(r => r.json()).then(j => { jb.apply(j); render(true); });
+  }).catch(() => {}));
+}
+function dafPollAll() { if (document.hidden) return; Object.keys(DAF_POLLS).forEach(k => dafPoll(k)); }
+setInterval(dafPollAll, 30000);
+setInterval(() => { if (!document.hidden) dafPackPoll(); }, 900000);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) dafPollAll(); });
 function tick() { const e = document.getElementById('clk'); if (e) { const n = new Date(), f = tz => n.toLocaleTimeString('pl-PL', {hour: '2-digit', minute: '2-digit', timeZone: tz}); e.textContent = `${f('Europe/Warsaw')} PL · ${f('UTC')} UTC`; } }
 tick(); setInterval(tick, 15000); addEventListener('online', () => render(true)); addEventListener('offline', () => render(true));
 $('wrap').addEventListener('scroll', () => { const g = document.getElementById('lvlab'); if (g) g.setAttribute('transform', `translate(${$('wrap').scrollLeft},0)`); }, {passive: true});
@@ -5505,8 +5551,7 @@ function hvnLerpC(t){
 function hvnLoad(){
   if (HVN_ST) return;
   HVN_ST = 1;
-  fetch('data/US500_hvn_lvn.json?t=' + Date.now(), {cache: 'no-store'})
-    .then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
+  dafFetchJson('data/US500_hvn_lvn.json')
     .then(j => { HVN = j; if (S.hvw) drawHvnWin(); })
     .catch(() => { HVN = {err: 1}; if (S.hvw) drawHvnWin(); });
 }
@@ -5515,6 +5560,7 @@ function drawHvnWin(){
   box.hidden = !S.hvw;
   if (!S.hvw) return;
   if (!HVN) { hvnLoad(); $('hvWinPx').textContent = 'wczytywanie…'; $('hvWinB').innerHTML = '<p class="hvnote">Wczytywanie data/US500_hvn_lvn.json…</p>'; return; }
+  dafPoll('hvn');   // v2.26: nowsza wersja pliku bez przeładowania strony (limit: co 2 min)
   if (HVN.err) { $('hvWinPx').textContent = 'brak danych'; $('hvWinB').innerHTML = '<p class="hvnote">Nie udało się wczytać data/US500_hvn_lvn.json.</p>'; return; }
   const D = HVN, C = D.counts || {}, open = D.open || [], last = D.last_price;
   const fd = (d) => d ? `${String(d).slice(8,10)}.${String(d).slice(5,7)}.${String(d).slice(0,4)}` : '';
@@ -5773,8 +5819,7 @@ function ctaLoad(){
     } catch (e) {}
     return null;
   };
-  fetch('data/US500_cta.json?t=' + Date.now(), {cache: 'no-store'})
-    .then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
+  dafFetchJson('data/US500_cta.json')
     .then(apply)
     .catch(() => {
       const j = fromEmbed();
@@ -5889,6 +5934,7 @@ function drawCtaWin(){
   box.hidden = !S.cta;
   if (!S.cta) return;
   if (!CTA) { ctaLoad(); $('ctaWinPx').textContent = 'wczytywanie…'; $('ctaWinB').innerHTML = '<p class="ctnote">Wczytywanie data/US500_cta.json…</p>'; return; }
+  dafPoll('cta');   // v2.26: nowsza wersja pliku bez przeładowania strony (limit: co 2 min)
   if (CTA.err) { $('ctaWinPx').textContent = 'brak danych'; $('ctaWinB').innerHTML = '<p class="ctnote">Nie udało się wczytać data/US500_cta.json.</p>'; return; }
   const D = CTA, tr = D.trend || {}, vo = D.vol || {}, fl = D.flow || {}, sm = D.summary || {}, src = D.sources || {};
   const fd = d => d ? `${String(d).slice(8,10)}.${String(d).slice(5,7)}.${String(d).slice(0,4)}` : '';
