@@ -2109,7 +2109,8 @@ function render(keep) {
     if (lc) { const tm = mmS(lc.t);
       if (MAKRO && MAKRO.ev) MAKRO.ev.filter(m => m.sess === S.day && m.imp >= 3 && Math.abs(mmS(m.t) - tm) <= 15).forEach(m => blk.push(`makro ${m.t} ${m.nm}`));
       if (ATRB && ATRB.used != null && ATRB.n >= 3 && ATRB.used > 100) blk.push(`ATR zużyty ${Math.round(ATRB.used)}%`);
-      if (tm >= mmS('22:30')) blk.push('ostatnie 30 min sesji – tylko zamykanie'); }
+      if (tm >= mmS('22:30')) blk.push('ostatnie 30 min sesji – tylko zamykanie');
+      try { if (window.DAF_RISK) DAF_RISK.blocks().forEach(x => blk.push(x)); } catch (e) {} }   // v2.27 NO-TRADE MAKRO (teraz) i przeterminowany feed
     // v1.5 stan dwóch profili (research/dwa_profile, 14.11): profil przed sesją vs sesja kasowa do świecy i−1 (min. 12 świec 5 min);
     // RÓWNOWAGA = POC sesji w VA sprzed sesji, NAD / POD = POC sesji nad VAH / pod VAL sprzed sesji. R3 = odbicie od krawędzi VA sesji tylko w RÓWNOWADZE.
     let DP = null;
@@ -5095,8 +5096,9 @@ function mergeUS500Days(j) {
 function loadUS500Updates() {
   const t = Date.now();
   const main = fetch('data/US500.json?t=' + t, {cache: 'no-store'}).then(r => r.ok ? r.json() : null).catch(() => null);
-  const live = fetch('live/US500_day.json?t=' + t, {cache: 'no-store'}).then(r => r.ok ? r.json() : null).catch(() => null);
+  const live = fetch('live/US500_day.json?t=' + t, {cache: 'no-store'}).then(r => { try { if (window.DAF_RISK) DAF_RISK.noteSkew(r.headers.get('date')); } catch (e) {} return r.ok ? r.json() : null; }).catch(() => null);
   Promise.all([main, live]).then(([j, d]) => {
+    try { if (d && d.updated_at && window.DAF_RISK) { const bx = (d.boxes || []).filter(b => b); DAF_RISK.note('day', Date.parse(d.updated_at), {last: bx.length ? bx[bx.length - 1][0] : ''}); DAF_RISK.paint(); } } catch (e) {}   // v2.27 świeżość feedu
     if (j) mergeUS500Days(j);
     if (d && d.session && Array.isArray(d.boxes) && d.boxes.length) mergeUS500Days({[d.session]: d});
   });
@@ -5107,7 +5109,7 @@ loadUS500Updates();
 (function () { const retry = () => { [200, 1200, 3000].forEach(ms => setTimeout(() => { try { loadUS500Updates(); } catch (e) {} }, ms)); };
   if (document.readyState === 'complete') retry(); else addEventListener('load', retry, {once: true}); })();
 let FLOW_SIG = '';   // v2.22 przepływ 0DTE na żywo: odświeżanie data/flow0dte.json co ~5 min bez przeładowania strony (render tylko przy zmianie danych)
-function loadFlow() { return fetch('data/flow0dte.json?t=' + Date.now(), {cache: 'no-store'}).then(r => r.ok ? r.text() : null).then(t => { if (!t) return; const j = JSON.parse(t); if (!j || !j.meta) return; const sig = t.length + ':' + ((j.meta.live && j.meta.live.gen) || '') + ':' + ((j.meta.live && j.meta.live.ostatni_zrzut_PL) || '') + ':' + (j.meta.gen || ''); if (sig === FLOW_SIG) return; FLOW_SIG = sig; try { document.getElementById('flow0dte').textContent = t; } catch (e) {} DS._m = {oflow: j}; render(true); }).catch(() => {}); }   // dane opcji SPX z naszego archiwum (gen_opt_windows.py) + zrzuty na żywo (gen_intra_live.py)
+function loadFlow() { return fetch('data/flow0dte.json?t=' + Date.now(), {cache: 'no-store'}).then(r => r.ok ? r.text() : null).then(t => { if (!t) return; const j = JSON.parse(t); if (!j || !j.meta) return; try { const lv = j.meta.live || {}, g = lv.gen || j.meta.gen; if (g && window.DAF_RISK) { const mm = /^(\d{4}-\d{2}-\d{2})T(\d{2}:\d{2})/.exec(g); if (mm) { DAF_RISK.note('flow', DAF_RISK.plEpoch(mm[1], mm[2]), {snap: lv.ostatni_zrzut_PL || ''}); DAF_RISK.paint(); } } } catch (e) {}; const sig = t.length + ':' + ((j.meta.live && j.meta.live.gen) || '') + ':' + ((j.meta.live && j.meta.live.ostatni_zrzut_PL) || '') + ':' + (j.meta.gen || ''); if (sig === FLOW_SIG) return; FLOW_SIG = sig; try { document.getElementById('flow0dte').textContent = t; } catch (e) {} DS._m = {oflow: j}; render(true); }).catch(() => {}); }   // dane opcji SPX z naszego archiwum (gen_opt_windows.py) + zrzuty na żywo (gen_intra_live.py)
 loadFlow(); setInterval(() => { if (!document.hidden) loadFlow(); }, 300000);
 if (!window._dafTodayPoll) window._dafTodayPoll = setInterval(loadUS500Updates, 60000);
 
@@ -6427,3 +6429,127 @@ function p2BindToolbar() {
   if ($('p2Zs')) $('p2Zs').onchange = e => { P2Z.scaleView = e.target.checked; paintP2Win(); };
 }
 p2BindToolbar();
+
+// ===== v2.27 (podgląd 11.12.2026): znacznik świeżości feedów + okna NO-TRADE MAKRO =====
+// Znacznik w nagłówku (#dafRisk): wiek ostatniej aktualizacji US500 live, opcji, przepływu 0DTE i HVN/LVN; zielony = świeże, pomarańczowy = lekkie opóźnienie,
+// czerwony = przeterminowane (w godzinach pracy rutyny live). Baner #dafNoTrade: okno ±10 min wokół publikacji makro wysokiej wagi (imp 3) – trwa / zbliża się.
+// Oba elementy są też blokadą w znaczniku stanu (#stat). Wszystko tylko do odczytu, bez zmian w danych i bez nowych zapytań sieciowych.
+var DAF_RISK = (function () {
+  const CFG = {
+    okMin: 17, warnMin: 20,            // wiek ≤ okMin: świeże; ≤ warnMin: opóźnienie; > warnMin: przeterminowane (rutyna live odświeża US500 co 15 min)
+    liveFrom: 6 * 60, liveTo: 22 * 60 + 10,   // godziny pracy rutyny live (pn–pt, czas PL, minuty od północy); poza nimi feed nie jest oceniany
+    ntBefore: 10, ntAfter: 10,         // okno NO-TRADE wokół publikacji makro (min)
+    ntSoon: 30,                        // od ilu minut przed oknem pokazać baner „zbliża się”
+    ntChip: 24 * 60,                   // do ilu minut naprzód pokazać w znaczniku czas do najbliższego okna
+    ntMinImp: 3,
+  };
+  const SRC = {};                      // klucz → {t: ms ostatniej aktualizacji danych, note}
+  let skew = 0;                        // różnica zegara serwera i przeglądarki (ms), z nagłówka Date
+  const nowMs = () => Date.now() + skew + (window.DAF_RISK_OFFSET || 0);
+  const plFmt = new Intl.DateTimeFormat('en-US', {timeZone: 'Europe/Warsaw', hourCycle: 'h23', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit', weekday: 'short'});
+  const plParts = ms => { const o = {}; plFmt.formatToParts(new Date(ms)).forEach(p => { o[p.type] = p.value; }); return o; };
+  const tzOff = ms => { const p = plParts(ms); return Date.UTC(+p.year, +p.month - 1, +p.day, +p.hour, +p.minute, +p.second) - Math.floor(ms / 1000) * 1000; };
+  function plEpoch(d, t) {   // 'RRRR-MM-DD', 'GG:MM' (czas PL) → ms
+    const [y, m, dd] = d.split('-').map(Number), [h, mi] = t.split(':').map(Number), g = Date.UTC(y, m - 1, dd, h, mi);
+    let r = g - tzOff(g); const o2 = tzOff(r); if (g - o2 !== r) r = g - o2; return r;
+  }
+  const hm = ms => { const p = plParts(ms); return p.hour + ':' + p.minute; };
+  const dmy = ms => { const p = plParts(ms); return p.day + '.' + p.month; };
+  const dur = min => { min = Math.max(0, Math.round(min)); if (min < 60) return min + ' min'; const h = Math.floor(min / 60), m = min % 60; return h + ' h' + (m ? ' ' + m + ' min' : ''); };
+  const liveHours = ms => { const p = plParts(ms), wd = p.weekday, mm = (+p.hour) * 60 + (+p.minute); return wd !== 'Sat' && wd !== 'Sun' && mm >= CFG.liveFrom && mm <= CFG.liveTo; };
+  function note(key, ms, extra) { if (Number.isFinite(ms)) SRC[key] = Object.assign({t: ms}, extra || {}); }
+  function noteSkew(dateHdr) { const s = Date.parse(dateHdr); if (Number.isFinite(s)) skew = s - Date.now(); }
+  // źródła z pamięci strony: opcje (OPT.gen), HVN/LVN (HVN.asof, tylko gdy okno otwarte i wczytane)
+  function collect() {
+    const L = [];
+    const d = SRC.day; if (d) L.push({k: 'day', n: 'US500 live', crit: true, t: d.t, extra: d.last ? 'ostatnia świeca ' + d.last : ''});
+    try { if (typeof OPT !== 'undefined' && OPT && OPT.gen) L.push({k: 'opt', n: 'opcje', crit: true, t: Date.parse(OPT.gen)}); } catch (e) {}
+    const f = SRC.flow; if (f) L.push({k: 'flow', n: 'przepływ 0DTE', crit: false, t: f.t, extra: f.snap ? 'ostatni zrzut ' + f.snap + ' PL' : ''});
+    try { if (typeof HVN !== 'undefined' && HVN && HVN.asof && S.hvw) L.push({k: 'hvn', n: 'HVN/LVN', crit: false, t: Date.parse(HVN.asof)}); } catch (e) {}
+    return L;
+  }
+  function evalFeeds(now) {
+    const live = liveHours(now), out = collect().map(s => { const age = (now - s.t) / 60000; let st = 'ok'; if (!live) st = 'off'; else if (age > CFG.warnMin) st = s.crit ? 'bad' : 'warn'; else if (age > CFG.okMin) st = 'warn'; return Object.assign(s, {age, st}); });
+    const worst = out.some(s => s.st === 'bad') ? 'bad' : out.some(s => s.st === 'warn') ? 'warn' : out.length ? (live ? 'ok' : 'off') : 'none';
+    return {list: out, worst, live};
+  }
+  function macroEvents() {
+    if (typeof MAKRO === 'undefined' || !MAKRO || !MAKRO.ev) return null;
+    return MAKRO.ev.filter(m => m.imp >= CFG.ntMinImp && m.d && m.t).map(m => ({m, t: plEpoch(m.d, m.t)})).filter(x => Number.isFinite(x.t)).sort((a, b) => a.t - b.t);
+  }
+  function evalMacro(now) {
+    const ev = macroEvents(); if (ev === null) return {st: 'load'};
+    const wins = [];   // łączymy nakładające się okna
+    ev.forEach(x => { const a = x.t - CFG.ntBefore * 60000, b = x.t + CFG.ntAfter * 60000, w = wins[wins.length - 1]; if (w && a <= w.b) { w.b = Math.max(w.b, b); w.ev.push(x); } else wins.push({a, b, ev: [x]}); });
+    const cur = wins.find(w => now >= w.a && now <= w.b), nxt = wins.find(w => w.a > now);
+    const last = ev.length ? ev[ev.length - 1].t : 0;
+    const outdated = !nxt && (!last || last < now);   // brak jakiegokolwiek przyszłego wydarzenia w kalendarzu
+    const names = w => w.ev.map(x => `${x.m.nm} ${x.m.t}`).join(' · ');
+    if (cur) return {st: 'now', w: cur, names: names(cur), left: (cur.b - now) / 60000, next: nxt};
+    if (nxt && (nxt.a - now) / 60000 <= CFG.ntSoon) return {st: 'soon', w: nxt, names: names(nxt), in: (nxt.a - now) / 60000};
+    return {st: 'idle', next: nxt, names: nxt ? names(nxt) : '', in: nxt ? (nxt.a - now) / 60000 : null, outdated, lastDate: last ? dmy(last) : null};
+  }
+  // blokady do znacznika stanu #stat (tekst), tylko dla US500 i bieżącej sesji
+  function blocks() {
+    const b = []; try {
+      if (typeof INST === 'undefined' || INST !== 'US500') return b;
+      const now = nowMs(), mac = evalMacro(now); if (mac.st === 'now') b.push(`NO-TRADE MAKRO do ${hm(mac.w.b)}`); else if (mac.st === 'soon') b.push(`NO-TRADE MAKRO za ${Math.round(mac.in)} min`);
+      const f = evalFeeds(now); const cur = typeof DATA !== 'undefined' && S.day && Object.keys(DATA).sort().pop() === S.day;
+      if (cur) f.list.filter(s => s.st === 'bad').forEach(s => b.push(`feed ${s.n} przeterminowany (${Math.round(s.age)} min)`));
+    } catch (e) {} return b;
+  }
+  const CSS = `.dafrisk{display:inline-flex;gap:6px;align-items:baseline;flex-wrap:wrap;font-size:12px}
+.dafrisk .dr{display:inline-flex;gap:5px;align-items:baseline;padding:2px 9px;border-radius:999px;border:1px solid var(--mut);color:var(--ink);white-space:nowrap;cursor:help}
+.dafrisk .dr i{width:8px;height:8px;border-radius:50%;background:var(--mut);display:inline-block;align-self:center}
+.dafrisk .dr.ok{border-color:#2e9e5b;background:color-mix(in srgb,#2e9e5b 12%,transparent)}.dafrisk .dr.ok i{background:#2e9e5b}
+.dafrisk .dr.warn{border-color:#e08a00;background:color-mix(in srgb,#e08a00 16%,transparent)}.dafrisk .dr.warn i{background:#e08a00}
+.dafrisk .dr.bad{border-color:#d1322f;background:color-mix(in srgb,#d1322f 16%,transparent);font-weight:600}.dafrisk .dr.bad i{background:#d1322f}
+.dafrisk .dr.off,.dafrisk .dr.idle{color:var(--mut)}
+.dafrisk .dr.mnow{border-color:#d1322f;background:color-mix(in srgb,#d1322f 18%,transparent);font-weight:700}
+.dafrisk .dr.msoon{border-color:#e08a00;background:color-mix(in srgb,#e08a00 16%,transparent);font-weight:600}
+.dafwarn{display:block;margin:0 0 10px;padding:7px 12px;border-radius:8px;font-size:13px;line-height:1.35;border:1px solid}
+.dafwarn b{letter-spacing:.04em}.dafwarn.bad,.dafwarn.nt-now{border-color:#d1322f;background:color-mix(in srgb,#d1322f 14%,transparent)}
+.dafwarn.nt-soon,.dafwarn.warn{border-color:#e08a00;background:color-mix(in srgb,#e08a00 14%,transparent)}`;
+  function ensureDom() {
+    if (!document.getElementById('dafRiskCss')) { const st = document.createElement('style'); st.id = 'dafRiskCss'; st.textContent = CSS; document.head.appendChild(st); }
+    let badge = document.getElementById('dafRisk');
+    if (!badge) { const src = document.getElementById('src'), hd = document.querySelector('header'); badge = document.createElement('span'); badge.id = 'dafRisk'; badge.className = 'dafrisk'; badge.setAttribute('role', 'status');
+      if (src && src.parentNode) src.parentNode.insertBefore(badge, src.nextSibling); else if (hd) hd.appendChild(badge); }
+    let ban = document.getElementById('dafBanner');
+    if (!ban) { const hd = document.querySelector('header'); ban = document.createElement('div'); ban.id = 'dafBanner'; ban.hidden = true; ban.setAttribute('role', 'alert'); if (hd && hd.parentNode) hd.parentNode.insertBefore(ban, hd.nextSibling); }
+    return {badge, ban};
+  }
+  const esc = s => String(s).replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]));
+  let lastHtml = '';
+  function paint() {
+    try {
+      if (typeof mkLoad === 'function') mkLoad();
+      const now = nowMs(), {badge, ban} = ensureDom(), F = evalFeeds(now), M = evalMacro(now), chips = [];
+      const worstList = F.list.slice().sort((a, b) => ({bad: 0, warn: 1, ok: 2, off: 3}[a.st] - {bad: 0, warn: 1, ok: 2, off: 3}[b.st]));
+      if (!F.list.length) chips.push('<span class="dr off" title="Brak jeszcze odczytu czasu aktualizacji feedów."><i></i>feed: czekam na dane</span>');
+      else {
+        const tip = F.list.map(s => `${s.n}: ${dur(s.age)} temu (${hm(s.t)} PL)${s.extra ? ' · ' + s.extra : ''}`).join('\n') + (F.live ? '' : '\nPoza godzinami pracy rutyny live (pn–pt 6:00–22:00 PL) wiek nie jest oceniany.') + `\nPróg: świeże ≤ ${CFG.okMin} min, opóźnienie ≤ ${CFG.warnMin} min, powyżej – przeterminowane (rutyna live odświeża co 15 min).`;
+        const main = F.worst === 'off' ? 'poza sesją' : F.worst === 'ok' ? 'świeże' : F.worst === 'warn' ? 'opóźnienie' : 'PRZETERMINOWANY';
+        const short = worstList.slice(0, 4).map(s => `${s.n.replace('przepływ 0DTE', 'flow').replace('US500 live', 'US500')} ${Math.round(s.age)} min`).join(' · ');
+        if (F.worst === 'off') { const d0 = F.list.find(s => s.k === 'day') || F.list[0]; chips.push(`<span class="dr off" title="${esc(tip)}"><b>FEED</b> poza sesją · ostatnia aktualizacja ${esc(d0.n)} ${hm(d0.t)} PL (${dmy(d0.t)})</span>`); }
+      else chips.push(`<span class="dr ${F.worst}" title="${esc(tip)}"><i></i><b>FEED</b> ${main} · ${esc(F.worst === 'ok' ? short : worstList.filter(s => s.st !== 'ok').slice(0, 3).map(s => `${s.n.replace('przepływ 0DTE', 'flow').replace('US500 live', 'US500')} ${Math.round(s.age)} min`).join(' · ') || short)}</span>`);
+      }
+      if (M.st === 'now') chips.push(`<span class="dr mnow" title="${esc('Okno ±' + CFG.ntBefore + ' min wokół publikacji makro wysokiej wagi: ' + M.names)}"><i></i>NO-TRADE MAKRO · do ${hm(M.w.b)}</span>`);
+      else if (M.st === 'soon') chips.push(`<span class="dr msoon" title="${esc(M.names)}"><i></i>NO-TRADE MAKRO za ${Math.round(M.in)} min</span>`);
+      else if (M.st === 'idle' && M.next && M.in <= CFG.ntChip) chips.push(`<span class="dr idle" title="${esc('Najbliższe okno NO-TRADE: ' + dmy(M.next.a) + ' ' + hm(M.next.a) + '–' + hm(M.next.b) + ' PL · ' + M.names)}">najbliższe NO-TRADE za ${dur(M.in)}</span>`);
+      else if (M.st === 'idle' && M.outdated) chips.push(`<span class="dr warn" title="Kalendarz makro (data/makro.json) nie ma przyszłych publikacji wysokiej wagi${M.lastDate ? ' – ostatnia: ' + M.lastDate : ''}. Okna NO-TRADE nie działają, dopóki kalendarz nie zostanie uzupełniony."><i></i>kalendarz makro nieaktualny${M.lastDate ? ' (do ' + M.lastDate + ')' : ''}</span>`);
+      const h = chips.join(''); if (h !== lastHtml) { badge.innerHTML = h; lastHtml = h; }
+      // baner
+      let bh = '', bc = '';
+      if (M.st === 'now') { bc = 'dafwarn nt-now'; bh = `⛔ <b>NO-TRADE MAKRO</b> – trwa okno ±${CFG.ntBefore} min wokół publikacji: ${esc(M.names)}. Do końca okna ${dur(M.left)} (${hm(M.w.a)}–${hm(M.w.b)} PL).${M.next ? ' Kolejne okno za ' + dur((M.next.a - now) / 60000) + '.' : ''}`; }
+      else if (M.st === 'soon') { bc = 'dafwarn nt-soon'; bh = `⚠ <b>NO-TRADE MAKRO za ${dur(M.in)}</b> – okno ${hm(M.w.a)}–${hm(M.w.b)} PL (publikacja: ${esc(M.names)}). Nowych sygnałów nie otwieraj.`; }
+      else if (F.worst === 'bad') { const bad = F.list.filter(s => s.st === 'bad'); bc = 'dafwarn bad'; bh = `⛔ <b>DANE PRZETERMINOWANE</b> – ${bad.map(s => `${esc(s.n)}: ${dur(s.age)} bez aktualizacji (ostatnia ${hm(s.t)} PL)`).join('; ')}. Sygnały na tym widoku są zablokowane, dopóki feed się nie odświeży.`; }
+      const key = bc + '|' + bh;
+      if (ban._k !== key) { ban._k = key; ban.className = bc; ban.innerHTML = bh; ban.hidden = !bh; }
+    } catch (e) { try { console.warn('DAF_RISK', e); } catch (_) {} }
+  }
+  setInterval(paint, 10000);
+  document.addEventListener('visibilitychange', paint);
+  if (document.readyState === 'complete') setTimeout(paint, 300); else addEventListener('load', () => setTimeout(paint, 300), {once: true});
+  return {CFG, SRC, note, noteSkew, paint, blocks, evalFeeds, evalMacro, plEpoch, nowMs};
+})();

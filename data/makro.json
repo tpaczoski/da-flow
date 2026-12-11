@@ -1,6 +1,6 @@
 {
-"gen": "2026-11-08",
-"note": "Harmonogramy: BLS, BEA, Fed, ECB, BoE, BoJ, ISM; czas polski",
+"gen": "2026-12-11",
+"note": "Harmonogramy: BLS, BEA, Census, Fed, ECB, BoE, BoJ, ISM, DOL; czas polski; grudzień 2026 dopisany 11.12.2026",
 "ev": [
 {
 "sess": "2026-10-01",
@@ -340,6 +340,226 @@
 "nm": "Dochody i wydatki, PCE (paź)",
 "imp": 3,
 "src": "BEA",
+"loc": "08:30 New York"
+},
+{
+"sess": "2026-12-01",
+"d": "2026-12-01",
+"t": "16:00",
+"cc": "US",
+"nm": "ISM przemysł (lis)",
+"imp": 3,
+"src": "ISM",
+"loc": "10:00 New York"
+},
+{
+"sess": "2026-12-01",
+"d": "2026-12-01",
+"t": "16:00",
+"cc": "US",
+"nm": "JOLTS – wolne miejsca pracy (paź)",
+"imp": 2,
+"src": "BLS",
+"loc": "10:00 New York"
+},
+{
+"sess": "2026-12-03",
+"d": "2026-12-03",
+"t": "14:30",
+"cc": "US",
+"nm": "Wnioski o zasiłek dla bezrobotnych",
+"imp": 2,
+"src": "DOL",
+"loc": "08:30 New York"
+},
+{
+"sess": "2026-12-03",
+"d": "2026-12-03",
+"t": "16:00",
+"cc": "US",
+"nm": "ISM usługi (lis)",
+"imp": 2,
+"src": "ISM",
+"loc": "10:00 New York"
+},
+{
+"sess": "2026-12-04",
+"d": "2026-12-04",
+"t": "14:30",
+"cc": "US",
+"nm": "Raport z rynku pracy NFP (lis)",
+"imp": 3,
+"src": "BLS",
+"loc": "08:30 New York"
+},
+{
+"sess": "2026-12-08",
+"d": "2026-12-08",
+"t": "14:30",
+"cc": "US",
+"nm": "Wydajność i koszty pracy (Q3, rewizja)",
+"imp": 2,
+"src": "BLS",
+"loc": "08:30 New York"
+},
+{
+"sess": "2026-12-09",
+"d": "2026-12-09",
+"t": "20:00",
+"cc": "US",
+"nm": "FOMC – decyzja o stopach",
+"imp": 3,
+"src": "Fed",
+"loc": "14:00 New York"
+},
+{
+"sess": "2026-12-09",
+"d": "2026-12-09",
+"t": "20:30",
+"cc": "US",
+"nm": "FOMC – konferencja prasowa",
+"imp": 3,
+"src": "Fed",
+"loc": "14:30 New York"
+},
+{
+"sess": "2026-12-10",
+"d": "2026-12-10",
+"t": "14:30",
+"cc": "US",
+"nm": "CPI inflacja (lis)",
+"imp": 3,
+"src": "BLS",
+"loc": "08:30 New York"
+},
+{
+"sess": "2026-12-10",
+"d": "2026-12-10",
+"t": "14:30",
+"cc": "US",
+"nm": "Wnioski o zasiłek dla bezrobotnych",
+"imp": 2,
+"src": "DOL",
+"loc": "08:30 New York"
+},
+{
+"sess": "2026-12-15",
+"d": "2026-12-15",
+"t": "14:30",
+"cc": "US",
+"nm": "PPI (lis)",
+"imp": 2,
+"src": "BLS",
+"loc": "08:30 New York"
+},
+{
+"sess": "2026-12-16",
+"d": "2026-12-16",
+"t": "14:30",
+"cc": "US",
+"nm": "Sprzedaż detaliczna (lis)",
+"imp": 3,
+"src": "Census",
+"loc": "08:30 New York"
+},
+{
+"sess": "2026-12-17",
+"d": "2026-12-17",
+"t": "13:00",
+"cc": "UK",
+"nm": "BoE – decyzja o stopach",
+"imp": 3,
+"src": "BoE",
+"loc": "12:00 London"
+},
+{
+"sess": "2026-12-17",
+"d": "2026-12-17",
+"t": "14:15",
+"cc": "EU",
+"nm": "EBC – decyzja o stopach",
+"imp": 3,
+"src": "ECB",
+"loc": "14:15 Berlin"
+},
+{
+"sess": "2026-12-17",
+"d": "2026-12-17",
+"t": "14:30",
+"cc": "US",
+"nm": "Ceny importu i eksportu (lis)",
+"imp": 2,
+"src": "BLS",
+"loc": "08:30 New York"
+},
+{
+"sess": "2026-12-17",
+"d": "2026-12-17",
+"t": "14:30",
+"cc": "US",
+"nm": "Wnioski o zasiłek dla bezrobotnych",
+"imp": 2,
+"src": "DOL",
+"loc": "08:30 New York"
+},
+{
+"sess": "2026-12-17",
+"d": "2026-12-17",
+"t": "14:45",
+"cc": "EU",
+"nm": "EBC – konferencja prasowa",
+"imp": 3,
+"src": "ECB",
+"loc": "14:45 Berlin"
+},
+{
+"sess": "2026-12-18",
+"d": "2026-12-18",
+"t": "04:00",
+"cc": "JP",
+"nm": "BoJ – decyzja o stopach (godzina orientacyjna)",
+"imp": 3,
+"src": "BoJ",
+"loc": "12:00 Tokyo"
+},
+{
+"sess": "2026-12-23",
+"d": "2026-12-23",
+"t": "14:30",
+"cc": "US",
+"nm": "PKB Q3 (trzecia estymacja)",
+"imp": 2,
+"src": "BEA",
+"loc": "08:30 New York"
+},
+{
+"sess": "2026-12-23",
+"d": "2026-12-23",
+"t": "14:30",
+"cc": "US",
+"nm": "Dochody i wydatki, PCE (lis)",
+"imp": 3,
+"src": "BEA",
+"loc": "08:30 New York"
+},
+{
+"sess": "2026-12-24",
+"d": "2026-12-24",
+"t": "14:30",
+"cc": "US",
+"nm": "Wnioski o zasiłek dla bezrobotnych",
+"imp": 2,
+"src": "DOL",
+"loc": "08:30 New York"
+},
+{
+"sess": "2026-12-31",
+"d": "2026-12-31",
+"t": "14:30",
+"cc": "US",
+"nm": "Wnioski o zasiłek dla bezrobotnych",
+"imp": 2,
+"src": "DOL",
 "loc": "08:30 New York"
 }
 ]
