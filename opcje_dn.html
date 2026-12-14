@@ -133,7 +133,7 @@ function EM_PROF(){const d=D(),e=d.em,svg=$('emsvg');if(!svg)return;if(!e||!e.pr
  if(e.bc){lo=Math.min(lo,s.price-e.bc.atr5);hi=Math.max(hi,s.price+e.bc.atr5)}
  const pad=(hi-lo)*.06;lo-=pad;hi+=pad;const y=p=>pt+(hi-p)/(hi-lo)*ph;
  const OP=e.prof.map(r=>({p:r[0]+B,cv:r[1],pv:r[2],co:r[3],po:r[4]})).filter(r=>r.p>=lo-2.5&&r.p<=hi+2.5);
- const NP=e.gexk&&e.gexk.length?5:3,pw=(W-ax-12*NP)/NP,X=[...Array(NP)].map((_,i)=>ax+i*(pw+12)),w=pw-12,col={up:css('--up'),dn:css('--down'),gold:css('--gold'),navy:css('--navy'),mut:css('--muted'),ink:css('--ink'),line:css('--line'),em:css('--em')};
+ const NP=e.gexk&&e.gexk.length?5:3,CWc=44,pw=(W-ax-12*NP-CWc)/NP,X=[...Array(NP)].map((_,i)=>ax+i*(pw+12)+(i?CWc:0)),w=pw-12,/*EM_D1_CANDLE: kolumna świecy D1 (CWc px) po panelu DA*/col={up:css('--up'),dn:css('--down'),gold:css('--gold'),navy:css('--navy'),mut:css('--muted'),ink:css('--ink'),line:css('--line'),em:css('--em')};
  const F='font-family="IBM Plex Sans,sans-serif"',FM='font-family="IBM Plex Mono,monospace"';let g='';
  // oś ceny
  const step=(hi-lo)>160?20:(hi-lo)>80?10:5;for(let p=Math.ceil(lo/step)*step;p<=hi;p+=step){g+=`<line x1="${ax}" x2="${W-12}" y1="${y(p)}" y2="${y(p)}" stroke="${col.line}" stroke-width=".6"/><text x="${ax-6}" y="${y(p)+3.5}" text-anchor="end" font-size="10" fill="${col.mut}" ${FM}>${fmt(p,0)}</text>`}
@@ -145,6 +145,20 @@ function EM_PROF(){const d=D(),e=d.em,svg=$('emsvg');if(!svg)return;if(!e||!e.pr
   P.forEach(p=>{if(p<lo||p>hi)return;g+=`<rect x="${X[0]}" y="${y(p)-bh/2}" width="${Math.max(1,pv[p]/vm*w)}" height="${bh}" fill="${p===pc?col.gold:col.navy}" fill-opacity="${p===pc?.95:.45}"><title>${fmt(p,dc)} · wolumen ${fmt(pv[p],0)}</title></rect>`});
   g+=`<text x="${X[0]+w}" y="${y(pc)-3}" text-anchor="end" font-size="10" fill="${col.gold}" ${F}>POC ${fmt(pc,0)}</text>`}
  else g+=`<text x="${X[0]+8}" y="${pt+20}" font-size="11" fill="${col.mut}" ${F}>brak zamkniętych godzin footprintu</text>`;
+ // 1b) EM_D1_CANDLE: świeca D1 (OHLC doby DA do ostatniej świecy widoku) – dane z DA Flow (window.DAF.ohlc = DS.ohlc(dzień, koniec widoku).doba)
+ {const K=(window.DAF&&window.DAF.ohlc)||null,x0=X[0]+w+6,xc=x0+CWc/2-3,bw=16;
+  g+=`<text x="${xc}" y="16" text-anchor="middle" font-size="11.5" font-weight="600" fill="${col.ink}" ${F}>D1</text><text x="${xc}" y="28" text-anchor="middle" font-size="9.5" fill="${col.mut}" ${F}>OHLC doby</text>`;
+  g+=`<line x1="${x0+1}" x2="${x0+1}" y1="${pt}" y2="${pt+ph}" stroke="${col.line}" stroke-width=".8"/><line x1="${x0+CWc-3}" x2="${x0+CWc-3}" y1="${pt}" y2="${pt+ph}" stroke="${col.line}" stroke-width=".8"/>`;
+  if(K&&[K.o,K.h,K.l,K.c].every(v=>typeof v==='number'&&isFinite(v))){const up=K.c>=K.o,cc=up?col.up:col.dn,yo=y(K.o),yc=y(K.c),yh=y(K.h),yl=y(K.l),bt=Math.min(yo,yc),bh2=Math.max(1.5,Math.abs(yc-yo));
+   const tip=`Świeca D1 · ${K.nm||'doba'} ${K.t0||''}–${K.t1||''}\nO ${fmt(K.o,dc)}\nH ${fmt(K.h,dc)}\nL ${fmt(K.l,dc)}\nC ${fmt(K.c,dc)}  (${K.c-K.o>=0?'+':'−'}${fmt(Math.abs(K.c-K.o),dc)})\n${up?'zielona: C ≥ O':'czerwona: C < O'}`;
+   g+=`<g class="emd1"><title>${tip}</title><line x1="${xc}" x2="${xc}" y1="${yh}" y2="${yl}" stroke="${cc}" stroke-width="1.6"/>`+
+      `<rect x="${xc-bw/2}" y="${bt}" width="${bw}" height="${bh2}" fill="${cc}" fill-opacity="${up?.85:.9}" stroke="${cc}" stroke-width="1"/>`+
+      `<line x1="${xc-bw/2-3}" x2="${xc-bw/2}" y1="${yo}" y2="${yo}" stroke="${col.ink}" stroke-width="1.2"/><line x1="${xc+bw/2}" x2="${xc+bw/2+3}" y1="${yc}" y2="${yc}" stroke="${col.ink}" stroke-width="1.2"/>`+
+      `<rect x="${x0}" y="${Math.max(pt,yh-4)}" width="${CWc-2}" height="${Math.min(pt+ph,yl+4)-Math.max(pt,yh-4)}" fill="transparent"/></g>`;
+   // małe etykiety H (nad knotem) i L (pod knotem); O/C/H/L w podpowiedzi po najechaniu
+   if(yh-4>pt+8)g+=`<text x="${xc}" y="${yh-4}" text-anchor="middle" font-size="9" fill="${col.mut}" ${FM}>H ${fmt(K.h,dc)}</text>`;
+   if(yl+11<pt+ph)g+=`<text x="${xc}" y="${yl+11}" text-anchor="middle" font-size="9" fill="${col.mut}" ${FM}>L ${fmt(K.l,dc)}</text>`;
+  } else g+=`<text x="${xc}" y="${pt+20}" text-anchor="middle" font-size="9" fill="${col.mut}" ${F}>brak</text>`}
  // 2) i 3) opcje – motylkowo
  const bh=Math.max(2,Math.min(14,ph/(hi-lo)*5*.8));
  [[1,'cv','pv'],[2,'co','po']].forEach(([i,c,p])=>{const m=Math.max(1,...OP.map(r=>Math.max(r[c],r[p]))),cx=X[i]+w/2,hw=w/2-4;
