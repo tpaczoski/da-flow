@@ -19,6 +19,7 @@ if [[ "$DRY" != "1" ]]; then python3 "$SITE/tools_scalenie/gen_intra_live.py" --
   if [[ $rc -ne 0 ]]; then cat /tmp/oe_live_gen.out >&2; echo "oe_live_push: gen_intra_live.py kod $rc" >&2; exit $([[ $rc -eq 3 ]] && echo 3 || echo 1); fi; fi
 FILES=(data/flow0dte.json)
 if timeout 20 python3 "$SITE/tools_scalenie/em_live.py" --site "$SITE" --date "$D" >/tmp/oe_live_em.out 2>&1; then FILES+=(data/em_live.json); else echo "oe_live_push: em_live.py: $(tail -1 /tmp/oe_live_em.out)" >&2; fi
+if timeout 20 python3 "$SITE/tools_scalenie/gen_flipy.py" --site "$SITE" --date "$D" >/tmp/oe_live_flipy.out 2>&1; then FILES+=(data/flipy_opcji.json); else echo "oe_live_push: gen_flipy.py: $(tail -1 /tmp/oe_live_flipy.out)" >&2; fi
 if timeout 20 python3 "$SITE/build_opt_levels.py" --site "$SITE" >/tmp/oe_live_opt.out 2>&1; then FILES+=(data/US500_opt.json data/opt_hist.json); else echo "oe_live_push: build_opt_levels.py: $(tail -1 /tmp/oe_live_opt.out)" >&2; fi
 if [[ "$DRY" == "1" ]]; then echo "oe_live_push: DRY – pliki do commitu: ${FILES[*]}"; tail -1 /tmp/oe_live_em.out; exit 0; fi
 git add "${FILES[@]}"

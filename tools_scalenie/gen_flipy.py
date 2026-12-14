@@ -1,0 +1,176 @@
+#!/usr/bin/env python3
+"""DA Flow – karta „Flipy opcji” (PODGLĄD). Generuje JEDEN plik data/flipy_opcji.json z:
+  * zrzutów Option Edge 0DTE (theta_hist/api_raw_live/day_<D>*.json, co 15 min, opóźnienie OE ~15 min):
+      - flip wolumenu z OE  : profil call_vol − put_vol per strike, przejście − (niżej) → + (wyżej), próg szumu 2% max, interpolacja, najbliższe cenie SPX,
+      - punkt 0 gammy netto : Γ·OI call − Γ·OI put (Black-Scholes z IV zrzutu, T kalendarzowe do 16:00 ET – jak em_live.py), ta sama reguła przejścia,
+      - flip GEX (DA Flow)  : GEX z OI (Γ·OI·S², put ze znakiem −), suma narastająca od najniższego strike'a, pierwszy strike ze zmianą znaku (= em_live.analyse),
+  * footprintu ttechou (/opcje-priv/api/options/footprint/<D>, co 1 min): flip wolumenu co minutę z accumulatedCall/PutVolume;
+      strike poza 24-oknem = ostatnia znana wartość (bez zaglądania w przyszłość), reguła przejścia jak wyżej,
+  * minutowych świec US500 (site/live/US500_live.json, zapasowo flex_live/store/US500_<D>.json).
+Oś: US500 = strike SPX + baza (mediana: zamknięcie M1 US500 kończącej się o czasie zrzutu − SPX zrzutu).
+Tylko odczyt źródeł + zapis pliku --out. Footprint: format surowy z API ({data, strikeSummary}) albo kompaktowy z fetch_footprint_flipy.js ({fmt:'fp1', K, m:[[t,price,[c...],[p...]]]}).
+Użycie: gen_flipy.py --date 2026-12-14 --site <katalog strony> [--footprint plik] [--raw-dir dir] [--out plik]
+"""
+import argparse, glob, json, math, os, statistics, sys, datetime as dt
+from zoneinfo import ZoneInfo
+UTC = dt.timezone.utc; WA = ZoneInfo('Europe/Warsaw'); NY = ZoneInfo('America/New_York')
+Nn = lambda x: 0.5 * math.erfc(-x / math.sqrt(2)); npdf = lambda x: math.exp(-x * x / 2) / math.sqrt(2 * math.pi)
+
+def greeks(S, K, iv, T, call):   # identycznie jak tools_scalenie/em_live.py
+    if not iv or iv <= 0 or T <= 0: return (1.0 if (S > K) == call else 0.0) * (1 if call else -1), 0.0
+    d1 = (math.log(S / K) + 0.5 * iv * iv * T) / (iv * math.sqrt(T)); g = npdf(d1) / (S * iv * math.sqrt(T))
+    return (Nn(d1) if call else Nn(d1) - 1), g
+
+def load_raw(D, raw_dir):        # jak em_live.load_raw: pliki kumulatywne, przy powtórce wygrywa nowszy fetched_at
+    best = {}
+    for f in sorted(glob.glob(os.path.join(raw_dir, 'day_%s*.json' % D))):
+        try: J = json.load(open(f))
+        except Exception: continue
+        if J.get('date') != D: continue
+        fa = J.get('fetched_at') or ''
+        for s in J.get('snapshots') or []:
+            if not s.get('dateTime') or s.get('time_us') == '15:59': continue
+            if s.get('price') is None or not s.get('strikes'): continue
+            k = s['dateTime']
+            if k not in best or fa >= best[k][0]: best[k] = (fa, s)
+    return [best[k][1] for k in sorted(best)]
+
+def cross_up(K, vals, thr_pct=0.02):
+    """przejścia − (niżej) → + (wyżej) po strike'ach, próg szumu thr_pct·max|v|, interpolacja liniowa"""
+    if not vals: return []
+    m = max(abs(v) for v in vals)
+    if m == 0: return []
+    idx = [i for i in range(len(vals)) if abs(vals[i]) > thr_pct * m]
+    return [K[a] + (K[b] - K[a]) * (-vals[a]) / (vals[b] - vals[a]) for a, b in zip(idx, idx[1:]) if vals[a] < 0 < vals[b]]
+
+def daflow_flip(K, g):
+    cum = 0.0; prev = None
+    for k, v in zip(K, g):
+        cum += v
+        if prev is not None and (cum > 0) - (cum < 0) != (prev > 0) - (prev < 0): return k
+        prev = cum
+    return None
+
+near = lambda lst, S: min(lst, key=lambda x: abs(x - S)) if lst else None
+r1 = lambda v: None if v is None else round(v, 1)
+def mpl(t): t = t.astimezone(WA); return t.hour * 60 + t.minute   # minuta doby PL
+
+def load_bars(D, site):
+    for p in (os.path.join(site, 'live', 'US500_live.json'), '/workspace/raporty/flex_live/store/US500_%s.json' % D):
+        try: j = json.load(open(p))
+        except Exception: continue
+        b = j.get('bars'); b = list(b.values()) if isinstance(b, dict) else (b or [])
+        b = [x for x in b if x.get('t', '').startswith(D)]
+        if b: return sorted(b, key=lambda x: x['t']), p
+    return [], None
+
+def load_fp(path):
+    """→ (strikes, [(t_utc, spx, {K:(call,put)} tylko widoczne)])"""
+    J = json.load(open(path))
+    if isinstance(J, dict) and J.get('fmt') == 'fp1':
+        K = J['K']; out = []
+        for t, px, c, p in J['m']:
+            out.append((dt.datetime.fromisoformat(t.replace('Z', '+00:00')), px, {k: (cc, pp) for k, cc, pp in zip(K, c, p) if cc or pp}))
+        return K, out, J.get('fetched')
+    if isinstance(J, dict) and 'body' in J and isinstance(J['body'], dict): J = J['body']   # zapis z odbiornika fetch_footprint_live.js
+    Dd = J['data']; K = sorted({float(s) for k in Dd for s in Dd[k]['strikeSnapshots']}); out = []
+    for k in sorted(Dd):
+        ss = Dd[k]['strikeSnapshots']; vis = {}
+        for s, x in ss.items():
+            if (x.get('accumulatedVolume') or 0) > 0: vis[float(s)] = (x['accumulatedCallVolume'], x['accumulatedPutVolume'])
+        out.append((dt.datetime.fromisoformat(k.replace('Z', '+00:00')), Dd[k].get('price'), vis))
+    return K, out, None
+
+def crossings(series, price_by_m):
+    """series: [(m, flip|None)] (wartość obowiązuje od m do następnego punktu); price_by_m: {m: close}. Przecięcie = zmiana znaku (cena − flip) przy tym samym, znanym flipie."""
+    if not series: return []
+    ms = sorted(price_by_m); out = []; prev = None; j = 0; cur = None
+    for m in ms:
+        while j < len(series) and series[j][0] <= m: cur = series[j][1]; j += 1
+        if j == 0 or cur is None: prev = None; continue
+        d = price_by_m[m] - cur
+        if prev is not None and d != 0 and (d > 0) != (prev > 0): out.append([m, round(price_by_m[m], 1), r1(cur), 1 if d > 0 else -1])
+        if d != 0: prev = d
+    return out
+
+def main():
+    ap = argparse.ArgumentParser(); ap.add_argument('--date', required=True); ap.add_argument('--site', default='/workspace/raporty/da_flow_site')
+    ap.add_argument('--raw-dir', default=os.environ.get('OE_LIVE_RAW', '/workspace/raporty/theta_hist/api_raw_live'))
+    ap.add_argument('--footprint', default=None, help='plik footprintu ttechou (surowy lub fp1); domyślnie <raw-dir>/footprint_<D>.json, jeśli jest')
+    ap.add_argument('--out', default=None); a = ap.parse_args(); D = a.date
+    out_path = a.out or os.path.join(a.site, 'data', 'flipy_opcji.json')
+    snaps = load_raw(D, a.raw_dir); bars, bars_src = load_bars(D, a.site)
+    if not snaps: print('gen_flipy: brak zrzutów OE dla %s' % D, file=sys.stderr); sys.exit(3)
+    Y, M_, Dd = map(int, D.split('-')); close_ny = dt.datetime(Y, M_, Dd, 16, 0, tzinfo=NY)
+    open_pl = mpl(dt.datetime(Y, M_, Dd, 9, 30, tzinfo=NY)); close_pl = mpl(close_ny)
+    # świece: m = minuta KOŃCA świecy (etykieta = start + 1 min)
+    by_end = {}
+    for b in bars:
+        te = dt.datetime.fromisoformat(b['t'].replace('Z', '+00:00')) + dt.timedelta(minutes=1); by_end[te] = b['c']
+    price = {mpl(t): c for t, c in by_end.items() if open_pl <= mpl(t) <= close_pl}
+    # baza US500 − SPX
+    bl = []
+    for s in snaps:
+        t = dt.datetime.fromisoformat(s['dateTime'].replace('Z', '+00:00'))
+        if t in by_end: bl.append(by_end[t] - float(s['price']))
+    basis = round(statistics.median(bl), 2) if bl else 0.0; basis_n = len(bl)
+    U = lambda v: None if v is None else round(v + basis, 1)
+    # --- OE: flip wolumenu, punkt 0 gammy, flip GEX + mapy netto
+    oe_vol, gam, gex, win, maps = [], [], [], [], {'oe_t': [], 'K': None, 'vol': [], 'gam': [], 'gex': []}
+    Kall = sorted({x['strike'] for s in snaps for x in s['strikes']}); maps['K'] = [U(k) for k in Kall]
+    for s in snaps:
+        t = dt.datetime.fromisoformat(s['dateTime'].replace('Z', '+00:00')); m = mpl(t)
+        L = sorted(s['strikes'], key=lambda x: x['strike']); S = float(s['price']); K = [x['strike'] for x in L]
+        T = max(1, (close_ny - t).total_seconds() / 60) / 525600
+        net = [x['call_vol'] - x['put_vol'] for x in L]; gn = []; gx = []
+        for x in L:
+            _, gc = greeks(S, x['strike'], x.get('call_iv'), T, True); _, gp = greeks(S, x['strike'], x.get('put_iv'), T, False)
+            gn.append(gc * x['call_oi'] - gp * x['put_oi']); gx.append((gc * x['call_oi'] - gp * x['put_oi']) * S * S)
+        oe_vol.append([m, U(near(cross_up(K, net), S))]); gam.append([m, U(near(cross_up(K, gn), S))]); gex.append([m, U(daflow_flip(K, gx))])
+        gsum = sum(gx); nsum = sum(gn)
+        win.append([m, U(K[0]), U(K[-1]), r1(S + basis), (gsum > 0) - (gsum < 0), (nsum > 0) - (nsum < 0)])   # znak sumy GEX i gammy netto w oknie (gdy flip poza oknem: < 0 → flip powyżej okna)
+        idx = {k: i for i, k in enumerate(K)}; row = lambda arr, sc, nd: [None if k not in idx else round(arr[idx[k]] * sc, nd) for k in Kall]
+        maps['oe_t'].append(m); maps['vol'].append(row(net, 1, 0)); maps['gam'].append(row(gn, 1e3, 3)); maps['gex'].append(row(gx, 1e-6, 1))
+    # --- footprint: flip wolumenu co minutę
+    fp_path = a.footprint or os.path.join(a.raw_dir, 'footprint_%s.json' % D); fp_vol = []; fp_meta = None; fp_map = None
+    if fp_path and os.path.exists(fp_path):
+        try:
+            FK, mins, fetched = load_fp(fp_path); last = {}
+            fmap_t, fmap_z = [], []
+            for t, spx, vis in mins:
+                for k, v in vis.items(): last[k] = v
+                if spx is None or not last: fp_vol.append([mpl(t), None]); continue
+                Ks = sorted(last); vals = [last[k][0] - last[k][1] for k in Ks]
+                fp_vol.append([mpl(t), U(near(cross_up(Ks, vals), float(spx)))])
+                if mpl(t) % 5 == 0: fmap_t.append(mpl(t)); fmap_z.append({k: last[k][0] - last[k][1] for k in Ks})
+            fk = sorted({k for z in fmap_z for k in z})
+            fp_map = {'t': fmap_t, 'K': [U(k) for k in fk], 'z': [[z.get(k) for k in fk] for z in fmap_z]}
+            fp_meta = dict(file=os.path.basename(fp_path), n=len(mins), first_pl=mins[0][0].astimezone(WA).strftime('%H:%M') if mins else None,
+                           last_pl=mins[-1][0].astimezone(WA).strftime('%H:%M') if mins else None, fetched=fetched)
+        except Exception as e:
+            print('gen_flipy: footprint pominięty: %s' % e, file=sys.stderr)
+    # --- seria flipu wolumenu do przecięć: footprint (co minutę), a przed pierwszą / po ostatniej minucie footprintu – OE
+    if fp_vol:
+        f0, f1 = fp_vol[0][0], fp_vol[-1][0]
+        vol_mix = [p for p in oe_vol if p[0] < f0] + fp_vol + [p for p in oe_vol if p[0] > f1]
+    else: vol_mix = oe_vol
+    cr = {'vol': crossings(vol_mix, price), 'gam': crossings(gam, price), 'gex': crossings(gex, price)}
+    pm = sorted(price); lastm = pm[-1] if pm else None; P = price.get(lastm) if lastm else None
+    def now(series, src):
+        v = next(((m, x) for m, x in reversed(series) if x is not None), None)
+        cur = series[-1] if series else None
+        if not v: return dict(v=None, src=src)
+        return dict(v=v[1], m=v[0], src=src, stale=(cur[1] is None), d=r1(P - v[1]) if P is not None else None)
+    snap_last = snaps[-1]; tl = dt.datetime.fromisoformat(snap_last['dateTime'].replace('Z', '+00:00'))
+    res = dict(v=1, gen=dt.datetime.now(WA).isoformat(timespec='seconds'), day=D, axis='US500', basis=basis, basis_n=basis_n,
+               sess=[open_pl, close_pl], price=[[m, round(price[m], 1)] for m in pm],
+               vol_fp=fp_vol, vol_oe=oe_vol, gam=gam, gex=gex, win=win, cross=cr,
+               now=dict(m=lastm, price=P, vol=now(vol_mix, 'footprint' if fp_vol and vol_mix and vol_mix[-1] in fp_vol else 'OE'), gam=now(gam, 'OE'), gex=now(gex, 'OE')),
+               maps=maps, fp_map=fp_map,
+               src=dict(oe=dict(n=len(snaps), last_pl=tl.astimezone(WA).strftime('%H:%M'), dir=a.raw_dir.replace('/workspace/raporty/', '')), fp=fp_meta,
+                        bars=dict(file=(bars_src or '').replace('/workspace/raporty/', ''), last_pl=(max(by_end).astimezone(WA).strftime('%H:%M') if by_end else None))))
+    os.makedirs(os.path.dirname(out_path), exist_ok=True)
+    tmp = out_path + '.tmp'; json.dump(res, open(tmp, 'w'), separators=(',', ':'), ensure_ascii=False); os.replace(tmp, out_path)
+    print('gen_flipy: %s · OE %d zrzutów (ost. %s) · footprint %s · baza %+.2f · %d B' % (D, len(snaps), res['src']['oe']['last_pl'], (fp_meta or {}).get('n', 0), basis, os.path.getsize(out_path)))
+
+if __name__ == '__main__': main()
