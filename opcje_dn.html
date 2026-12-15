@@ -81,7 +81,7 @@ footer{font-size:12px;color:var(--muted);margin-top:18px;border-top:1px solid va
 .flc .flbar{display:flex;gap:6px 14px;flex-wrap:wrap;align-items:center;margin:0 0 4px}.flc .flbar .o5ch{margin:0}.flc .flbar small{color:var(--muted);font-size:11.5px}
 .flc{width:100%;max-width:100%;min-width:0}.flc .flw{position:relative;width:100%;max-width:100%;overflow:hidden}.flc #flsvg{min-width:0;width:100%;max-width:100%;height:auto;display:block}.flc .flt{position:absolute;pointer-events:none;background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:6px 9px;font-size:12px;box-shadow:0 4px 14px rgba(0,0,0,.25);display:none;z-index:3;white-space:nowrap}
 .flc .flt b{font-family:var(--mono);font-variant-numeric:tabular-nums}.flc .note{font-size:11.5px;color:var(--muted);margin:6px 0 0;max-width:120ch;line-height:1.45}
-.flc .sw{display:inline-block;width:14px;height:3px;border-radius:2px;vertical-align:middle;margin-right:5px}
+.flc #flvm{width:100%;max-width:100%;height:auto;display:block;margin:2px 0 6px}.flc .sw{display:inline-block;width:14px;height:3px;border-radius:2px;vertical-align:middle;margin-right:5px}
 @media (max-width:700px){.flc .emx{grid-template-columns:1fr 1fr}.flc .emx b{font-size:13.5px}}</style></head><body>
 <button id="emopen" hidden></button><div id="optmsg" hidden></div><div id="optwin"><aside class="daw emw" id="emw" aria-label="Expected Move i opcje SPX"><div class="dah"><b>Opcje SPX · Expected Move, GEX, OI</b><span class="dag" aria-hidden="true">⠿</span><span class="dasub" id="emsub"></span><button id="emclose" aria-label="Zamknij">✕</button></div><style id="o5-css">.o5t{display:flex;gap:6px;flex-wrap:wrap;align-items:center;padding:8px 14px 0}.o5b{font:600 12px var(--sans);padding:5px 11px;border:1px solid var(--line);border-radius:99px;background:transparent;color:var(--ink);cursor:pointer}.o5b[aria-selected="true"],.o5b[aria-pressed="true"]{background:var(--ink);color:var(--panel);border-color:var(--ink)}.o5b:focus-visible{outline:2px solid var(--em);outline-offset:2px}.o5m{margin-left:auto;display:flex;gap:4px;align-items:center;font-size:11.5px;color:var(--muted)}.o5m .o5b{padding:3px 9px;font-size:11.5px}.o5c{padding:10px 14px 12px!important}.o5c .o5h{font-size:12.5px;color:var(--muted);margin:2px 0 8px;line-height:1.45}.o5c .o5h b{color:var(--ink)}.o5p{font-style:normal;font-size:10.5px;border:1px solid var(--line);border-radius:99px;padding:0 6px;margin-left:2px}.o5ch{display:flex;gap:5px;flex-wrap:wrap;margin:0 0 8px}.o5ch .o5b{padding:3px 10px;font-size:11.5px}.o5svg{width:100%;height:auto;display:block;margin:6px 0 10px}.o5sim{border:1px dashed var(--em);border-radius:7px;padding:6px 10px;font-size:12px;color:var(--ink);background:var(--chip);margin:0 0 8px}.o5sim b{color:var(--em)}.o5pg{display:grid;grid-template-columns:repeat(auto-fit,minmax(420px,1fr));gap:12px}.o5c table{font-size:12.5px}.o5c td,.o5c th{white-space:nowrap}.o5c tr.emm td{font-weight:600;background:var(--chip)}.o5c .emx{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:8px;margin:4px 0 6px}.o5c .emx div{border:1px solid var(--line);border-radius:7px;padding:7px 10px;display:grid;gap:2px}.o5c .emx span{font-size:10.5px;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);font-weight:700}.o5c .emx b{font:600 14px var(--mono);font-variant-numeric:tabular-nums}.o5c .emx i{font-style:normal;font-size:11px;color:var(--muted)}.o5c .note{font-size:11.5px;color:var(--muted);margin:8px 0 0;max-width:110ch}@media (max-width:700px){.o5m{margin-left:0;width:100%}#o5in{overflow-x:auto}.o5svg{min-width:820px}.o5c .tbl{overflow-x:auto}}</style><div class="o5t" id="o5t" role="tablist" aria-label="Widok opcji" hidden></div><div class="dab emc" id="emc"></div><div class="dab o5c" id="o5c" hidden></div></aside></div>
 <script>
@@ -96,7 +96,7 @@ function D() { return OPTSEL || {snaps: [{cut: '', price: 0}], em: null, opt5: n
 <script id="flip-js">
 // FLIPY_OPCJI v1 (podgląd) – karta „Flipy · vol / γ / GEX”: flip wolumenu (footprint ttechou co 1 min / OE co 15 min), punkt 0 gammy netto i flip GEX (OE) na tle US500.
 // Dane: data/flipy_opcji.json (gen_flipy.py) – pobierane leniwie po otwarciu karty, potem co 60 s.
-const FL={on:{vol:true,vxd:true,gam:true,gex:true,oe:false,win:true},map:'',gen:null,busy:false};
+const FL={on:{vol:true,vxd:true,gam:true,gex:true,oe:false,win:true},map:'',vm:true,vs:'sep',gen:null,busy:false};
 function FL_POLL(){if(window.__flp)return;window.__flp=1;
  const go=()=>fetch('data/flipy_opcji.json?t='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.json():null).then(j=>{window.FLIPY_ERR=j?null:'brak pliku data/flipy_opcji.json';if(j&&j.gen!==FL.gen){FL.gen=j.gen;window.FLIPY=j}if(O5.tab==='flip')O5_UPD()}).catch(e=>{window.FLIPY_ERR=String(e);if(O5.tab==='flip')O5_UPD()});
  go();setInterval(go,60000)}
@@ -123,15 +123,19 @@ function o5flip(d,o,w){FL_POLL();const cw=w.clientWidth||1200;FL.W=cw<760?Math.m
   card('gex','Flip GEX (gamma flip)',c.gex,N.gex,'zero GEX z OI (DA Flow) · OE '+flhm(N.gex.m)+' '+stale(N.gex,wl[4]))+'</div>';
  const tg=(k,nm,col,dash)=>'<button type="button" class="o5b" data-fl="'+k+'" aria-pressed="'+FL.on[k]+'"><i class="sw" style="background:'+col+(dash?';background:repeating-linear-gradient(90deg,'+col+' 0 4px,transparent 4px 7px)':'')+'"></i>'+nm+'</button>';
  h+='<div class="flbar"><div class="o5ch" role="group" aria-label="Linie">'+tg('vol','flip wolumenu',c.vol)+(J.vxd?tg('vxd','flip vol×delta',c.vxd):'')+tg('gam','punkt 0 gammy',c.gam)+tg('gex','flip GEX',c.gex)+tg('oe','flip wol. z OE (15 min)',c.vol,1)+tg('win',"okno strike'ów",c.mut)+'</div>'+
-  '<div class="o5ch" role="group" aria-label="Mapa netto per strike"><small style="align-self:center">mapa netto per strike:</small>'+[['','brak'],['vol','wolumen'],['gam','gamma'],['gex','GEX']].map(([k,n])=>'<button type="button" class="o5b" data-fm="'+k+'" aria-pressed="'+(FL.map===k)+'">'+n+'</button>').join('')+'</div></div>';
+  '<div class="o5ch" role="group" aria-label="Mapa netto per strike"><small style="align-self:center">mapa netto per strike:</small>'+[['','brak'],['vol','wolumen'],['gam','gamma'],['gex','GEX']].map(([k,n])=>'<button type="button" class="o5b" data-fm="'+k+'" aria-pressed="'+(FL.map===k)+'">'+n+'</button>').join('')+'</div>'+
+  (J.vxd_map?'<div class="o5ch" role="group" aria-label="Mapa vol × delta"><small style="align-self:center">mapa vol×delta:</small><button type="button" class="o5b" data-fvm="1" aria-pressed="'+FL.vm+'">pokaż</button>'+(FL.vm?'<button type="button" class="o5b" data-fvs="1" aria-pressed="'+(FL.vs==='sep')+'" title="włączone: call i put skalowane osobno (widać strefy call mimo przewagi putów); wyłączone: wspólna skala">skala osobno call/put</button>':'')+'</div>':'')+'</div>';
  h+='<div class="flw"><svg class="o5svg" id="flsvg" viewBox="0 0 '+FL.W+' '+flH()+'" role="img" aria-label="Flipy opcji na tle ceny US500">'+flSvg(J,c)+'</svg><div class="flt" id="flt"></div></div>';
+ if(J.vxd_map&&FL.vm)h+='<div class="flw"><svg class="o5svg" id="flvm" viewBox="0 0 '+FL.W+' '+flVmH()+'" role="img" aria-label="Mapa vol × delta: strike w czasie">'+flVxdMap(J,c)+'</svg><div class="flt" id="flvt"></div></div>';
  h+='<p class="note"><b>Jak czytać:</b> flip wolumenu = strike, na którym dzisiejszy obrót przechodzi z przewagi putów (pod nim) na przewagę calli (nad nim); punkt 0 gammy = to samo dla gammy netto z OI (Γ·OI call − Γ·OI put); flip GEX = poziom, gdzie suma GEX z OI liczona od dołu zmienia znak (definicja DA Flow). Trójkąty: ▲ cena przecina poziom w górę, ▼ w dół. '+
   '<b>Flip vol × delta</b> (linia przerywana, kropki = minuty z flipem) = ten sam flip wolumenu, ale wolumen każdego strike’a ważony deltą opcji: Σ wolumen call·|Δ call| − wolumen put·|Δ put| (narastająco od otwarcia), przejście − → + jak w flipie wolumenu; delta = Black-Scholes z IV zrzutu OE (ostatni zrzut, strike spoza okna = IV najbliższego), cena SPX z footprintu danej minuty. Ważenie deltą wygasza dalekie skrzydła, więc profil często <b>nie zmienia znaku</b> – wtedy linii nie ma (przerwa), a w kafelku widać ostatni znany poziom. <b>Źródła:</b> footprint ttechou co 1 min ('+(J.src.fp?J.src.fp.n+' min, '+J.src.fp.first_pl+'–'+J.src.fp.last_pl:'brak – linia z OE')+'), zrzuty Option Edge 0DTE co 15 min ('+J.src.oe.n+', ostatni '+J.src.oe.last_pl+' PL, publikacja z opóźnieniem ~15 min), świece US500 M1. '+
-  '<b>Ograniczenia:</b> dane są tylko dla 24 strike\'ów wokół ceny – poziom spoza okna = przerwa w linii (gamma, GEX); w footprincie strike spoza okna trzyma ostatnią znaną wartość. Gamma i GEX są z modelu Blacka-Scholesa z IV zrzutu (OE nie podaje greków), wolumen nie mówi, kto kupował, a kto sprzedawał. Wygenerowano '+J.gen.slice(11,16)+' PL.</p></div>';
+  ''+(J.vxd_map&&FL.vm?'<b>Mapa vol × delta</b> = wartość V(K) = wolumen call·|Δ call| − wolumen put·|Δ put| (narastająco od otwarcia, delta BS jak wyżej) dla każdego strike’a (oś pionowa, US500 = strike SPX '+flsg(J.basis,2)+') i czasu (oś pozioma, kolumny co '+(J.vxd_map.step||5)+' min, liczone na każdym odświeżeniu danych): <span style="color:'+c.up+'">■</span> zielony = przewaga call, <span style="color:'+c.dn+'">■</span> czerwony = przewaga put, brak koloru = 0 / strike bez wolumenu; flip vol×delta to miejsce, gdzie kolor zmienia się z czerwonego (niżej) na zielony (wyżej). Intensywność = pierwiastek z |V|, domyślnie osobno dla call i put (przycisk „skala osobno”) – inaczej przewaga putów zasłaniałaby calle; kolor mówi o znaku, wielkość jest w podpowiedzi. ':'')+'<b>Ograniczenia:</b> dane są tylko dla 24 strike\'ów wokół ceny – poziom spoza okna = przerwa w linii (gamma, GEX); w footprincie strike spoza okna trzyma ostatnią znaną wartość. Gamma i GEX są z modelu Blacka-Scholesa z IV zrzutu (OE nie podaje greków), wolumen nie mówi, kto kupował, a kto sprzedawał. Wygenerowano '+J.gen.slice(11,16)+' PL.</p></div>';
  w.innerHTML=h;
  w.querySelectorAll('[data-fl]').forEach(b=>b.onclick=()=>{FL.on[b.dataset.fl]=!FL.on[b.dataset.fl];O5_UPD()});
  w.querySelectorAll('[data-fm]').forEach(b=>b.onclick=()=>{FL.map=b.dataset.fm;O5_UPD()});
- flHover(J,c)}
+ w.querySelectorAll('[data-fvm]').forEach(b=>b.onclick=()=>{FL.vm=!FL.vm;O5_UPD()});
+ w.querySelectorAll('[data-fvs]').forEach(b=>b.onclick=()=>{FL.vs=FL.vs==='sep'?'com':'sep';O5_UPD()});
+ flHover(J,c);flVxdHover(J,c)}
 function flH(){const f=FL.fs||1;return Math.round((FL.W<1240?330:360)+24+(FL.W<1240?104:46)*f+(FL.map?(FL.W<1240?360:330):0))}
 function flGeom(J){const f=FL.fs||1,s0=J.sess[0],s1=J.sess[1],L=Math.round(50*f),R=(FL.W||1240)-Math.round(112*f),T=24,H=FL.W<1240?330:360;
  let lo=1e9,hi=-1e9;const acc=v=>{if(v!=null){lo=Math.min(lo,v);hi=Math.max(hi,v)}};
@@ -196,6 +200,45 @@ function flHover(J,c){const sv=$('flsvg'),tp=$('flt');if(!sv||!tp)return;const G
   if(!vl){vl=document.createElementNS('http://www.w3.org/2000/svg','line');vl.setAttribute('stroke',c.mut);vl.setAttribute('stroke-dasharray','2 2');sv.appendChild(vl)}
   const X=G.x(m);vl.setAttribute('x1',X);vl.setAttribute('x2',X);vl.setAttribute('y1',G.T);vl.setAttribute('y2',G.T+G.H)};
  sv.onmouseleave=()=>{tp.style.display='none';if(vl){vl.remove();vl=null}}}
+
+function flVmH(){return FL.W<1240?300:320}
+function flVmGeom(J){const M=J.vxd_map,G=flGeom(J),H=FL.W<1240?236:256,T=24,K=M.K,dk=K.length>1?(K[K.length-1]-K[0])/(K.length-1):5,lo=K[0]-dk/2,hi=K[K.length-1]+dk/2;
+ return {...G,H,T,K,dk,lo,hi,y:v=>T+(hi-v)/(hi-lo)*H}}
+function flVxdMap(J,c){const M=J.vxd_map,Z=M.z,t=M.t,G=flVmGeom(J),f=G.f,F=O5F,Mo=O5M,K=M.K,step=M.step||5;let g='';
+ let mp=0,mn=0;Z.forEach(r=>r.forEach(v=>{if(v>0)mp=Math.max(mp,v);else if(v<0)mn=Math.max(mn,-v)}));const mc=Math.max(mp,mn)||1;
+ g+='<text x="'+G.L+'" y="14" font-size="'+(11*f).toFixed(1)+'" fill="'+c.mut+'" '+F+'>Mapa vol × delta – V(K,t) = wol. call·|Δ| − wol. put·|Δ|, narastająco od otwarcia · co '+step+' min · <tspan fill="'+c.up+'">■</tspan> przewaga call <tspan fill="'+c.dn+'">■</tspan> przewaga put · czas PL</text>';
+ g+='<rect x="'+G.L+'" y="'+G.T+'" width="'+(G.R-G.L)+'" height="'+G.H+'" fill="none" stroke="'+c.line+'"/>';
+ const nT=t.length;
+ Z.forEach((r,i)=>{const m=t[i],m1=i+1<nT?t[i+1]:m+1,X=G.x(m),W=Math.max(1,G.x(m1)-X+0.4);r.forEach((v,j)=>{if(v==null||v===0)return;
+  const den=FL.vs==='sep'?(v>0?(mp||1):(mn||1)):mc,a=Math.min(1,Math.sqrt(Math.abs(v)/den));
+  g+='<rect x="'+X.toFixed(1)+'" y="'+G.y(K[j]+G.dk/2).toFixed(1)+'" width="'+W.toFixed(1)+'" height="'+(G.y(K[j]-G.dk/2)-G.y(K[j]+G.dk/2)+0.4).toFixed(1)+'" fill="'+(v>0?c.up:c.dn)+'" opacity="'+(0.1+0.85*a).toFixed(2)+'"/>'})});
+ const st=[5,10,20,25,50,100].find(s=>(G.hi-G.lo)/s<=10)||100;
+ for(let v=Math.ceil(G.lo/st)*st;v<=G.hi;v+=st)g+='<line x1="'+G.L+'" x2="'+G.R+'" y1="'+G.y(v).toFixed(1)+'" y2="'+G.y(v).toFixed(1)+'" stroke="'+c.line+'" stroke-width="1" opacity=".45"/><text x="'+(G.L-6)+'" y="'+(G.y(v)+3.5).toFixed(1)+'" font-size="'+(10.5*f).toFixed(1)+'" text-anchor="end" fill="'+c.mut+'" '+Mo+'>'+fmt(v,0)+'</text>';
+ for(let m=Math.ceil(G.s0/30)*30;m<=G.s1;m+=(FL.W<1240?60:30))g+='<text x="'+G.x(m).toFixed(1)+'" y="'+(G.T+G.H+15)+'" font-size="'+(10.5*f).toFixed(1)+'" text-anchor="middle" fill="'+c.mut+'" '+Mo+'>'+flhm(m)+'</text><line x1="'+G.x(m).toFixed(1)+'" x2="'+G.x(m).toFixed(1)+'" y1="'+G.T+'" y2="'+(G.T+G.H)+'" stroke="'+c.line+'" stroke-width="1" stroke-dasharray="2 4" opacity=".5"/>';
+ const cl=a=>a.map(([m,v])=>[m,v==null||v<G.lo||v>G.hi?null:v]);
+ const halo='stroke="'+c.chip+'" stroke-opacity=".85" stroke-width="4.6" fill="none" stroke-linejoin="round"';
+ const dP=flLine(cl(J.price),G);g+='<path d="'+dP+'" '+halo+'/><path d="'+dP+'" fill="none" stroke="'+c.ink+'" stroke-width="1.5" stroke-linejoin="round"/>';
+ if(J.vxd){const dV=flLine(cl(J.vxd),G);g+='<path d="'+dV+'" '+halo+'/><path d="'+dV+'" fill="none" stroke="'+c.vxd+'" stroke-width="2.4" stroke-dasharray="7 3" stroke-linejoin="round"/>'}
+ if(J.now.m){const X=G.x(J.now.m);g+='<line x1="'+X.toFixed(1)+'" x2="'+X.toFixed(1)+'" y1="'+G.T+'" y2="'+(G.T+G.H)+'" stroke="'+c.mut+'" stroke-dasharray="3 3"/>'}
+ const lab=[];if(J.now.price!=null)lab.push([J.now.price,'US500 '+fmt(J.now.price,1),c.ink]);if(J.now.vxd&&J.now.vxd.v!=null&&J.vxd)lab.push([J.now.vxd.v,'vol×Δ '+fmt(J.now.vxd.v,1)+(J.now.vxd.stale?' *':''),c.vxd]);
+ lab.sort((a,b)=>b[0]-a[0]);let lastY=-99;lab.forEach(([v,tx,col])=>{if(v<G.lo||v>G.hi)return;let Y=Math.max(G.y(v),lastY+15*f);lastY=Y;
+  g+='<line x1="'+G.R+'" x2="'+(G.R+6)+'" y1="'+G.y(v).toFixed(1)+'" y2="'+Y.toFixed(1)+'" stroke="'+col+'"/><text x="'+(G.R+8)+'" y="'+(Y+3.5).toFixed(1)+'" font-size="'+(11*f).toFixed(1)+'" fill="'+col+'" font-weight="600" '+Mo+'>'+tx+'</text>'});
+ g+='<text x="'+G.L+'" y="'+(G.T+G.H+30*f)+'" font-size="'+(10.5*f).toFixed(1)+'" fill="'+c.mut+'" '+F+'>linia ciągła = US500 (M1) · różowa przerywana = flip vol×delta · skala koloru: √|V|, '+(FL.vs==='sep'?'call i put osobno (maks. call +'+fmt(mp,0)+', maks. put −'+fmt(mn,0)+')':'wspólna (maks. |V| '+fmt(mc,0)+')')+' · * ostatni znany flip</text>';
+ return g}
+function flVxdHover(J,c){const sv=$('flvm'),tp=$('flvt');if(!sv||!tp||!J.vxd_map)return;const M=J.vxd_map,G=flVmGeom(J);let hl=null;
+ const off=()=>{tp.style.display='none';if(hl){hl.remove();hl=null}};
+ sv.onmousemove=e=>{const pt=sv.createSVGPoint();pt.x=e.clientX;pt.y=e.clientY;const q=pt.matrixTransform(sv.getScreenCTM().inverse());
+  if(q.x<G.L||q.x>G.R||q.y<G.T||q.y>G.T+G.H){off();return}
+  const m=G.s0+(q.x-G.L)/(G.R-G.L)*(G.s1-G.s0);let i=-1;for(let k=0;k<M.t.length;k++){if(M.t[k]<=m)i=k;else break}
+  const kv=G.hi-(q.y-G.T)/G.H*(G.hi-G.lo);let j=0;for(let k=1;k<M.K.length;k++)if(Math.abs(M.K[k]-kv)<Math.abs(M.K[j]-kv))j=k;
+  if(i<0||m>(J.now.m||9999)+1){off();return}
+  const v=M.z[i][j],mm=Math.floor(m),pr=flAt(J.price,mm),fl=J.vxd?flAt(J.vxd,mm):null;
+  tp.innerHTML='<b>'+flhm(M.t[i])+' PL</b> · strike US500 <b>'+fmt(M.K[j],1)+'</b> <span style="color:'+c.mut+'">(SPX '+fmt(Math.round(M.K[j]-J.basis),0)+')</span><br>V = <b style="color:'+(v>0?c.up:v<0?c.dn:c.mut)+'">'+(v==null?'brak wolumenu':flsg(v,0))+'</b>'+(v>0?' · przewaga call':v<0?' · przewaga put':'')+
+   (pr!=null?'<br>US500 <b>'+fmt(pr,1)+'</b>'+(fl!=null?' · flip vol×Δ <b>'+fmt(fl,1)+'</b>':' · flip vol×Δ: brak'):'');
+  const wr=sv.parentNode.getBoundingClientRect();tp.style.display='block';let L=e.clientX-wr.left+14;if(L+tp.offsetWidth>wr.width)L=e.clientX-wr.left-tp.offsetWidth-14;tp.style.left=L+'px';tp.style.top=(e.clientY-wr.top+12)+'px';
+  if(!hl){hl=document.createElementNS('http://www.w3.org/2000/svg','rect');hl.setAttribute('fill','none');hl.setAttribute('stroke',c.ink);hl.setAttribute('stroke-width','1.2');hl.setAttribute('pointer-events','none');sv.appendChild(hl)}
+  const X=G.x(M.t[i]),X1=G.x(i+1<M.t.length?M.t[i+1]:M.t[i]+1);hl.setAttribute('x',X);hl.setAttribute('width',Math.max(2,X1-X));hl.setAttribute('y',G.y(M.K[j]+G.dk/2));hl.setAttribute('height',G.y(M.K[j]-G.dk/2)-G.y(M.K[j]+G.dk/2))};
+ sv.onmouseleave=off}
 </script>
 <script id="em-js">
 // Expected Move z opcji SPX (Option Edge) – tabela 1–7 DTE, położenie ceny w zakresie 1 DTE, linie na wykresie

@@ -82,14 +82,14 @@ def load_fp(path):
         out.append((dt.datetime.fromisoformat(k.replace('Z', '+00:00')), Dd[k].get('price'), vis))
     return K, out, None
 
-def vxd_series(fp_mins, snaps, close_ny, U, both=False):
-    """flip vol×delta co minutę (jak delta_series.series, wariant a: przejście − → +). fp_mins: [(t_utc, spx, {K:(call,put)} widoczne)]; zwraca [[m_PL, flip_US500|None]]. both=True: przecięcia w obu kierunkach (wariant a2)"""
+def vxd_series(fp_mins, snaps, close_ny, U, both=False, grid=None):
+    """flip vol×delta co minutę (jak delta_series.series, wariant a: przejście − → +). fp_mins: [(t_utc, spx, {K:(call,put)} widoczne)]; zwraca [[m_PL, flip_US500|None]]. both=True: przecięcia w obu kierunkach (wariant a2). grid (lista): dopisuje (m_PL, {strike: V}) co 5 min i dla ostatniej minuty – macierz V(K,t) do mapy vol×delta"""
     ivs = []
     for s in snaps:
         m = {float(x['strike']): (x.get('call_iv') or None, x.get('put_iv') or None) for x in s['strikes']}
         if any(a or b for a, b in m.values()): ivs.append((dt.datetime.fromisoformat(s['dateTime'].replace('Z', '+00:00')), m))
     ivs.sort(key=lambda z: z[0]); out = []; lc = {}; lp = {}
-    for t, spx, vis in fp_mins:
+    for n_, (t, spx, vis) in enumerate(fp_mins):
         for k, (c, p) in vis.items(): lc[k] = c; lp[k] = p
         if spx is None or not lc or not ivs: out.append([mpl(t), None]); continue
         i = max([j for j, (ts, _) in enumerate(ivs) if ts <= t] or [0]); ivm = ivs[i][1]; ivk = sorted(ivm)
@@ -98,6 +98,7 @@ def vxd_series(fp_mins, snaps, close_ny, U, both=False):
             j = min(range(len(ivk)), key=lambda q: abs(ivk[q] - x)); civ, piv = ivm[ivk[j]]; civ = civ or piv; piv = piv or civ
             dc, _ = greeks(spx, x, civ, T, True); dp, _ = greeks(spx, x, piv, T, False)
             V.append(lc[x] * abs(dc) - lp[x] * abs(dp))
+        if grid is not None and (mpl(t) % 5 == 0 or n_ == len(fp_mins) - 1): grid.append((mpl(t), dict(zip(Ks, V))))
         z = cross_up(Ks, V) + (cross_up(Ks, [-v for v in V]) if both else [])
         out.append([mpl(t), U(near(z, spx))])
     return out
@@ -153,7 +154,7 @@ def main():
         idx = {k: i for i, k in enumerate(K)}; row = lambda arr, sc, nd: [None if k not in idx else round(arr[idx[k]] * sc, nd) for k in Kall]
         maps['oe_t'].append(m); maps['vol'].append(row(net, 1, 0)); maps['gam'].append(row(gn, 1e3, 3)); maps['gex'].append(row(gx, 1e-6, 1))
     # --- footprint: flip wolumenu co minutę
-    fp_path = a.footprint or os.path.join(a.raw_dir, 'footprint_%s.json' % D); fp_vol = []; fp_meta = None; fp_map = None; vxd = []
+    fp_path = a.footprint or os.path.join(a.raw_dir, 'footprint_%s.json' % D); fp_vol = []; fp_meta = None; fp_map = None; vxd = []; vxd_map = None
     if fp_path and os.path.exists(fp_path):
         try:
             FK, mins, fetched = load_fp(fp_path); last = {}
@@ -164,8 +165,14 @@ def main():
                 Ks = sorted(last); vals = [last[k][0] - last[k][1] for k in Ks]
                 fp_vol.append([mpl(t), U(near(cross_up(Ks, vals), float(spx)))])
                 if mpl(t) % 5 == 0: fmap_t.append(mpl(t)); fmap_z.append({k: last[k][0] - last[k][1] for k in Ks})
-            try: vxd = vxd_series(mins, snaps, close_ny, U)
+            vgrid = []
+            try: vxd = vxd_series(mins, snaps, close_ny, U, grid=vgrid)
             except Exception as e: print('gen_flipy: vol×delta pominięty: %s' % e, file=sys.stderr)
+            try:   # mapa vol×delta: V(K,t) narastająco od otwarcia, co 5 min, strike'i = te same co w liczeniu flipu (z widocznym wolumenem), oś US500, wartości całkowite
+                if vgrid:
+                    vk = sorted({k for _, z in vgrid for k in z})
+                    vxd_map = {'t': [m for m, _ in vgrid], 'K': [U(k) for k in vk], 'z': [[(int(round(z[k])) if k in z else None) for k in vk] for _, z in vgrid], 'step': 5}
+            except Exception as e: print('gen_flipy: mapa vol×delta pominięta: %s' % e, file=sys.stderr)
             fk = sorted({k for z in fmap_z for k in z})
             fp_map = {'t': fmap_t, 'K': [U(k) for k in fk], 'z': [[z.get(k) for k in fk] for z in fmap_z]}
             fp_meta = dict(file=os.path.basename(fp_path), n=len(mins), first_pl=mins[0][0].astimezone(WA).strftime('%H:%M') if mins else None,
@@ -189,7 +196,7 @@ def main():
                sess=[open_pl, close_pl], price=[[m, round(price[m], 1)] for m in pm],
                vol_fp=fp_vol, vxd=vxd, vol_oe=oe_vol, gam=gam, gex=gex, win=win, cross=cr,
                now=dict(m=lastm, price=P, vol=now(vol_mix, 'footprint' if fp_vol and vol_mix and vol_mix[-1] in fp_vol else 'OE'), gam=now(gam, 'OE'), gex=now(gex, 'OE'), vxd=now(vxd, 'footprint×Δ')),
-               maps=maps, fp_map=fp_map,
+               maps=maps, fp_map=fp_map, vxd_map=vxd_map,
                src=dict(oe=dict(n=len(snaps), last_pl=tl.astimezone(WA).strftime('%H:%M'), dir=a.raw_dir.replace('/workspace/raporty/', '')), fp=fp_meta,
                         bars=dict(file=(bars_src or '').replace('/workspace/raporty/', ''), last_pl=(max(by_end).astimezone(WA).strftime('%H:%M') if by_end else None))))
     os.makedirs(os.path.dirname(out_path), exist_ok=True)
