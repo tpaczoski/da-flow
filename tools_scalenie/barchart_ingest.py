@@ -386,6 +386,40 @@ def build_opt5(exps, day, atr5, basis, site, em_mult=1.25):
     if old and old.get('pcr'): o5['pcr'] = old['pcr']
     return o5, dict(missing=miss, week_em=wk, rng=rng, src=wsrc)
 
+def keep_later_exps(out, site, day):
+    """6 dni (Mio 15.12): publikacja Barchart przebudowuje bc_opt.json tylko do piątku (week_exps). Wygaśnięcia dalsze niż piątek,
+    które już są w data/bc_opt.json i jeszcze nie wygasły (exp >= day), zostają przeniesione z poprzedniego pliku (bez pobierania)."""
+    try:
+        prevp = os.path.join(site, 'data', 'bc_opt.json')
+        if not os.path.exists(prevp): return
+        pj = json.load(open(prevp, encoding='utf-8')); fri = week_exps(day)[-1]
+        have = {e['exp'] for e in out['exps']}
+        add = [e for e in (pj.get('exps') or []) if e.get('exp', '') > fri and e['exp'] >= day and e['exp'] not in have]
+        if not add: return
+        out['exps'] = sorted(out['exps'] + add, key=lambda e: e['exp'])
+        keep = {e['exp'] for e in add}; o5 = out.get('opt5'); po = pj.get('opt5') or {}
+        if o5 and o5.get('kg') and po.get('kg'):
+            s_have = {s['exp'] for s in o5.get('series') or []}
+            for s in po.get('series') or []:
+                if s['exp'] in keep and s['exp'] not in s_have:
+                    t = opt5_from_old(s, o5['kg'], po['kg'], day, s.get('src')) if po['kg'] != o5['kg'] else dict(s)
+                    t['partial'] = s.get('partial', False); t['src'] = s.get('src'); t['band'] = s.get('band')
+                    if po.get('grid') == o5.get('grid'): t['curve'] = s.get('curve')
+                    o5.setdefault('series', []).append(t); s_have.add(s['exp'])
+                    if o5.get('srcs') is not None:
+                        o5['srcs'] = [x for x in o5['srcs'] if x.get('exp') != s['exp']] + [{'exp': s['exp'], 'lab': s['lab'], 'src': s.get('src'), 'partial': t['partial']}]
+            o5['series'].sort(key=lambda s: s['exp'])
+            if o5.get('srcs') is not None: o5['srcs'].sort(key=lambda s: s['exp'])
+            for exp in keep:
+                c = (po.get('coverage') or {}).get(exp)
+                if c and o5.get('coverage') is not None: o5['coverage'][exp] = c
+                if c and (out.get('week') or {}).get('coverage') is not None: out['week']['coverage'][exp] = c
+            if po.get('oe6') and not o5.get('oe6'): o5['oe6'] = po['oe6']
+        if pj.get('days6'): out['days6'] = pj['days6']
+        print('bc: zachowane dalsze wygaśnięcia z poprzedniego bc_opt.json:', sorted(keep))
+    except Exception as ex:
+        print('bc: dalsze wygaśnięcia nie zachowane:', repr(ex))
+
 def cmd_build(A):
     site = os.path.abspath(A.site); atr5, asrc = (A.atr5, 'parametr') if A.atr5 else find_atr5(96.0)
     basis, bsrc = (A.basis, 'parametr') if A.basis is not None else find_basis(site)
@@ -420,6 +454,7 @@ def cmd_build(A):
     if o5: out['opt5'] = o5; out['week'] = dict(exps=week_exps(A.day), missing=m5['missing'], week_em=m5['week_em'], rng=round(m5['rng'], 1), src=m5['src'], coverage=o5.get('coverage'), need_fetch=o5.get('need_fetch'))
     es = os.path.join(A.arch, A.day, 'es_cmp.json')
     if os.path.exists(es): out['es'] = json.load(open(es))
+    keep_later_exps(out, site, A.day)
     p = A.out or os.path.join(site, 'data', 'bc_opt.json'); tmp = p + '.tmp'
     json.dump(out, open(tmp, 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':')); os.replace(tmp, p)
     for e in out['exps']:
