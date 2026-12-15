@@ -98,8 +98,9 @@ function D() { return OPTSEL || {snaps: [{cut: '', price: 0}], em: null, opt5: n
 // Dane: data/flipy_opcji.json (gen_flipy.py) – pobierane leniwie po otwarciu karty, potem co 60 s.
 const FL={on:{vol:true,vxd:true,gam:true,gex:true,oe:false,win:true},map:'',vm:true,vs:'sep',sp:true,gen:null,busy:false};
 function FL_POLL(){if(window.__flp)return;window.__flp=1;
- const go=()=>fetch('data/flipy_opcji.json?t='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.json():null).then(j=>{window.FLIPY_ERR=j?null:'brak pliku data/flipy_opcji.json';if(j&&j.gen!==FL.gen){FL.gen=j.gen;window.FLIPY=j}if(O5.tab==='flip')O5_UPD()}).catch(e=>{window.FLIPY_ERR=String(e);if(O5.tab==='flip')O5_UPD()});
+ const go=()=>fetch('data/flipy_opcji.json?t='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.json():null).then(j=>{window.FLIPY_ERR=j?null:'brak pliku data/flipy_opcji.json';if(j&&j.gen!==FL.gen){FL.gen=j.gen;window.FLIPY=j}if(O5.tab==='flip'||(O5.tab==='dv'&&flSig(j)))O5_UPD()}).catch(e=>{window.FLIPY_ERR=String(e);if(O5.tab==='flip'||(O5.tab==='dv'&&flSig(null)))O5_UPD()});
  go();setInterval(go,60000)}
+function flSig(j){const g=j?j.gen:'err',c=FL.sig!==g;FL.sig=g;return c}
 const flhm=m=>m==null?'–':String(Math.floor(m/60)).padStart(2,'0')+':'+String(m%60).padStart(2,'0');
 const flsg=(v,k)=>v==null?'–':(v>=0?'+':'−')+fmt(Math.abs(v),k==null?1:k);
 function flcols(){const c=o5col();return {...c,vol:css('--flvol')||c.navy,gam:css('--flgam')||c.gold,gex:css('--flgex')||c.em,vxd:css('--flvxd')||'#F472B6'}}
@@ -598,8 +599,51 @@ function o5skw(d,o,w){const col=o5col(),CAT=o5cat(),E=o5E(o),cE=e=>CAT[E.indexOf
 function o5simBan(x){return x&&x.sim?`<p class="o5sim">⚠ <b>DANE SYMULOWANE</b> – podgląd układu. Kształt i skala z łańcucha 23.10, przebieg w czasie i zmiany z modelu losowego. Nie są to dane rynkowe; zostaną zastąpione prawdziwymi, gdy spłyną eksporty godzinowe / z kolejnych dni.</p>`:''}
 function o5chips(o,keys,cur,attr){return `<div class="o5ch" role="group">`+keys.map(e=>`<button type="button" class="o5b o5c2" data-${attr}="${e}" aria-pressed="${cur===e}">${e==='sum'?'Σ '+o5range(o):o5dl(e)}</button>`).join('')+`</div>`}
 function o5k(v){const a=Math.abs(v);return (v<0?'−':'')+(a>=1e4?fmt(a/1e3,0)+' tys.':a>=1e3?fmt(a/1e3,1)+' tys.':fmt(a,0))}
+// ---------- Delta wolumenu: panel MINUTOWY (narastająca delta wolumenu z footprintu ttechou) – dane: data/flipy_opcji.json -> cumvxd (gen_flipy.py cum_vxd); wyświetlany niezależnie od o.dvol
+FL.cm=FL.cm||'w';FL.cb=FL.cb||'all';
+function flCumTicks(lo,hi,n){const raw=(hi-lo)/n,p=Math.pow(10,Math.floor(Math.log10(raw||1))),b=raw/p,st=(b<1.5?1:b<3?2:b<7?5:10)*p,o=[];for(let v=Math.ceil(lo/st)*st;v<=hi+st*1e-6;v+=st)o.push(Math.round(v/st)*st);return o}
+function flCumHtml(w){const J=window.FLIPY,day=(window.DAF&&window.DAF.day)||'',head='<div class="flc" style="margin-top:16px"><p class="o5h"><b>Narastająca delta wolumenu – co minutę</b> (footprint ttechou)</p>';
+ const msg=t=>head+'<p class="o5h">'+t+'</p></div>';FL.cg=null;
+ if(!J)return msg(window.FLIPY_ERR?'Brak danych minutowych ('+window.FLIPY_ERR+').':'Wczytuję dane minutowe…');
+ if(day&&J.day!==day)return msg('Panel minutowy liczymy na żywo tylko dla bieżącej sesji (w pliku: <b>'+J.day.split('-').reverse().join('.')+'</b>). Wybrana sesja: '+day.split('-').reverse().join('.')+'.');
+ const Cm=J.cumvxd;if(!Cm||!Cm.m||!Cm.m.length)return msg('Brak danych minutowych (footprint ttechou niedostępny lub bez minut).');
+ const cw=w.clientWidth||1200,f=cw<760?1.45:1,W=cw<760?Math.max(600,Math.round(cw*1.45)):1240,col=flcols(),m=Cm.m,key=FL.cm+(FL.cb==='all'?'':'_'+FL.cb),cum=Cm.s[key]||Cm.s.w,net=cum.map((v,i)=>i?v-cum[i-1]:0),
+  lc=FL.cm==='w'?col.vxd:'#38BDF8',s0=J.sess[0],s1=J.sess[1],L=Math.round(62*f),R=W-Math.round(96*f),T1=30,H1=260,T2=T1+H1+34,H2=120,H=T2+H2+34,
+  x=mm=>L+(mm-s0)/(s1-s0)*(R-L),px=m.map(mm=>flAt(J.price,mm)),pv=px.filter(v=>v!=null);
+ const plo0=Math.min(...pv),phi0=Math.max(...pv),ppad=Math.max(1,(phi0-plo0)*.06),plo=plo0-ppad,phi=phi0+ppad,yp=v=>T1+(phi-v)/(phi-plo)*H1;
+ let clo=Math.min(0,...cum),chi=Math.max(0,...cum);if(chi-clo<1){clo-=1;chi+=1}const cpad=(chi-clo)*.06;clo-=cpad;chi+=cpad;const yc=v=>T1+(chi-v)/(chi-clo)*H1;
+ const mx=Math.max(1,...net.map(Math.abs)),yb=v=>T2+H2/2-v/mx*(H2/2),F=O5F,Mo=O5M,fs=(v)=>(v*f).toFixed(1);let g='';
+ g+='<text x="'+L+'" y="16" font-size="'+fs(11.5)+'" fill="'+col.mut+'" '+F+'><tspan fill="'+col.ink+'">━ US500</tspan> (lewa oś) · <tspan fill="'+lc+'">━ '+(FL.cm==='w'?'Σ dV call·|Δc| − dV put·|Δp|':'Σ dV call − dV put')+(FL.cb==='all'?'':' – '+FL.cb.toUpperCase())+'</tspan> narastająco od początku sesji (prawa oś; call +, put −) · teraz <tspan fill="'+lc+'" font-weight="700">'+flsg(cum[cum.length-1],0)+'</tspan> ('+flhm(m[m.length-1])+' PL)</text>';
+ g+='<rect x="'+L+'" y="'+T1+'" width="'+(R-L)+'" height="'+H1+'" fill="none" stroke="'+col.line+'"/><rect x="'+L+'" y="'+T2+'" width="'+(R-L)+'" height="'+H2+'" fill="none" stroke="'+col.line+'"/>';
+ for(let mm=Math.ceil(s0/30)*30;mm<=s1;mm+=(f>1?60:30))g+='<line x1="'+x(mm).toFixed(1)+'" x2="'+x(mm).toFixed(1)+'" y1="'+T1+'" y2="'+(T2+H2)+'" stroke="'+col.line+'" stroke-dasharray="2 4" opacity=".6"/><text x="'+x(mm).toFixed(1)+'" y="'+(T2+H2+16)+'" text-anchor="middle" font-size="'+fs(10.5)+'" fill="'+col.mut+'" '+Mo+'>'+flhm(mm)+'</text>';
+ flCumTicks(plo,phi,5).forEach(v=>{if(v>=plo&&v<=phi)g+='<line x1="'+L+'" x2="'+R+'" y1="'+yp(v).toFixed(1)+'" y2="'+yp(v).toFixed(1)+'" stroke="'+col.line+'" opacity=".45"/><text x="'+(L-6)+'" y="'+(yp(v)+3.5).toFixed(1)+'" text-anchor="end" font-size="'+fs(10.5)+'" fill="'+col.ink+'" '+Mo+'>'+fmt(v,0)+'</text>'});
+ flCumTicks(clo,chi,5).forEach(v=>{if(v>=clo&&v<=chi)g+='<text x="'+(R+6)+'" y="'+(yc(v)+3.5).toFixed(1)+'" font-size="'+fs(10.5)+'" fill="'+lc+'" '+Mo+'>'+o5k(v)+'</text>'});
+ g+='<line x1="'+L+'" x2="'+R+'" y1="'+yc(0).toFixed(1)+'" y2="'+yc(0).toFixed(1)+'" stroke="'+col.mut+'" stroke-dasharray="5 3"/>';
+ const path=(a,fy)=>a.map((v,i)=>v==null?'':((i&&a[i-1]!=null?'L':'M')+x(m[i]).toFixed(1)+' '+fy(v).toFixed(1))).join('');
+ g+='<path d="'+path(px,yp)+'" fill="none" stroke="'+col.ink+'" stroke-width="1.4" stroke-linejoin="round"/><path d="'+path(cum,yc)+'" fill="none" stroke="'+lc+'" stroke-width="2.2" stroke-linejoin="round"/>';
+ const bw=Math.max(1,(R-L)/(s1-s0)*.85);net.forEach((v,i)=>{if(i&&v)g+='<rect x="'+(x(m[i])-bw/2).toFixed(1)+'" y="'+Math.min(yb(0),yb(v)).toFixed(1)+'" width="'+bw.toFixed(1)+'" height="'+Math.abs(yb(v)-yb(0)).toFixed(1)+'" fill="'+(v>0?col.up:col.dn)+'"/>'});
+ g+='<line x1="'+L+'" x2="'+R+'" y1="'+yb(0).toFixed(1)+'" y2="'+yb(0).toFixed(1)+'" stroke="'+col.mut+'"/><text x="'+(L-6)+'" y="'+(T2+10*f).toFixed(1)+'" text-anchor="end" font-size="'+fs(10)+'" fill="'+col.mut+'" '+Mo+'>+'+o5k(mx)+'</text><text x="'+(L-6)+'" y="'+(T2+H2-3).toFixed(1)+'" text-anchor="end" font-size="'+fs(10)+'" fill="'+col.mut+'" '+Mo+'>−'+o5k(mx)+'</text>';
+ g+='<text x="'+L+'" y="'+(T2-8)+'" font-size="'+fs(11)+'" fill="'+col.mut+'" '+F+'>netto w minucie (<tspan fill="'+col.up+'">call +</tspan>, <tspan fill="'+col.dn+'">put −</tspan>)</text>';
+ FL.cg={L,R,T1,H1,T2,H2,s0,s1,m,px,cum,net,lc,W,x,yp,yc};
+ const tg=(a,k,n)=>'<button type="button" class="o5b" data-'+a+'="'+k+'" aria-pressed="'+(FL[a==='cm'?'cm':'cb']===k)+'">'+n+'</button>',sk=Cm.skip||{};
+ return head+'<div class="flbar"><div class="o5ch" role="group" aria-label="Wariant serii">'+tg('cm','w','ważone deltą')+tg('cm','v','sam wolumen')+'</div><div class="o5ch" role="group" aria-label="Koszyk delty">'+
+  [['all','wszystkie'],['atm','ATM |Δ| 0,4–0,6'],['otm','OTM |Δ| < 0,4'],['itm','ITM |Δ| > 0,6']].map(([k,n])=>tg('cb',k,n)).join('')+'</div></div>'+
+  '<div class="flw"><svg class="o5svg" id="cvm" viewBox="0 0 '+W+' '+H+'" style="width:100%;height:auto;display:block" role="img" aria-label="Narastająca delta wolumenu co minutę i cena US500">'+g+'</svg><div class="flt" id="cvt"></div></div>'+
+  '<p class="note"><b>Narastająca delta wolumenu co minutę</b> = suma po strike’ach z dV call·|Δ call| − dV put·|Δ put| od początku sesji (call +, put −); „sam wolumen” = dV call − dV put bez ważenia. Koszyki wg |Δ| danej opcji: ATM 0,4–0,6, OTM &lt; 0,4, ITM &gt; 0,6. dV = przyrost wolumenu strike’a między kolejnymi minutami footprintu ttechou, delta Blacka-Scholesa z IV zrzutów OE (co 15 min). Pominięte minuty powrotu strike’a do okna 24 strike’ów ('+fmt(sk.n||0,0)+' min, '+fmt(sk.vol||0,0)+' kontraktów) i pierwsze pojawienia się strike’ów ('+fmt(sk.first_n||0,0)+'). Wygenerowano '+J.gen.slice(11,16)+' PL, ostatnia minuta '+flhm(m[m.length-1])+' PL. <b>Wolumen nie mówi, kto kupował, a kto sprzedawał</b> – „call +” i „put −” to strona kontraktu, nie kierunek zlecenia. To opis przepływu, nie sygnał.</p></div>'}
+function flCumBind(w){w.querySelectorAll('[data-cm]').forEach(b=>b.onclick=()=>{FL.cm=b.dataset.cm;O5_UPD()});w.querySelectorAll('[data-cb]').forEach(b=>b.onclick=()=>{FL.cb=b.dataset.cb;O5_UPD()});
+ const G=FL.cg,sv=$('cvm'),tp=$('cvt');if(!G||!sv||!tp)return;let hl=null;const off=()=>{tp.style.display='none';if(hl){hl.remove();hl=null}};
+ sv.onmousemove=e=>{const pt=sv.createSVGPoint();pt.x=e.clientX;pt.y=e.clientY;const q=pt.matrixTransform(sv.getScreenCTM().inverse());if(q.x<G.L||q.x>G.R){off();return}
+  const mm=G.s0+(q.x-G.L)/(G.R-G.L)*(G.s1-G.s0);let i=0;for(let k=1;k<G.m.length;k++)if(Math.abs(G.m[k]-mm)<Math.abs(G.m[i]-mm))i=k;if(Math.abs(G.m[i]-mm)>3){off();return}
+  tp.innerHTML='<b>'+flhm(G.m[i])+' PL</b>'+(G.px[i]!=null?' · US500 <b>'+fmt(G.px[i],1)+'</b>':'')+'<br>narastająco <b style="color:'+G.lc+'">'+flsg(G.cum[i],0)+'</b><br>netto w minucie <b>'+flsg(G.net[i],0)+'</b>';
+  const wr=sv.parentNode.getBoundingClientRect();tp.style.display='block';let Lx=e.clientX-wr.left+14;if(Lx+tp.offsetWidth>wr.width)Lx=e.clientX-wr.left-tp.offsetWidth-14;tp.style.left=Lx+'px';tp.style.top=(e.clientY-wr.top+12)+'px';
+  if(!hl){hl=document.createElementNS('http://www.w3.org/2000/svg','line');hl.setAttribute('stroke',getComputedStyle(document.documentElement).getPropertyValue('--muted')||'#999');hl.setAttribute('stroke-dasharray','3 3');hl.setAttribute('pointer-events','none');sv.appendChild(hl)}
+  const X=G.x(G.m[i]);hl.setAttribute('x1',X);hl.setAttribute('x2',X);hl.setAttribute('y1',G.T1);hl.setAttribute('y2',G.T2+G.H2)};
+ sv.onmouseleave=off}
+function o5dv(d,o,w){FL_POLL();if(o.dvol||o.demo){o5dv_h(d,o,w);w.insertAdjacentHTML('beforeend',flCumHtml(w))}
+ else w.innerHTML='<p class="o5h">Części godzinowej (koszyki delty × godziny i narastająca delta godzinowa) brak – brak eksportu wolumenu z Barcharta. Poniżej panel minutowy z footprintu ttechou.</p>'+flCumHtml(w);
+ flCumBind(w)}
 // ---------- Delta wolumenu: koszyki delty × godziny + narastająca delta wolumenu (call +, put −)
-function o5dv(d,o,w){const X=o.dvol||(o.demo&&Object.assign({sim:true,slots:o.demo.slots,buckets:o.demo.buckets,sess:o.demo.sess},{ser:o.demo.dvol}));if(!X){w.innerHTML='<p class="o5h">Brak danych.</p>';return}
+function o5dv_h(d,o,w){const X=o.dvol||(o.demo&&Object.assign({sim:true,slots:o.demo.slots,buckets:o.demo.buckets,sess:o.demo.sess},{ser:o.demo.dvol}));if(!X){w.innerHTML='<p class="o5h">Brak danych.</p>';return}
  const ser=X.ser||X.series,E=Object.keys(ser).sort(),keys=[...E,'sum'];if(!keys.includes(O5.dvs))O5.dvs='sum';const col=o5col(),NS=X.slots.length,NB=X.buckets.length;
  const pick=k=>{if(k!=='sum')return ser[k];const z={grid:[...Array(NB)].map(()=>Array(NS).fill(0)),dc:Array(NS).fill(0),dp:Array(NS).fill(0)};E.forEach(e=>{const s=ser[e];s.grid.forEach((r,b)=>r.forEach((v,h)=>z.grid[b][h]+=v));s.dc.forEach((v,h)=>{z.dc[h]+=v;z.dp[h]+=s.dp[h]})});return z},S=pick(O5.dvs);
  let h=o5simBan(X)+o5chips(o,keys,O5.dvs,'dv');

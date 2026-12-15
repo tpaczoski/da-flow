@@ -8,6 +8,7 @@
       strike poza 24-oknem = ostatnia znana wartość (bez zaglądania w przyszłość), reguła przejścia jak wyżej,
   * vol×delta (dodane 15.12.2026): flip z wolumenu footprintu ważonego |deltą| opcji (wolumen call·|Δcall| − wolumen put·|Δput|; delta Blacka-Scholesa z IV zrzutów OE – ffill do ostatniego zrzutu, strike spoza okna = IV najbliższego strike'a; cena SPX z footprintu danej minuty; T do 16:00 ET) – ta sama formuła co badania/backtest_flip_opcji/delta_series.py wariant „a” (przejście − → +, szum 2%, najbliższe cenie),
   * uderzenia wolumenu (dodane 15.12.2026): przyrosty wolumenu strike'ów w oknach 5 min, osobno call/put, liczone przyczynowo (mediana strike'a ×3 i górne 2% przyrostów – tylko z danych do danej chwili), patrz vol_spikes(),
+  * narastająca delta wolumenu co minutę (dodane 15.12.2026): Σ po strike'ach dV_call·|Δc| − dV_put·|Δp| (i sam wolumen, koszyki ATM/OTM/ITM), patrz cum_vxd(),
   * minutowych świec US500 (site/live/US500_live.json, zapasowo flex_live/store/US500_<D>.json).
 Oś: US500 = strike SPX + baza (mediana: zamknięcie M1 US500 kończącej się o czasie zrzutu − SPX zrzutu).
 Tylko odczyt źródeł + zapis pliku --out. Footprint: format surowy z API ({data, strikeSummary}) albo kompaktowy z fetch_footprint_flipy.js ({fmt:'fp1', K, m:[[t,price,[c...],[p...]]]}).
@@ -175,6 +176,50 @@ def vol_spikes(fp_mins, snaps, close_ny, U, mult=3.0, top=0.02, min_nz=5, min_po
     return {'p': {'mult': mult, 'top': top, 'min_nz': min_nz, 'min_pool': min_pool, 'step': 5},
             's': res, 'thr': [None if x is None else int(round(x)) for x in thr_last]}
 
+def cum_vxd(fp_mins, snaps, close_ny, atm=(0.4, 0.6)):
+    """narastająca delta wolumenu co minutę (dodane 15.12.2026): w minucie i suma po strike'ach z dV_call·|Δc| − dV_put·|Δp| (wariant 'w') oraz dV_call − dV_put ('v'),
+    narastająco od pierwszej minuty footprintu; dodatkowo koszyki wg |Δ| danej strony: ATM (atm[0]..atm[1]), OTM (< atm[0]), ITM (> atm[1]) – klucze w_atm, w_otm, w_itm, v_atm, v_otm, v_itm.
+    dV = przyrost narastającego wolumenu strike'a względem poprzedniej minuty, tylko gdy strike jest widoczny w obu minutach (ujemny → 0); minuta powrotu strike'a do okna 24 strike'ów po przerwie
+    i pierwsze pojawienie się strike'a są pomijane (zliczane w 'skip'). Delta BS z IV ostatniego zrzutu OE ≤ minuty (jak vxd_series). Zwraca {'m': [minuty PL], 's': {klucz: [narastająco, int]}, 'skip': {...}, 'p': {...}} albo None."""
+    rows = [(t, spx, vis, mpl(t)) for t, spx, vis in fp_mins]
+    n = len(rows)
+    if n < 2: return None
+    ivs = []
+    for s in snaps:
+        m = {float(x['strike']): (x.get('call_iv') or None, x.get('put_iv') or None) for x in s['strikes']}
+        if any(a or b for a, b in m.values()): ivs.append((dt.datetime.fromisoformat(s['dateTime'].replace('Z', '+00:00')), m))
+    if not ivs: return None
+    ivs.sort(key=lambda z: z[0])
+    keys = ('w', 'v', 'w_atm', 'w_otm', 'w_itm', 'v_atm', 'v_otm', 'v_itm')
+    cum = {k: [0.0] * n for k in keys}; run = dict.fromkeys(keys, 0.0)
+    skip = dict(n=0, vol=0.0, first_n=0, first_vol=0.0)
+    last = dict(rows[0][2]); seen = set(rows[0][2])
+    for i in range(1, n):
+        t, spx, c, _ = rows[i]; p = rows[i - 1][2]
+        ivm = ivk = None; T = None
+        for k, cv in c.items():
+            if k in p:
+                dvc = max(0.0, cv[0] - p[k][0]); dvp = max(0.0, cv[1] - p[k][1])
+                if dvc == 0 and dvp == 0: continue
+                if ivm is None:
+                    ii = max([j for j, (ts, _) in enumerate(ivs) if ts <= t] or [0]); ivm = ivs[ii][1]; ivk = sorted(ivm)
+                    T = max(1.0, (close_ny - t).total_seconds() / 60) / 525600
+                j = min(range(len(ivk)), key=lambda q: abs(ivk[q] - k)); civ, piv = ivm[ivk[j]]; civ = civ or piv; piv = piv or civ
+                dc, _ = greeks(float(spx), k, civ, T, True) if spx is not None else (0.0, 0.0); dp, _ = greeks(float(spx), k, piv, T, False) if spx is not None else (0.0, 0.0)
+                for dv, dl, sg in ((dvc, abs(dc), 1), (dvp, abs(dp), -1)):
+                    if dv == 0: continue
+                    b = 'atm' if atm[0] <= dl <= atm[1] else ('otm' if dl < atm[0] else 'itm')
+                    run['w'] += sg * dv * dl; run['v'] += sg * dv; run['w_' + b] += sg * dv * dl; run['v_' + b] += sg * dv
+            elif k in seen:
+                skip['n'] += 1; skip['vol'] += sum(max(0.0, cv[s] - last[k][s]) for s in (0, 1))
+            else:
+                skip['first_n'] += 1; skip['first_vol'] += cv[0] + cv[1]
+        seen |= set(c); last.update(c)
+        for k in keys: cum[k][i] = run[k]
+    return {'m': [r_[3] for r_ in rows], 's': {k: [int(round(v)) for v in cum[k]] for k in keys},
+            'skip': {'n': skip['n'], 'vol': int(round(skip['vol'])), 'first_n': skip['first_n'], 'first_vol': int(round(skip['first_vol']))},
+            'p': {'atm': list(atm)}}
+
 def crossings(series, price_by_m):
     """series: [(m, flip|None)] (wartość obowiązuje od m do następnego punktu); price_by_m: {m: close}. Przecięcie = zmiana znaku (cena − flip) przy tym samym, znanym flipie."""
     if not series: return []
@@ -226,7 +271,7 @@ def main():
         idx = {k: i for i, k in enumerate(K)}; row = lambda arr, sc, nd: [None if k not in idx else round(arr[idx[k]] * sc, nd) for k in Kall]
         maps['oe_t'].append(m); maps['vol'].append(row(net, 1, 0)); maps['gam'].append(row(gn, 1e3, 3)); maps['gex'].append(row(gx, 1e-6, 1))
     # --- footprint: flip wolumenu co minutę
-    fp_path = a.footprint or os.path.join(a.raw_dir, 'footprint_%s.json' % D); fp_vol = []; fp_meta = None; fp_map = None; vxd = []; vxd_map = None; vxd_spikes = None
+    fp_path = a.footprint or os.path.join(a.raw_dir, 'footprint_%s.json' % D); fp_vol = []; fp_meta = None; fp_map = None; vxd = []; vxd_map = None; vxd_spikes = None; cumvxd = None
     if fp_path and os.path.exists(fp_path):
         try:
             FK, mins, fetched = load_fp(fp_path); last = {}
@@ -247,6 +292,8 @@ def main():
             except Exception as e: print('gen_flipy: mapa vol×delta pominięta: %s' % e, file=sys.stderr)
             try: vxd_spikes = vol_spikes(mins, snaps, close_ny, U)   # uderzenia wolumenu (przyczynowo, okna 5 min) – błąd nie psuje reszty
             except Exception as e: print('gen_flipy: uderzenia wolumenu pominięte: %s' % e, file=sys.stderr)
+            try: cumvxd = cum_vxd(mins, snaps, close_ny)   # narastająca delta wolumenu co minutę (panel w oknie Delta wolumenu) – błąd nie psuje reszty
+            except Exception as e: print('gen_flipy: narastająca delta wolumenu pominięta: %s' % e, file=sys.stderr)
             fk = sorted({k for z in fmap_z for k in z})
             fp_map = {'t': fmap_t, 'K': [U(k) for k in fk], 'z': [[z.get(k) for k in fk] for z in fmap_z]}
             fp_meta = dict(file=os.path.basename(fp_path), n=len(mins), first_pl=mins[0][0].astimezone(WA).strftime('%H:%M') if mins else None,
@@ -270,7 +317,7 @@ def main():
                sess=[open_pl, close_pl], price=[[m, round(price[m], 1)] for m in pm],
                vol_fp=fp_vol, vxd=vxd, vol_oe=oe_vol, gam=gam, gex=gex, win=win, cross=cr,
                now=dict(m=lastm, price=P, vol=now(vol_mix, 'footprint' if fp_vol and vol_mix and vol_mix[-1] in fp_vol else 'OE'), gam=now(gam, 'OE'), gex=now(gex, 'OE'), vxd=now(vxd, 'footprint×Δ')),
-               maps=maps, fp_map=fp_map, vxd_map=vxd_map, vxd_spikes=vxd_spikes,
+               maps=maps, fp_map=fp_map, vxd_map=vxd_map, vxd_spikes=vxd_spikes, cumvxd=cumvxd,
                src=dict(oe=dict(n=len(snaps), last_pl=tl.astimezone(WA).strftime('%H:%M'), dir=a.raw_dir.replace('/workspace/raporty/', '')), fp=fp_meta,
                         bars=dict(file=(bars_src or '').replace('/workspace/raporty/', ''), last_pl=(max(by_end).astimezone(WA).strftime('%H:%M') if by_end else None))))
     os.makedirs(os.path.dirname(out_path), exist_ok=True)
@@ -281,7 +328,7 @@ def main():
             os.makedirs(arch_dir, exist_ok=True)
             arch_path = os.path.join(arch_dir, 'vxd_map_%s.json' % D)
             arch = dict(day=D, gen=res.get('gen'), vxd_map=res['vxd_map'])
-            for k in ('vxd', 'cross', 'now', 'price', 'sess', 'axis', 'basis', 'win', 'src', 'vxd_spikes'):
+            for k in ('vxd', 'cross', 'now', 'price', 'sess', 'axis', 'basis', 'win', 'src', 'vxd_spikes', 'cumvxd'):
                 if k in res: arch[k] = res[k]
             atmp = arch_path + '.%d.tmp' % os.getpid()
             with open(atmp, 'w') as f: json.dump(arch, f, separators=(',', ':'), ensure_ascii=False)
