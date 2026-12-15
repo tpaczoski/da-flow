@@ -74,7 +74,7 @@ footer{font-size:12px;color:var(--muted);margin-top:18px;border-top:1px solid va
 .emstrip .sb{position:relative;height:10px;background:var(--chip);border-radius:5px}.emstrip .sb s{position:absolute;top:0;bottom:0;left:50%;width:1px;background:var(--muted)}.emstrip .sb i{position:absolute;top:-3px;width:3px;height:16px;border-radius:2px;background:var(--ink)}.emstrip .sb u{position:absolute;top:13px;font:10px var(--mono);color:var(--muted);text-decoration:none}
 @media (max-width:760px){.emstrip{grid-template-columns:1fr}}
 .emc .note{font-size:11.5px;color:var(--muted);margin:8px 0 0;max-width:110ch}</style><style id="flip-css">/* FLIPY_OPCJI v1 (podgląd) – karta „Flipy · vol / γ / GEX” w oknie opcji */
-:root{--flvol:#0369A1;--flgam:#B45309;--flgex:#7C3AED}@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){--flvol:#38BDF8;--flgam:#FBBF24;--flgex:#C084FC}}:root[data-theme="dark"],:root[data-theme="black"]{--flvol:#38BDF8;--flgam:#FBBF24;--flgex:#C084FC}
+:root{--flvol:#0369A1;--flgam:#B45309;--flgex:#7C3AED;--flvxd:#BE185D}@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){--flvol:#38BDF8;--flgam:#FBBF24;--flgex:#C084FC;--flvxd:#F472B6}}:root[data-theme="dark"],:root[data-theme="black"]{--flvol:#38BDF8;--flgam:#FBBF24;--flgex:#C084FC;--flvxd:#F472B6}
 .flc .emx{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:8px;margin:2px 0 8px}.flc .emx div{border:1px solid var(--line);border-radius:7px;padding:7px 10px;display:grid;gap:2px;border-left-width:4px}
 .flc .emx span{font-size:10.5px;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);font-weight:700}.flc .emx b{font:600 15px var(--mono);font-variant-numeric:tabular-nums}.flc .emx i{font-style:normal;font-size:11px;color:var(--muted)}
 .flc .emx em{font-style:normal;font:600 12px var(--mono)}
@@ -96,13 +96,13 @@ function D() { return OPTSEL || {snaps: [{cut: '', price: 0}], em: null, opt5: n
 <script id="flip-js">
 // FLIPY_OPCJI v1 (podgląd) – karta „Flipy · vol / γ / GEX”: flip wolumenu (footprint ttechou co 1 min / OE co 15 min), punkt 0 gammy netto i flip GEX (OE) na tle US500.
 // Dane: data/flipy_opcji.json (gen_flipy.py) – pobierane leniwie po otwarciu karty, potem co 60 s.
-const FL={on:{vol:true,gam:true,gex:true,oe:false,win:true},map:'',gen:null,busy:false};
+const FL={on:{vol:true,vxd:true,gam:true,gex:true,oe:false,win:true},map:'',gen:null,busy:false};
 function FL_POLL(){if(window.__flp)return;window.__flp=1;
  const go=()=>fetch('data/flipy_opcji.json?t='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.json():null).then(j=>{window.FLIPY_ERR=j?null:'brak pliku data/flipy_opcji.json';if(j&&j.gen!==FL.gen){FL.gen=j.gen;window.FLIPY=j}if(O5.tab==='flip')O5_UPD()}).catch(e=>{window.FLIPY_ERR=String(e);if(O5.tab==='flip')O5_UPD()});
  go();setInterval(go,60000)}
 const flhm=m=>m==null?'–':String(Math.floor(m/60)).padStart(2,'0')+':'+String(m%60).padStart(2,'0');
 const flsg=(v,k)=>v==null?'–':(v>=0?'+':'−')+fmt(Math.abs(v),k==null?1:k);
-function flcols(){const c=o5col();return {...c,vol:css('--flvol')||c.navy,gam:css('--flgam')||c.gold,gex:css('--flgex')||c.em}}
+function flcols(){const c=o5col();return {...c,vol:css('--flvol')||c.navy,gam:css('--flgam')||c.gold,gex:css('--flgex')||c.em,vxd:css('--flvxd')||'#F472B6'}}
 function flAt(series,m){let v=null,ok=false;for(const p of series){if(p[0]<=m){v=p[1];ok=true}else break}return ok?v:null}
 function o5flip(d,o,w){FL_POLL();const cw=w.clientWidth||1200;FL.W=cw<760?Math.max(600,Math.round(cw*1.45)):1240;FL.fs=cw<760?1.45:1;const J=window.FLIPY,day=(window.DAF&&window.DAF.day)||'';
  const sb=$('emsub');
@@ -118,14 +118,15 @@ function o5flip(d,o,w){FL_POLL();const cw=w.clientWidth||1200;FL.W=cw<760?Math.m
  let h='<div class="flc"><div class="emx">'+
   '<div style="border-left-color:'+c.ink+'"><span>US500 · '+flhm(N.m)+' PL</span><b>'+fmt(P,1)+'</b><i>okno strike\'ów OE '+fmt(wl[1],0)+'–'+fmt(wl[2],0)+' ('+flhm(wl[0])+')</i><i>oś: US500 = SPX '+flsg(J.basis,2)+'</i></div>'+
   card('vol','Flip wolumenu opcji',c.vol,N.vol,(N.vol.src==='footprint'?'co minutę · footprint ttechou · '+flhm(N.vol.m):'co 15 min · OE · '+flhm(N.vol.m)))+
+  (J.vxd&&N.vxd?card('vxd','Flip vol × delta',c.vxd,N.vxd,'wolumen×|Δ BS| call − put · footprint · '+flhm(N.vxd.m)+(N.vxd.stale?' <b style="font:600 11px var(--sans);color:'+c.dn+'">⚠ teraz brak zmiany znaku w oknie – ostatni znany '+flhm(N.vxd.m)+'</b>':'')):'')+
   card('gam','Punkt 0 gammy netto',c.gam,N.gam,'Γ·OI call − put · OE '+flhm(N.gam.m)+' '+stale(N.gam,wl[5]))+
   card('gex','Flip GEX (gamma flip)',c.gex,N.gex,'zero GEX z OI (DA Flow) · OE '+flhm(N.gex.m)+' '+stale(N.gex,wl[4]))+'</div>';
  const tg=(k,nm,col,dash)=>'<button type="button" class="o5b" data-fl="'+k+'" aria-pressed="'+FL.on[k]+'"><i class="sw" style="background:'+col+(dash?';background:repeating-linear-gradient(90deg,'+col+' 0 4px,transparent 4px 7px)':'')+'"></i>'+nm+'</button>';
- h+='<div class="flbar"><div class="o5ch" role="group" aria-label="Linie">'+tg('vol','flip wolumenu',c.vol)+tg('gam','punkt 0 gammy',c.gam)+tg('gex','flip GEX',c.gex)+tg('oe','flip wol. z OE (15 min)',c.vol,1)+tg('win',"okno strike'ów",c.mut)+'</div>'+
+ h+='<div class="flbar"><div class="o5ch" role="group" aria-label="Linie">'+tg('vol','flip wolumenu',c.vol)+(J.vxd?tg('vxd','flip vol×delta',c.vxd):'')+tg('gam','punkt 0 gammy',c.gam)+tg('gex','flip GEX',c.gex)+tg('oe','flip wol. z OE (15 min)',c.vol,1)+tg('win',"okno strike'ów",c.mut)+'</div>'+
   '<div class="o5ch" role="group" aria-label="Mapa netto per strike"><small style="align-self:center">mapa netto per strike:</small>'+[['','brak'],['vol','wolumen'],['gam','gamma'],['gex','GEX']].map(([k,n])=>'<button type="button" class="o5b" data-fm="'+k+'" aria-pressed="'+(FL.map===k)+'">'+n+'</button>').join('')+'</div></div>';
  h+='<div class="flw"><svg class="o5svg" id="flsvg" viewBox="0 0 '+FL.W+' '+flH()+'" role="img" aria-label="Flipy opcji na tle ceny US500">'+flSvg(J,c)+'</svg><div class="flt" id="flt"></div></div>';
  h+='<p class="note"><b>Jak czytać:</b> flip wolumenu = strike, na którym dzisiejszy obrót przechodzi z przewagi putów (pod nim) na przewagę calli (nad nim); punkt 0 gammy = to samo dla gammy netto z OI (Γ·OI call − Γ·OI put); flip GEX = poziom, gdzie suma GEX z OI liczona od dołu zmienia znak (definicja DA Flow). Trójkąty: ▲ cena przecina poziom w górę, ▼ w dół. '+
-  '<b>Źródła:</b> footprint ttechou co 1 min ('+(J.src.fp?J.src.fp.n+' min, '+J.src.fp.first_pl+'–'+J.src.fp.last_pl:'brak – linia z OE')+'), zrzuty Option Edge 0DTE co 15 min ('+J.src.oe.n+', ostatni '+J.src.oe.last_pl+' PL, publikacja z opóźnieniem ~15 min), świece US500 M1. '+
+  '<b>Flip vol × delta</b> (linia przerywana, kropki = minuty z flipem) = ten sam flip wolumenu, ale wolumen każdego strike’a ważony deltą opcji: Σ wolumen call·|Δ call| − wolumen put·|Δ put| (narastająco od otwarcia), przejście − → + jak w flipie wolumenu; delta = Black-Scholes z IV zrzutu OE (ostatni zrzut, strike spoza okna = IV najbliższego), cena SPX z footprintu danej minuty. Ważenie deltą wygasza dalekie skrzydła, więc profil często <b>nie zmienia znaku</b> – wtedy linii nie ma (przerwa), a w kafelku widać ostatni znany poziom. <b>Źródła:</b> footprint ttechou co 1 min ('+(J.src.fp?J.src.fp.n+' min, '+J.src.fp.first_pl+'–'+J.src.fp.last_pl:'brak – linia z OE')+'), zrzuty Option Edge 0DTE co 15 min ('+J.src.oe.n+', ostatni '+J.src.oe.last_pl+' PL, publikacja z opóźnieniem ~15 min), świece US500 M1. '+
   '<b>Ograniczenia:</b> dane są tylko dla 24 strike\'ów wokół ceny – poziom spoza okna = przerwa w linii (gamma, GEX); w footprincie strike spoza okna trzyma ostatnią znaną wartość. Gamma i GEX są z modelu Blacka-Scholesa z IV zrzutu (OE nie podaje greków), wolumen nie mówi, kto kupował, a kto sprzedawał. Wygenerowano '+J.gen.slice(11,16)+' PL.</p></div>';
  w.innerHTML=h;
  w.querySelectorAll('[data-fl]').forEach(b=>b.onclick=()=>{FL.on[b.dataset.fl]=!FL.on[b.dataset.fl];O5_UPD()});
@@ -134,7 +135,7 @@ function o5flip(d,o,w){FL_POLL();const cw=w.clientWidth||1200;FL.W=cw<760?Math.m
 function flH(){const f=FL.fs||1;return Math.round((FL.W<1240?330:360)+24+(FL.W<1240?104:46)*f+(FL.map?(FL.W<1240?360:330):0))}
 function flGeom(J){const f=FL.fs||1,s0=J.sess[0],s1=J.sess[1],L=Math.round(50*f),R=(FL.W||1240)-Math.round(112*f),T=24,H=FL.W<1240?330:360;
  let lo=1e9,hi=-1e9;const acc=v=>{if(v!=null){lo=Math.min(lo,v);hi=Math.max(hi,v)}};
- J.price.forEach(p=>acc(p[1]));if(FL.on.vol)J.vol_fp.forEach(p=>acc(p[1]));if(FL.on.oe||!J.vol_fp.length)J.vol_oe.forEach(p=>acc(p[1]));if(FL.on.gam)J.gam.forEach(p=>acc(p[1]));if(FL.on.gex)J.gex.forEach(p=>acc(p[1]));
+ J.price.forEach(p=>acc(p[1]));if(FL.on.vol)J.vol_fp.forEach(p=>acc(p[1]));if(FL.on.vxd&&J.vxd)J.vxd.forEach(p=>acc(p[1]));if(FL.on.oe||!J.vol_fp.length)J.vol_oe.forEach(p=>acc(p[1]));if(FL.on.gam)J.gam.forEach(p=>acc(p[1]));if(FL.on.gex)J.gex.forEach(p=>acc(p[1]));
  const pad=Math.max(4,(hi-lo)*0.05);lo-=pad;hi+=pad;
  const x=m=>L+(m-s0)/(s1-s0)*(R-L),y=v=>T+(hi-v)/(hi-lo)*H;return {s0,s1,L,R,T,H,lo,hi,x,y,f}}
 function flSteps(series,G,endM){let d='';for(let i=0;i<series.length;i++){const [m,v]=series[i];if(v==null)continue;const m1=i+1<series.length?series[i+1][0]:Math.min(m+15,endM);if(m1<=m)continue;
@@ -151,19 +152,20 @@ function flSvg(J,c){const G=flGeom(J),F=O5F,M=O5M,endM=J.now.m||J.sess[1];let g=
   g+='<rect x="'+G.x(w[0]).toFixed(1)+'" y="'+G.y(a).toFixed(1)+'" width="'+(G.x(m1)-G.x(w[0])).toFixed(1)+'" height="'+(G.y(b)-G.y(a)).toFixed(1)+'" fill="'+c.mut+'" opacity=".07"/>'})}
  // cena
  g+='<path d="'+flLine(J.price,G)+'" fill="none" stroke="'+c.ink+'" stroke-width="1.5" stroke-linejoin="round"/>';
- const ser={vol:J.vol_fp.length?['line',J.vol_fp]:['step',J.vol_oe],gam:['step',J.gam],gex:['step',J.gex]};
+ const ser={vol:J.vol_fp.length?['line',J.vol_fp]:['step',J.vol_oe],vxd:['line',J.vxd||[]],gam:['step',J.gam],gex:['step',J.gex]};
  if(FL.on.oe&&J.vol_fp.length)g+='<path d="'+flSteps(J.vol_oe,G,endM)+'" fill="none" stroke="'+c.vol+'" stroke-width="1.4" stroke-dasharray="5 4" opacity=".85"/>';
- for(const k of ['gex','gam','vol']){if(!FL.on[k])continue;const [t,s]=ser[k];g+='<path d="'+(t==='line'?flLine(s,G):flSteps(s,G,endM))+'" fill="none" stroke="'+c[k]+'" stroke-width="'+(k==='vol'?2.2:2.4)+'" stroke-linejoin="round"/>';
-  J.cross[k].forEach(([m,p,z,dir])=>{const X=G.x(m),Y=G.y(z),s=6;g+='<path d="'+(dir>0?'M'+X+' '+(Y-s)+'L'+(X+s)+' '+(Y+s*0.8)+'L'+(X-s)+' '+(Y+s*0.8)+'Z':'M'+X+' '+(Y+s)+'L'+(X+s)+' '+(Y-s*0.8)+'L'+(X-s)+' '+(Y-s*0.8)+'Z')+'" fill="'+(dir>0?c.up:c.dn)+'" stroke="'+c[k]+'" stroke-width="1.3"><title>'+flhm(m)+' cena '+fmt(p,1)+' przecina '+fmt(z,1)+(dir>0?' w górę':' w dół')+'</title></path>'})}
+ for(const k of ['gex','gam','vol','vxd']){if(!FL.on[k]||(k==='vxd'&&!J.vxd))continue;const [t,s]=ser[k];g+='<path d="'+(t==='line'?flLine(s,G):flSteps(s,G,endM))+'" fill="none" stroke="'+c[k]+'" stroke-width="'+(k==='vol'?2.2:2.4)+'" stroke-linejoin="round"'+(k==='vxd'?' stroke-dasharray="7 3"':'')+'/>';
+  if(k==='vxd')s.forEach(([m,v])=>{if(v!=null)g+='<circle cx="'+G.x(m).toFixed(1)+'" cy="'+G.y(v).toFixed(1)+'" r="2" fill="'+c.vxd+'"/>'});
+  (J.cross[k]||[]).forEach(([m,p,z,dir])=>{const X=G.x(m),Y=G.y(z),s=6;g+='<path d="'+(dir>0?'M'+X+' '+(Y-s)+'L'+(X+s)+' '+(Y+s*0.8)+'L'+(X-s)+' '+(Y+s*0.8)+'Z':'M'+X+' '+(Y+s)+'L'+(X+s)+' '+(Y-s*0.8)+'L'+(X-s)+' '+(Y-s*0.8)+'Z')+'" fill="'+(dir>0?c.up:c.dn)+'" stroke="'+c[k]+'" stroke-width="1.3"><title>'+flhm(m)+' cena '+fmt(p,1)+' przecina '+fmt(z,1)+(dir>0?' w górę':' w dół')+'</title></path>'})}
  // teraz + etykiety po prawej
  if(J.now.m){const X=G.x(J.now.m);g+='<line x1="'+X.toFixed(1)+'" x2="'+X.toFixed(1)+'" y1="'+G.T+'" y2="'+(G.T+G.H)+'" stroke="'+c.mut+'" stroke-dasharray="3 3"/>'}
  const lab=[];if(J.now.price!=null)lab.push([J.now.price,'US500 '+fmt(J.now.price,1),c.ink]);
- [['vol','wol.'],['gam','γ 0'],['gex','GEX']].forEach(([k,n])=>{const x=J.now[k];if(FL.on[k]&&x.v!=null)lab.push([x.v,n+' '+fmt(x.v,1)+(x.stale?' *':''),c[k]])});
+ [['vol','wol.'],['vxd','vol×Δ'],['gam','γ 0'],['gex','GEX']].forEach(([k,n])=>{const x=J.now[k];if(x&&FL.on[k]&&x.v!=null)lab.push([x.v,n+' '+fmt(x.v,1)+(x.stale?' *':''),c[k]])});
  lab.sort((a,b)=>b[0]-a[0]);let lastY=-99;lab.forEach(([v,t,col])=>{let Y=Math.max(G.y(v),lastY+15*G.f);lastY=Y;Y=Math.min(Y,G.T+G.H+4);
   g+='<line x1="'+G.R+'" x2="'+(G.R+6)+'" y1="'+G.y(v).toFixed(1)+'" y2="'+Y.toFixed(1)+'" stroke="'+col+'"/><text x="'+(G.R+8)+'" y="'+(Y+3.5).toFixed(1)+'" font-size="'+(11*(FL.fs||1)).toFixed(1)+'" fill="'+col+'" font-weight="600" '+M+'>'+t+'</text>'});
  // legenda
  let ly=G.T+G.H+34*G.f,lx=G.L;const li=(col,t,dash)=>{g+='<line x1="'+lx+'" x2="'+(lx+18)+'" y1="'+(ly-4)+'" y2="'+(ly-4)+'" stroke="'+col+'" stroke-width="2.4" '+(dash?'stroke-dasharray="5 4"':'')+'/><text x="'+(lx+23)+'" y="'+ly+'" font-size="'+(11*(FL.fs||1)).toFixed(1)+'" fill="'+c.mut+'" '+F+'>'+t+'</text>';lx+=t.length*6.1*G.f+44;if(lx>G.R-120){lx=G.L;ly+=16*G.f}};
- li(c.ink,'US500 (M1)');li(c.vol,J.vol_fp.length?'flip wolumenu (footprint, co 1 min)':'flip wolumenu (OE, co 15 min)');if(FL.on.oe)li(c.vol,'flip wolumenu z OE (15 min)',1);li(c.gam,'punkt 0 gammy netto (OE)');li(c.gex,'flip GEX (OE)');
+ li(c.ink,'US500 (M1)');li(c.vol,J.vol_fp.length?'flip wolumenu (footprint, co 1 min)':'flip wolumenu (OE, co 15 min)');if(FL.on.oe)li(c.vol,'flip wolumenu z OE (15 min)',1);if(J.vxd&&FL.on.vxd)li(c.vxd,'flip vol×delta (footprint × Δ BS, co 1 min)',1);li(c.gam,'punkt 0 gammy netto (OE)');li(c.gex,'flip GEX (OE)');
  g+='<text x="'+lx+'" y="'+ly+'" font-size="'+(11*(FL.fs||1)).toFixed(1)+'" fill="'+c.mut+'" '+F+'>▲▼ przecięcia · cień = okno 24 strike\'ów OE · * poza oknem</text>';
  if(FL.map)g+=flMap(J,c,G);
  return g}
@@ -187,9 +189,9 @@ function flHover(J,c){const sv=$('flsvg'),tp=$('flt');if(!sv||!tp)return;const G
  sv.onmousemove=e=>{const pt=sv.createSVGPoint();pt.x=e.clientX;pt.y=e.clientY;const q=pt.matrixTransform(sv.getScreenCTM().inverse());
   if(q.x<G.L||q.x>G.R){tp.style.display='none';if(vl)vl.remove(),vl=null;return}
   const m=Math.round(G.s0+(q.x-G.L)/(G.R-G.L)*(G.s1-G.s0)),pr=flAt(J.price,m);if(pr==null||m>(J.now.m||9999)){tp.style.display='none';return}
-  const v={vol:flAt(J.vol_fp.length?J.vol_fp:J.vol_oe,m),gam:flAt(J.gam,m),gex:flAt(J.gex,m)};
+  const v={vol:flAt(J.vol_fp.length?J.vol_fp:J.vol_oe,m),vxd:J.vxd?flAt(J.vxd,m):null,gam:flAt(J.gam,m),gex:flAt(J.gex,m)};
   const row=(k,n)=>'<br><span style="color:'+c[k]+'">■</span> '+n+' <b>'+fmt(v[k],1)+'</b>'+(v[k]!=null?' · cena '+flsg(pr-v[k])+' pkt':' · poza oknem');
-  tp.innerHTML='<b>'+flhm(m)+' PL</b> · US500 <b>'+fmt(pr,1)+'</b>'+row('vol','flip wol.')+row('gam','punkt 0 γ')+row('gex','flip GEX');
+  tp.innerHTML='<b>'+flhm(m)+' PL</b> · US500 <b>'+fmt(pr,1)+'</b>'+row('vol','flip wol.')+(J.vxd?row('vxd','flip vol×Δ'):'')+row('gam','punkt 0 γ')+row('gex','flip GEX');
   const wr=sv.parentNode.getBoundingClientRect();tp.style.display='block';let L=e.clientX-wr.left+14;if(L+tp.offsetWidth>wr.width)L=e.clientX-wr.left-tp.offsetWidth-14;tp.style.left=L+'px';tp.style.top=(e.clientY-wr.top+12)+'px';
   if(!vl){vl=document.createElementNS('http://www.w3.org/2000/svg','line');vl.setAttribute('stroke',c.mut);vl.setAttribute('stroke-dasharray','2 2');sv.appendChild(vl)}
   const X=G.x(m);vl.setAttribute('x1',X);vl.setAttribute('x2',X);vl.setAttribute('y1',G.T);vl.setAttribute('y2',G.T+G.H)};

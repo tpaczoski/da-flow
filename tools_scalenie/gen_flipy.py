@@ -6,6 +6,7 @@
       - flip GEX (DA Flow)  : GEX z OI (Γ·OI·S², put ze znakiem −), suma narastająca od najniższego strike'a, pierwszy strike ze zmianą znaku (= em_live.analyse),
   * footprintu ttechou (/opcje-priv/api/options/footprint/<D>, co 1 min): flip wolumenu co minutę z accumulatedCall/PutVolume;
       strike poza 24-oknem = ostatnia znana wartość (bez zaglądania w przyszłość), reguła przejścia jak wyżej,
+  * vol×delta (dodane 15.12.2026): flip z wolumenu footprintu ważonego |deltą| opcji (wolumen call·|Δcall| − wolumen put·|Δput|; delta Blacka-Scholesa z IV zrzutów OE – ffill do ostatniego zrzutu, strike spoza okna = IV najbliższego strike'a; cena SPX z footprintu danej minuty; T do 16:00 ET) – ta sama formuła co badania/backtest_flip_opcji/delta_series.py wariant „a” (przejście − → +, szum 2%, najbliższe cenie),
   * minutowych świec US500 (site/live/US500_live.json, zapasowo flex_live/store/US500_<D>.json).
 Oś: US500 = strike SPX + baza (mediana: zamknięcie M1 US500 kończącej się o czasie zrzutu − SPX zrzutu).
 Tylko odczyt źródeł + zapis pliku --out. Footprint: format surowy z API ({data, strikeSummary}) albo kompaktowy z fetch_footprint_flipy.js ({fmt:'fp1', K, m:[[t,price,[c...],[p...]]]}).
@@ -81,6 +82,26 @@ def load_fp(path):
         out.append((dt.datetime.fromisoformat(k.replace('Z', '+00:00')), Dd[k].get('price'), vis))
     return K, out, None
 
+def vxd_series(fp_mins, snaps, close_ny, U, both=False):
+    """flip vol×delta co minutę (jak delta_series.series, wariant a: przejście − → +). fp_mins: [(t_utc, spx, {K:(call,put)} widoczne)]; zwraca [[m_PL, flip_US500|None]]. both=True: przecięcia w obu kierunkach (wariant a2)"""
+    ivs = []
+    for s in snaps:
+        m = {float(x['strike']): (x.get('call_iv') or None, x.get('put_iv') or None) for x in s['strikes']}
+        if any(a or b for a, b in m.values()): ivs.append((dt.datetime.fromisoformat(s['dateTime'].replace('Z', '+00:00')), m))
+    ivs.sort(key=lambda z: z[0]); out = []; lc = {}; lp = {}
+    for t, spx, vis in fp_mins:
+        for k, (c, p) in vis.items(): lc[k] = c; lp[k] = p
+        if spx is None or not lc or not ivs: out.append([mpl(t), None]); continue
+        i = max([j for j, (ts, _) in enumerate(ivs) if ts <= t] or [0]); ivm = ivs[i][1]; ivk = sorted(ivm)
+        T = max(1.0, (close_ny - t).total_seconds() / 60) / 525600; spx = float(spx); Ks = sorted(lc); V = []
+        for x in Ks:
+            j = min(range(len(ivk)), key=lambda q: abs(ivk[q] - x)); civ, piv = ivm[ivk[j]]; civ = civ or piv; piv = piv or civ
+            dc, _ = greeks(spx, x, civ, T, True); dp, _ = greeks(spx, x, piv, T, False)
+            V.append(lc[x] * abs(dc) - lp[x] * abs(dp))
+        z = cross_up(Ks, V) + (cross_up(Ks, [-v for v in V]) if both else [])
+        out.append([mpl(t), U(near(z, spx))])
+    return out
+
 def crossings(series, price_by_m):
     """series: [(m, flip|None)] (wartość obowiązuje od m do następnego punktu); price_by_m: {m: close}. Przecięcie = zmiana znaku (cena − flip) przy tym samym, znanym flipie."""
     if not series: return []
@@ -132,7 +153,7 @@ def main():
         idx = {k: i for i, k in enumerate(K)}; row = lambda arr, sc, nd: [None if k not in idx else round(arr[idx[k]] * sc, nd) for k in Kall]
         maps['oe_t'].append(m); maps['vol'].append(row(net, 1, 0)); maps['gam'].append(row(gn, 1e3, 3)); maps['gex'].append(row(gx, 1e-6, 1))
     # --- footprint: flip wolumenu co minutę
-    fp_path = a.footprint or os.path.join(a.raw_dir, 'footprint_%s.json' % D); fp_vol = []; fp_meta = None; fp_map = None
+    fp_path = a.footprint or os.path.join(a.raw_dir, 'footprint_%s.json' % D); fp_vol = []; fp_meta = None; fp_map = None; vxd = []
     if fp_path and os.path.exists(fp_path):
         try:
             FK, mins, fetched = load_fp(fp_path); last = {}
@@ -143,6 +164,8 @@ def main():
                 Ks = sorted(last); vals = [last[k][0] - last[k][1] for k in Ks]
                 fp_vol.append([mpl(t), U(near(cross_up(Ks, vals), float(spx)))])
                 if mpl(t) % 5 == 0: fmap_t.append(mpl(t)); fmap_z.append({k: last[k][0] - last[k][1] for k in Ks})
+            try: vxd = vxd_series(mins, snaps, close_ny, U)
+            except Exception as e: print('gen_flipy: vol×delta pominięty: %s' % e, file=sys.stderr)
             fk = sorted({k for z in fmap_z for k in z})
             fp_map = {'t': fmap_t, 'K': [U(k) for k in fk], 'z': [[z.get(k) for k in fk] for z in fmap_z]}
             fp_meta = dict(file=os.path.basename(fp_path), n=len(mins), first_pl=mins[0][0].astimezone(WA).strftime('%H:%M') if mins else None,
@@ -154,7 +177,7 @@ def main():
         f0, f1 = fp_vol[0][0], fp_vol[-1][0]
         vol_mix = [p for p in oe_vol if p[0] < f0] + fp_vol + [p for p in oe_vol if p[0] > f1]
     else: vol_mix = oe_vol
-    cr = {'vol': crossings(vol_mix, price), 'gam': crossings(gam, price), 'gex': crossings(gex, price)}
+    cr = {'vol': crossings(vol_mix, price), 'gam': crossings(gam, price), 'gex': crossings(gex, price), 'vxd': crossings(vxd, price)}
     pm = sorted(price); lastm = pm[-1] if pm else None; P = price.get(lastm) if lastm else None
     def now(series, src):
         v = next(((m, x) for m, x in reversed(series) if x is not None), None)
@@ -164,8 +187,8 @@ def main():
     snap_last = snaps[-1]; tl = dt.datetime.fromisoformat(snap_last['dateTime'].replace('Z', '+00:00'))
     res = dict(v=1, gen=dt.datetime.now(WA).isoformat(timespec='seconds'), day=D, axis='US500', basis=basis, basis_n=basis_n,
                sess=[open_pl, close_pl], price=[[m, round(price[m], 1)] for m in pm],
-               vol_fp=fp_vol, vol_oe=oe_vol, gam=gam, gex=gex, win=win, cross=cr,
-               now=dict(m=lastm, price=P, vol=now(vol_mix, 'footprint' if fp_vol and vol_mix and vol_mix[-1] in fp_vol else 'OE'), gam=now(gam, 'OE'), gex=now(gex, 'OE')),
+               vol_fp=fp_vol, vxd=vxd, vol_oe=oe_vol, gam=gam, gex=gex, win=win, cross=cr,
+               now=dict(m=lastm, price=P, vol=now(vol_mix, 'footprint' if fp_vol and vol_mix and vol_mix[-1] in fp_vol else 'OE'), gam=now(gam, 'OE'), gex=now(gex, 'OE'), vxd=now(vxd, 'footprint×Δ')),
                maps=maps, fp_map=fp_map,
                src=dict(oe=dict(n=len(snaps), last_pl=tl.astimezone(WA).strftime('%H:%M'), dir=a.raw_dir.replace('/workspace/raporty/', '')), fp=fp_meta,
                         bars=dict(file=(bars_src or '').replace('/workspace/raporty/', ''), last_pl=(max(by_end).astimezone(WA).strftime('%H:%M') if by_end else None))))
