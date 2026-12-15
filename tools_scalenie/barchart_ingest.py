@@ -386,6 +386,23 @@ def build_opt5(exps, day, atr5, basis, site, em_mult=1.25):
     if old and old.get('pcr'): o5['pcr'] = old['pcr']
     return o5, dict(missing=miss, week_em=wk, rng=rng, src=wsrc)
 
+def recompute_opt5_sum(o5):
+    """Suma opt5['sum'] liczona od nowa po wszystkich seriach w o5['series'] (tak samo jak w build_opt5)."""
+    import importlib; sys.path.insert(0, HERE); sys.path.insert(0, SITE0)
+    gen_optd = importlib.import_module('gen_optd')
+    series, kg, grid = o5['series'], o5['kg'], o5.get('grid') or []
+    spot = o5['spx']
+    sm = gen_optd.build_sum(series, kg)
+    sm['curve'] = [round(sum((s['curve'][i] if s.get('curve') and len(s['curve']) == len(grid) else 0) for s in series), 4) for i in range(len(grid))]
+    sm['flip'] = zero_cross([[S, v] for S, v in zip(grid, sm['curve'])], spot) if any(s.get('curve') for s in series) else sm['flip']
+    ab = [i for i, k in enumerate(kg) if k >= spot]; be = [i for i, k in enumerate(kg) if k <= spot]
+    if ab and be:
+        ic = max(ab, key=lambda i: sm['k'][i][2]); ip = max(be, key=lambda i: sm['k'][i][3]); sm['call_wall'] = kg[ic]; sm['put_wall'] = kg[ip]
+        sm['call_wall_g'] = round(sm['k'][ic][4], 2); sm['put_wall_g'] = round(abs(sm['k'][ip][4]), 2)
+    sm['flips'] = [sm['flip']] if sm['flip'] is not None else []
+    o5['sum'] = sm
+    return sm
+
 def keep_later_exps(out, site, day):
     """6 dni (Mio 15.12): publikacja Barchart przebudowuje bc_opt.json tylko do piątku (week_exps). Wygaśnięcia dalsze niż piątek,
     które już są w data/bc_opt.json i jeszcze nie wygasły (exp >= day), zostają przeniesione z poprzedniego pliku (bez pobierania)."""
@@ -415,6 +432,7 @@ def keep_later_exps(out, site, day):
                 if c and o5.get('coverage') is not None: o5['coverage'][exp] = c
                 if c and (out.get('week') or {}).get('coverage') is not None: out['week']['coverage'][exp] = c
             if po.get('oe6') and not o5.get('oe6'): o5['oe6'] = po['oe6']
+            if any(x['exp'] in keep for x in o5.get('series') or []): recompute_opt5_sum(o5)   # suma po wszystkich seriach, także przeniesionych
         if pj.get('days6'): out['days6'] = pj['days6']
         print('bc: zachowane dalsze wygaśnięcia z poprzedniego bc_opt.json:', sorted(keep))
     except Exception as ex:
