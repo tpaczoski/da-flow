@@ -12,7 +12,7 @@ Oś: US500 = strike SPX + baza (mediana: zamknięcie M1 US500 kończącej się o
 Tylko odczyt źródeł + zapis pliku --out. Footprint: format surowy z API ({data, strikeSummary}) albo kompaktowy z fetch_footprint_flipy.js ({fmt:'fp1', K, m:[[t,price,[c...],[p...]]]}).
 Użycie: gen_flipy.py --date 2026-12-14 --site <katalog strony> [--footprint plik] [--raw-dir dir] [--out plik]
 """
-import argparse, glob, json, math, os, statistics, sys, datetime as dt
+import re, argparse, glob, json, math, os, statistics, sys, datetime as dt
 from zoneinfo import ZoneInfo
 UTC = dt.timezone.utc; WA = ZoneInfo('Europe/Warsaw'); NY = ZoneInfo('America/New_York')
 Nn = lambda x: 0.5 * math.erfc(-x / math.sqrt(2)); npdf = lambda x: math.exp(-x * x / 2) / math.sqrt(2 * math.pi)
@@ -201,6 +201,18 @@ def main():
                         bars=dict(file=(bars_src or '').replace('/workspace/raporty/', ''), last_pl=(max(by_end).astimezone(WA).strftime('%H:%M') if by_end else None))))
     os.makedirs(os.path.dirname(out_path), exist_ok=True)
     tmp = out_path + '.tmp'; json.dump(res, open(tmp, 'w'), separators=(',', ':'), ensure_ascii=False); os.replace(tmp, out_path)
+    try:   # archiwum dzienne mapy vol×delta (lokalnie, poza repozytorium strony) – błąd archiwum nigdy nie przerywa głównego zapisu
+        if res.get('vxd_map') is not None and re.fullmatch(r'\d{4}-\d{2}-\d{2}', D):
+            arch_dir = os.environ.get('VXD_ARCH_DIR', '/workspace/raporty/badania/vxd_map_archiwum')
+            os.makedirs(arch_dir, exist_ok=True)
+            arch_path = os.path.join(arch_dir, 'vxd_map_%s.json' % D)
+            arch = dict(day=D, gen=res.get('gen'), vxd_map=res['vxd_map'])
+            for k in ('vxd', 'cross', 'now', 'price', 'sess', 'axis', 'basis', 'win', 'src'):
+                if k in res: arch[k] = res[k]
+            atmp = arch_path + '.%d.tmp' % os.getpid()
+            with open(atmp, 'w') as f: json.dump(arch, f, separators=(',', ':'), ensure_ascii=False)
+            os.replace(atmp, arch_path)
+    except Exception as e: print('gen_flipy: archiwum vxd_map pominięte: %s' % e, file=sys.stderr)
     print('gen_flipy: %s · OE %d zrzutów (ost. %s) · footprint %s · baza %+.2f · %d B' % (D, len(snaps), res['src']['oe']['last_pl'], (fp_meta or {}).get('n', 0), basis, os.path.getsize(out_path)))
 
 if __name__ == '__main__': main()
