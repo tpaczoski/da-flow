@@ -95,6 +95,7 @@ svg.dmspark{display:inline-block!important;width:150px!important;height:30px!imp
 .flzplot{position:relative;flex:1;min-height:0;overflow:hidden;padding:6px 10px 8px}
 .flzplot svg{width:100%;height:100%;display:block}
 .flzplot .flt{position:absolute;pointer-events:none;background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:6px 9px;font-size:12.5px;box-shadow:0 4px 14px rgba(0,0,0,.25);display:none;z-index:3;white-space:nowrap}
+.ndbar{display:inline-flex;align-items:center;gap:4px;margin-left:auto;margin-right:8px}.ndbar small{font:600 11.5px var(--sans);color:var(--muted)}.ndbar .o5b[aria-pressed="true"]{border-color:var(--ink);font-weight:700}
 .flc .flt b{font-family:var(--mono);font-variant-numeric:tabular-nums}.flc .note{font-size:11.5px;color:var(--muted);margin:6px 0 0;max-width:120ch;line-height:1.45}
 .flc #flvm{width:100%;max-width:100%;height:auto;display:block;margin:2px 0 6px}.flc .sw{display:inline-block;width:14px;height:3px;border-radius:2px;vertical-align:middle;margin-right:5px}
 @media (max-width:700px){.flc .emx{grid-template-columns:1fr 1fr}.flc .emx b{font-size:13.5px}}</style></head><body>
@@ -120,10 +121,10 @@ const flhm=m=>m==null?'–':String(Math.floor(m/60)).padStart(2,'0')+':'+String(
 const flsg=(v,k)=>v==null?'–':(v>=0?'+':'−')+fmt(Math.abs(v),k==null?1:k);
 function flcols(){const c=o5col();return {...c,vol:css('--flvol')||c.navy,gam:css('--flgam')||c.gold,gex:css('--flgex')||c.em,vxd:css('--flvxd')||'#F472B6'}}
 function flAt(series,m){let v=null,ok=false;for(const p of series){if(p[0]<=m){v=p[1];ok=true}else break}return ok?v:null}
-function o5flip(d,o,w){FL_POLL();FLE_POLL();const cw=w.clientWidth||1200;FL.W=cw<760?Math.max(600,Math.round(cw*1.45)):1240;FL.fs=cw<760?1.45:1;const J=window.FLIPY,day=(window.DAF&&window.DAF.day)||'';
+function o5flip(d,o,w){FL_POLL();FLE_POLL();const cw=w.clientWidth||1200;FL.W=cw<760?Math.max(600,Math.round(cw*1.45)):1240;FL.fs=cw<760?1.45:1;const J=window.FLIPY,day=ndDay();
  const sb=$('emsub');
  if(!J){w.innerHTML='<p class="o5h">'+(window.FLIPY_ERR?'Brak danych flipów ('+window.FLIPY_ERR+').':'Wczytuję flipy opcji…')+'</p>';return}
- if(day&&J.day!==day){w.innerHTML='<p class="o5h">Flipy liczymy na żywo tylko dla bieżącej sesji (w pliku: <b>'+J.day.split('-').reverse().join('.')+'</b>). Wybrana sesja: '+day.split('-').reverse().join('.')+'.</p>';return}
+ if(day&&J.day!==day&&!ndFlipNext(J,day)){w.innerHTML='<p class="o5h">Flipy liczymy na żywo tylko dla bieżącej sesji (w pliku: <b>'+J.day.split('-').reverse().join('.')+'</b>). Wybrana sesja: '+day.split('-').reverse().join('.')+'.</p>';return}
  if(sb)sb.textContent='flipy 0DTE '+J.day.split('-').reverse().join('.')+' · OE do '+J.src.oe.last_pl+' PL'+(J.src.fp?' · footprint do '+J.src.fp.last_pl+' PL':'')+' · baza US500 − SPX '+flsg(J.basis,2);
  const c=flcols(),N=J.now,P=N.price;
  const lastX=(k)=>{const a=J.cross[k];return a.length?a[a.length-1]:null};
@@ -165,7 +166,7 @@ function flH(){const f=FL.fs||1;return Math.round((FL.W<1240?330:360)+24+(FL.W<1
 // przerwa CME 23:00–00:00, dzień D 00:05–15:15, potem od 15:30 mapa US500 (ttechou).
 // Współrzędna osi u (minuty): wieczór 0–60 | przerwa CME 60–60+ES_CME_W | dzień D: 60+ES_CME_W + minuta PL.
 const ES_CME_W=36;
-function esOn(J){if(!(J&&J.es_pre&&J.es_pre.buckets&&J.es_pre.buckets.length))return false;const S=J.es_pre.session;if(!S||S===J.day)return true;if(S<J.day)return false;const now=new Date(new Date().toLocaleString('en-US',{timeZone:'Europe/Warsaw'}));const today=now.getFullYear()+'-'+String(now.getMonth()+1).padStart(2,'0')+'-'+String(now.getDate()).padStart(2,'0');return today>=S}
+function esOn(J){if(!(J&&J.es_pre&&J.es_pre.buckets&&J.es_pre.buckets.length))return false;const S=J.es_pre.session;if(!S||S===J.day)return true;if(S<J.day)return false;if(window.NDSEL&&window.NDSEL===S)return true;const now=new Date(new Date().toLocaleString('en-US',{timeZone:'Europe/Warsaw'}));const today=now.getFullYear()+'-'+String(now.getMonth()+1).padStart(2,'0')+'-'+String(now.getDate()).padStart(2,'0');return today>=S}
 function esU(J,G){const off=60+ES_CME_W,u1=off+G.s1,L=G.L,R=G.R;return {off,u1,x:u=>L+(u-0)/(u1-0)*(R-L),day:m=>L+(off+m)/(u1)*(R-L)}}
 function esAxis(G,J){if(!esOn(J))return G;const A=esU(J,G);return {...G,x:A.day,esA:A}}
 function esBucketU(b){return b.window==='evening'?b.axis_min:b.axis_min-60+ES_CME_W}
@@ -462,7 +463,7 @@ function FLE_POLL(){if(window.__flep)return;window.__flep=1;
  const b=()=>fetch('data/em_live.json?t='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.json():null).then(j=>{const g=j&&j.gen;if(j&&g!==FL.elg){FL.elg=g;window.FLE_LIVE=j;if(O5.tab==='flip')O5_UPD()}}).catch(()=>{});
  a();b();setInterval(()=>{a();b()},60000)}
 function fleDay(J){const D_=window.DAF||{},E=D_.em1;
- if(E&&E.em!=null&&E.ctr!=null&&(!D_.day||D_.day===J.day))return {em:+E.em,ctr:+E.ctr,hi:+E.ctr+ +E.em,lo:+E.ctr- +E.em,src:E.src||'',asof:E.od?('z sesji '+E.od.split('-').reverse().join('.')):''};
+ if(E&&E.em!=null&&E.ctr!=null&&(!D_.day||D_.day===J.day)&&!(window.NDSEL&&window.NDSEL!==J.day))return {em:+E.em,ctr:+E.ctr,hi:+E.ctr+ +E.em,lo:+E.ctr- +E.em,src:E.src||'',asof:E.od?('z sesji '+E.od.split('-').reverse().join('.')):''};
  const O=window.FLE_OPT,S=O&&O.sessions&&O.sessions[J.day],P=S&&((S.opt0&&S.opt0.pre)||S.opt);
  if(P&&P.em!=null&&P.F!=null)return {em:+P.em,ctr:+P.F,hi:P.emH!=null?+P.emH:+P.F+ +P.em,lo:P.emL!=null?+P.emL:+P.F- +P.em,src:P.src||'',asof:''};
  return null}
@@ -880,7 +881,7 @@ function cvmLoad(){if(FL.cs)return;let o=null;try{o=JSON.parse(localStorage.getI
 function cvmSave(){try{localStorage.setItem(CVM_LS,JSON.stringify({s:FL.cs,n:FL.cn,b:FL.cbar}))}catch(e){}}
 function cvmSet(s,n,b){FL.cs=CVM_KEYS.filter(k=>s.includes(k));if(n)FL.cn=n;if(b)FL.cbar=b;cvmSave();O5_UPD()}
 function flCumTicks(lo,hi,n){const raw=(hi-lo)/n,p=Math.pow(10,Math.floor(Math.log10(raw||1))),b=raw/p,st=(b<1.5?1:b<3?2:b<7?5:10)*p,o=[];for(let v=Math.ceil(lo/st)*st;v<=hi+st*1e-6;v+=st)o.push(Math.round(v/st)*st);return o}
-function flCumHtml(w){cvmLoad();const J=window.FLIPY,day=(window.DAF&&window.DAF.day)||'',head='<div class="flc" style="margin-top:16px"><p class="o5h"><b>Narastająca delta wolumenu – co minutę</b> (footprint ttechou)</p>';
+function flCumHtml(w){cvmLoad();const J=window.FLIPY,day=ndDay(),head='<div class="flc" style="margin-top:16px"><p class="o5h"><b>Narastająca delta wolumenu – co minutę</b> (footprint ttechou)</p>';
  const msg=t=>head+'<p class="o5h">'+t+'</p></div>';FL.cg=null;
  if(!J)return msg(window.FLIPY_ERR?'Brak danych minutowych ('+window.FLIPY_ERR+').':'Wczytuję dane minutowe…');
  if(day&&J.day!==day)return msg('Panel minutowy liczymy na żywo tylko dla bieżącej sesji (w pliku: <b>'+J.day.split('-').reverse().join('.')+'</b>). Wybrana sesja: '+day.split('-').reverse().join('.')+'.');
@@ -1135,8 +1136,44 @@ function BC_NEXTED(ke,Bc,L){const SS=(Bc.sessions&&Bc.sessions[ke])||null,nx=(Bc
 function BC_POLL(){if(window.__bp)return;window.__bp=1;
  const go=()=>fetch('data/bc_opt.json?t='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.json():null).then(j=>{if(j&&j.exps&&(!window.BCOPT||window.BCOPT.gen!==j.gen)){window.BCOPT=j;window.boot&&window.boot()}}).catch(()=>{});
  go();setInterval(go,120000)}
+
+// ---------- podgląd: po 23:00 przełącznik sesji na kolejny dzień roboczy w oknie opcji ----------
+function ndWarsaw(){const n=new Date(new Date().toLocaleString('en-US',{timeZone:'Europe/Warsaw'}));return {d:n.getFullYear()+'-'+String(n.getMonth()+1).padStart(2,'0')+'-'+String(n.getDate()).padStart(2,'0'),h:n.getHours(),wd:n.getDay()}}
+function ndNextBiz(d){const t=new Date(d+'T12:00:00Z');do{t.setUTCDate(t.getUTCDate()+1)}while(t.getUTCDay()===0||t.getUTCDay()===6);return t.toISOString().slice(0,10)}
+function ndBaseDay(){const S0=window.DAF||{},H=new URLSearchParams(location.hash.slice(1));return S0.day||H.get('day')||''}
+function ndNextAvail(base){if(!base)return '';const nb=ndNextBiz(base);const ks=Object.keys(OPTD).filter(k=>k>base).sort();
+ const es=window.FLIPY&&window.FLIPY.es_pre&&window.FLIPY.es_pre.session;
+ if(OPTD[nb]&&(OPTD[nb].em||OPTD[nb].opt5))return nb;
+ if(es&&es>base&&es===nb)return nb;
+ // dzień z danych opcyjnych, jeśli wypada później niż najbliższy dzień roboczy (święto)
+ const later=ks.find(k=>k>=nb&&OPTD[k]&&(OPTD[k].em||OPTD[k].opt5));return later||''}
+function ndOffered(){const base=ndBaseDay(),nx=ndNextAvail(base);if(!nx)return '';
+ const w=ndWarsaw();
+ // po 23:00 czasu PL w dniu bazowym albo później; także zawsze, gdy dane na D+1 już są (nx istnieje)
+ if(w.d>base)return nx;
+ if(w.d===base&&w.h>=23)return nx;
+ return nx}
+function ndDay(){const base=ndBaseDay();if(window.NDSEL&&window.NDSEL===ndOffered())return window.NDSEL;return base}
+function ndFlipNext(J,day){return !!(J&&J.es_pre&&J.es_pre.session===day&&day>J.day)}
+function ndBar(){const host=document.querySelector('#emw .dah');if(!host)return;let bar=document.getElementById('ndbar');const nx=ndOffered(),base=ndBaseDay();
+ if(!nx||!base){if(bar)bar.remove();window.NDSEL=null;return}
+ if(!bar){bar=document.createElement('span');bar.id='ndbar';bar.className='ndbar';bar.setAttribute('role','group');bar.setAttribute('aria-label','Sesja opcji');host.insertBefore(bar,document.getElementById('emclose'))}
+ const cur=ndDay();const dm=d=>d.slice(8)+'.'+d.slice(5,7);
+ bar.innerHTML='<small>sesja:</small>'+[base,nx].map(d=>'<button type="button" class="o5b" data-nd="'+d+'" aria-pressed="'+(cur===d)+'">'+dm(d)+(d===nx?' (następna)':'')+'</button>').join('');
+ bar.querySelectorAll('[data-nd]').forEach(b=>b.onclick=()=>{window.NDSEL=(b.dataset.nd===base)?null:b.dataset.nd;boot()});
+ ndParentSync(base,nx)}
+function ndParentSync(base,nx){let pd=null;try{if(window.parent&&window.parent!==window)pd=window.parent.document}catch(e){return}
+ const sel=pd&&pd.getElementById('day');if(!sel||!base||!nx)return;
+ const fmt=d=>d.slice(8)+'.'+d.slice(5,7)+'.'+d.slice(0,4);
+ if(![...sel.options].some(o=>o.value===nx)){const o=pd.createElement('option');o.value=nx;o.textContent=fmt(nx)+' (następna · opcje)';o.dataset.ndNext='1';sel.appendChild(o)}
+ const want=(window.NDSEL===nx)?nx:base;if(sel.value!==want&&(sel.value===base||sel.value===nx))sel.value=want;
+ if(!sel.dataset.ndHook){sel.dataset.ndHook='1';
+  sel.addEventListener('change',e=>{const v=e.target.value;if(v===nx){e.stopImmediatePropagation();e.preventDefault();window.NDSEL=nx;boot()}
+   else if(v===base&&window.NDSEL){e.stopImmediatePropagation();window.NDSEL=null;boot()}},true)}
+}
 function boot() {
-  const S0 = window.DAF || {}, H = new URLSearchParams(location.hash.slice(1)), day = S0.day || H.get('day') || '', p = parseFloat(S0.p ?? H.get('p')), t = S0.t || H.get('t') || '', th = S0.theme || H.get('theme');
+  ndBar();
+  const S0 = window.DAF || {}, H = new URLSearchParams(location.hash.slice(1)), day = ndDay(), p = parseFloat(S0.p ?? H.get('p')), t = S0.t || H.get('t') || '', th = S0.theme || H.get('theme');
   if (th === 'light' || th === 'dark') document.documentElement.setAttribute('data-theme', th); else document.documentElement.removeAttribute('data-theme');
   const ks = Object.keys(OPTD).filter(k => k <= day).sort(), ke = ks.filter(k => OPTD[k].em).pop(), ko = ks.filter(k => OPTD[k].opt5).pop();
   if (!ke && !ko) { $('optwin').hidden = true; $('optmsg').hidden = false; $('optmsg').textContent = 'Brak danych łańcucha SPX z DN do ' + day.split('-').reverse().join('.') + '. Dane DN mamy od: ' + Object.keys(OPTD).sort().map(k => k.slice(8) + '.' + k.slice(5, 7)).join(', ') + '.'; return; }
@@ -1145,7 +1182,7 @@ function boot() {
   OPTSEL = {em: ke ? OPTD[ke].em : null, opt5: ko ? OPTD[ko].opt5 : null, tfp: (ke === day ? b.tfp : []) || [], snaps: [{cut: t, price: isFinite(p) ? p : (b.snaps && b.snaps.length ? b.snaps[b.snaps.length - 1].price : 0)}], date: ke || ko};
   idx = 0;
   // v2.5: profil wolumenu DA z DA Flow (dzień do ostatniej świecy widoku) – panel „Wolumen DA · dziś”
-  if (S0.prof && S0.prof.length) {
+  if (S0.prof && S0.prof.length && day === (S0.day || H.get('day') || '')) {
     OPTSEL.tfp = [{h: '23', rows: S0.prof}];
     OPTSEL.snaps = [{cut: '00:00', price: OPTSEL.snaps[0].price}, OPTSEL.snaps[0]];
     idx = 1;
