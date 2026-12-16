@@ -494,6 +494,14 @@ def recompute_opt5_sum(o5):
         if any(isinstance(x.get('doi'), dict) for x in series) or o5.get('doi'):
             attach_doi(o5, None, o5.get('asof') or '', ARCH, None)
     except Exception as ex: print('bc: doi nie przeliczone:', repr(ex))
+    try:   # Metryki ΔOI: opcje_6dni_ingest woła recompute_opt5_sum PO build i attach_doi składa opt5.doi od nowa -> metryki + historia dopisane ponownie
+        if (o5.get('doi') or {}).get('ser'):
+            import doi_metrics as dm
+            site = SITE0; day = o5['doi'].get('day') or o5.get('asof')
+            exps = [{'exp': e, 'src_file': f} for e, f in (o5['doi'].get('files') or {}).items()]
+            dm.update_hist(sys.modules[__name__], {'opt5': o5, 'exps': exps}, site, ARCH, day,
+                          os.environ.get('DOI_HIST_OUT') or os.path.join(site, 'data', 'doi_hist.json'), dm.NOV)
+    except Exception as ex: print('bc: metryki ΔOI nie przeliczone:', repr(ex))
     return sm
 
 def keep_later_exps(out, site, day):
@@ -575,6 +583,17 @@ def cmd_build(A):
             if ss.get('opt5'): attach_doi(ss['opt5'], ss.get('exps'), ke, A.arch, ((pj0 or {}).get('sessions') or {}).get(ke, {}).get('opt5'))
     except Exception as ex:
         print('bc: doi nie dodane:', repr(ex))
+    try:   # Metryki ΔOI + historia dzienna data/doi_hist.json (podgląd)
+        import doi_metrics as dm
+        E = '/workspace/raporty/eksport_opcje_tydzien/'
+        extra = [('2026-11-13', e, E + 'barchart/$spx-options-exp-%s-%s-show-all-stacked-11-14-2026.csv' % (e, k)) for e, k in (('2026-11-16', 'weekly'), ('2026-11-17', 'weekly'), ('2026-11-18', 'weekly'), ('2026-11-19', 'weekly'), ('2026-11-20', 'weekly'))] + \
+                [('2026-11-16', e, E + 'barchart_1711/oryginalne/$spx-options-exp-%s-weekly-show-all-stacked-11-17-2026.csv' % e) for e in ('2026-11-17', '2026-11-18')] + \
+                [('2026-11-19', '2026-11-20', E + 'barchart_1911/oryginalne/$spx-options-exp-2026-11-20-weekly-show-all-stacked-11-19-2026.csv')]
+        extra = [x for x in extra if os.path.exists(x[2])]
+        hp = os.environ.get('DOI_HIST_OUT') or os.path.join(site, 'data', 'doi_hist.json')   # zawsze w data/ strony (bc_publish/6dni piszą --out do /tmp lub staging)
+        dm.update_hist(sys.modules[__name__], out, site, A.arch, A.day, hp, extra)
+    except Exception as ex:
+        print('bc: metryki ΔOI nie dodane:', repr(ex))
     p = A.out or os.path.join(site, 'data', 'bc_opt.json'); tmp = p + '.tmp'
     json.dump(out, open(tmp, 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':')); os.replace(tmp, p)
     for e in out['exps']:

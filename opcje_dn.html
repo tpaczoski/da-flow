@@ -60,6 +60,7 @@ footer{font-size:12px;color:var(--muted);margin-top:18px;border-top:1px solid va
 #tip{position:fixed;pointer-events:none;background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:6px 9px;font-size:12px;box-shadow:0 4px 14px rgba(0,0,0,.15);display:none;z-index:9;max-width:320px}
 @media (max-width:1100px){.kpis{grid-template-columns:repeat(3,minmax(0,1fr))}.grid2,.grid3{grid-template-columns:1fr}}
 @media (max-width:600px){.kpis{grid-template-columns:repeat(2,minmax(0,1fr))}}
+svg.dmspark{display:inline-block!important;width:150px!important;height:30px!important;max-width:150px!important;vertical-align:middle}
 </style>
 <style>body{padding:6px 10px 16px;background:var(--panel)}#optmsg{font-size:13px;color:var(--muted);padding:10px 2px}.o5m{display:none!important}</style>
 <style id="em-css">:root{--em:#C2410C}@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){--em:#F59E0B}}:root[data-theme="dark"],:root[data-theme="black"]{--em:#F59E0B}
@@ -710,6 +711,34 @@ function o5dv_h(d,o,w){const X=o.dvol||(o.demo&&Object.assign({sim:true,slots:o.
  h+=`<p class="o5h">Najwięcej wolumenu: <b>${X.buckets[bi]}</b> (${fmt(hm[bi]/tot*100,0)}% całości); puty ~0,25 to ${fmt(pt/tot*100,0)}%. Najaktywniejsza godzina: <b>${X.slots[hx]}</b>. Netto delta wolumenu na koniec: <b>${o5sg(net[NS-1],0)}</b>.</p>`+
   `<p class="note">Delta wolumenu mierzy, ile delty przeszło przez rynek, a nie w którą stronę – bez strony transakcji (bid/ask) put 25Δ może być kupiony (ochrona) albo sprzedany (premia). Czytać razem z RR 25Δ: rosnący wolumen putów 25Δ przy coraz bardziej ujemnym RR = ślad kupowania ochrony. Pełna wersja kierunkowa wymaga danych transakcyjnych OPRA. Opis przepływu, nie sygnał.</p>`;
  w.innerHTML=h;w.querySelectorAll('[data-dv]').forEach(b=>b.onclick=()=>{O5.dvs=b.dataset.dv;o5dv(D(),D().opt5,w)})}
+// ---------- Metryki ΔOI (podgląd): wiersz kafelków + historia sesji ----------
+function o5dmPct(v,k){return v==null?'–':fmt(v*100,k==null?0:k)+'%'}
+function o5dmPc(v){return v==null?'–':fmt(v,2)}
+function o5dmSpark(vals,col,wd,hg){const V=vals.filter(v=>v!=null);if(V.length<2)return '';const lo=Math.min(...V),hi=Math.max(...V),rg=(hi-lo)||1;const pts=vals.map((v,i)=>v==null?null:[4+i*(wd-8)/Math.max(1,vals.length-1),hg-4-(v-lo)/rg*(hg-8)]);let dpath='',pen=false;pts.forEach(p=>{if(!p){pen=false;return}dpath+=(pen?'L':'M')+p[0].toFixed(1)+' '+p[1].toFixed(1);pen=true});
+ return `<svg class="dmspark" width="${wd}" height="${hg}" viewBox="0 0 ${wd} ${hg}" style="width:${wd}px;height:${hg}px;max-width:${wd}px;display:inline-block;vertical-align:middle"><path d="${dpath}" fill="none" stroke="${col}" stroke-width="1.6"/>`+pts.map(p=>p?`<circle cx="${p[0].toFixed(1)}" cy="${p[1].toFixed(1)}" r="2.2" fill="${col}"/>`:'').join('')+`</svg>`}
+function o5doiMet(X,key,o){const M=X.met&&X.met[key];if(!M)return '';const Z=(X.z&&X.z[key])||{n:0,z:{}};
+ const zt=k=>{const z=Z.z&&Z.z[k];return z==null?`<span style="color:var(--muted)">historia: ${Z.n} sesji</span>`:`z = ${o5sg(z,1)} (${Z.n} sesji) `};
+ const lab=key==='sum'?'Σ '+o5range(o):o5dl(key);
+ const tile=(t,b,i,z)=>`<div><span>${t}</span><b>${b}</b><i>${i}</i>${z?`<i>${z}</i>`:''}</div>`;
+ let h=`<p class="o5h" style="margin:10px 0 2px"><b>Metryki ΔOI · ${lab}</b> · pełny łańcuch Barchart (${M.klo!=null?fmt(M.klo,0)+'–'+fmt(M.khi,0):'Σ serii'}, także strike'i poza wykresem ±200 pkt) · rozliczenie sesji ${o5dl(X.sess)}</p><div class="emx">`;
+ h+=tile('Udział call w nowym OI',`${o5dmPct(M.cs_new)} <span style="color:var(--muted);font-weight:400">vs</span> ${o5dmPct(M.cs_oi)}`,
+   `ΔC/(ΔC+ΔP) = ${fmt(M.dc,0)}/(${fmt(M.dc,0)}+${fmt(M.dp,0)}); po prawej udział call w całym OI po zmianie. Tylko przyrosty: ${o5dmPct(M.cs_pos)}`,zt('cs_pos'));
+ h+=tile('P/C OI przed → po',`${o5dmPc(M.pc0)} → ${o5dmPc(M.pc1)}`,`zmiana ${M.pc0!=null&&M.pc1!=null?o5sg(M.pc1-M.pc0,2):'–'} (${M.pcr!=null?o5sg((M.pcr-1)*100,1)+'%':'–'})`,zt('pc1'));
+ h+=tile('ΔOI ważone deltą',`${o5sg(M.dlt,0)} SPX`,`${o5sg(M.dlt_usd_bn,2)} mld $ (× SPX ${fmt(M.spot||o.spx,0)}) · call ${o5sg(M.dlt_c,0)} · put ${o5sg(M.dlt_p,0)}`,zt('dlt'));
+ h+=tile('ΔGEX z nowego OI',`${o5sg(M.dgex,2)} mld $/1%`,`Σ (ΔOI call·γ call − ΔOI put·γ put)·S² ; γ jak w GEX okna`,zt('dgex'));
+ h+=tile('ΔOI / wolumen',`${o5dmPct(M.dv,1)}`,`call ${o5dmPct(M.dv_c,1)} · put ${o5dmPct(M.dv_p,1)} · wolumen sesji ${o5dl(X.sess)}: ${fmt(M.vc,0)} / ${fmt(M.vp,0)}`,zt('dv'));
+ h+=tile('Koncentracja |ΔOI|',`${o5dmPct(M.top3)} / ${o5dmPct(M.top5)}`,`top 3 / top 5 strike'ów; śr. odległość od ceny |ΔOI|: call ${M.dist_c==null?'–':fmt(M.dist_c,0)} pkt, put ${M.dist_p==null?'–':fmt(M.dist_p,0)} pkt`,zt('top3'));
+ h+=tile('ΔOI nad / pod ceną',`call ${o5dmPct(M.above_c)} / ${o5dmPct(M.below_c)}`,`put ${o5dmPct(M.above_p)} / ${o5dmPct(M.below_p)} (wagi |ΔOI|)`,'');
+ h+=`</div>`;
+ if(M.top&&M.top.length)h+=`<p class="o5h" style="margin:2px 0 6px"><b>ΔOI / wolumen wg strike (największe |ΔOI|):</b> `+M.top.map(t=>`${fmt(t[0],0)}: call ${o5sg(t[1],0)} / ${fmt(t[3],0)}${t[3]?' ('+o5dmPct(t[1]/t[3],0)+')':''} · put ${o5sg(t[2],0)} / ${fmt(t[4],0)}${t[4]?' ('+o5dmPct(t[2]/t[4],0)+')':''}`).join(' &nbsp;|&nbsp; ')+`</p>`;
+ const Hs=(X.hist||[]).map(r=>({s:r.s,m:r[key]})).filter(r=>r.m);
+ if(Hs.length){const col=o5col();
+  h+=`<p class="o5h" style="margin:6px 0 2px"><b>Historia dzienna · ${lab}</b> (wg sesji rozliczenia OI) &nbsp; udział call w przyrostach `+o5dmSpark(Hs.map(r=>r.m.cs_pos),col.navy,150,30)+` &nbsp; ΔGEX `+o5dmSpark(Hs.map(r=>r.m.dgex),col.gold,150,30)+`</p>`;
+  h+=`<table style="font-size:11.5px;border-collapse:collapse"><thead><tr><th style="text-align:left">sesja</th><th>ΔOI call</th><th>ΔOI put</th><th>udział call (przyrosty)</th><th>udział call w OI</th><th>P/C OI po</th><th>Δ ważona deltą</th><th>ΔGEX</th><th>ΔOI/wol.</th><th>top 3</th></tr></thead><tbody>`+
+   Hs.map(r=>`<tr${r.s===X.sess?' style="font-weight:700"':''}><td>${o5dl(r.s)}</td><td class="num">${o5sg(r.m.dc,0)}</td><td class="num">${o5sg(r.m.dp,0)}</td><td class="num">${o5dmPct(r.m.cs_pos)}</td><td class="num">${o5dmPct(r.m.cs_oi)}</td><td class="num">${o5dmPc(r.m.pc1)}</td><td class="num">${o5sg(r.m.dlt,0)}</td><td class="num">${o5sg(r.m.dgex,2)}</td><td class="num">${o5dmPct(r.m.dv,1)}</td><td class="num">${o5dmPct(r.m.top3)}</td></tr>`).join('')+`</tbody></table>`;
+  if(key!=='sum')h+=`<p class="note" style="margin-top:2px">Historia serii = ta sama data wygaśnięcia w poprzednich sesjach (mało punktów). Dla Σ liczba serii w historii bywa inna niż dziś.</p>`;
+ }
+ return h}
 // ---------- Zmiany OI: ΔOI put | ΔOI call | OI po zmianie (kreska = przed)
 function o5doi(d,o,w){const X=o.doi||(o.demo&&{sim:true,sess:o.demo.sess,ser:o.demo.doi});if(!X){w.innerHTML='<p class="o5h">Zmiany OI pojawią się od kolejnego eksportu.</p>';return}
  const ser=X.ser,E=Object.keys(ser).sort(),keys=[...E,'sum'];if(!keys.includes(O5.dos))O5.dos='sum';const col=o5col(),B=o.basis||0,P=d.snaps[idx].price,dc=dec(),KG=o.kg,n=KG.length;
@@ -738,6 +767,7 @@ function o5doi(d,o,w){const X=o.doi||(o.demo&&{sim:true,sess:o.demo.sess,ser:o.d
  const rk=[];ROWS.forEach(r=>{rk.push({k:r.k,v:Z.dp[r.i],n:'put'});rk.push({k:r.k,v:Z.dc[r.i],n:'call'})});const up=rk.filter(z=>z.v>0).sort((a,b)=>b.v-a.v).slice(0,5),dn=rk.filter(z=>z.v<0).sort((a,b)=>a.v-b.v).slice(0,5);
  h+=`<svg class="o5svg" viewBox="0 0 ${W} ${H}"${o5xa({y:[pt,pt+ph,hi,lo],yd:dc,yl:'US500',alt:-B,altl:'SPX',rx:[ax,W-12],ry:[pt,pt+ph]})} role="img" aria-label="Zmiany OI wg strike'ów">${g}</svg>`+
   `<p class="o5h"><b>Największe przyrosty:</b> ${up.map(z=>`${z.n} ${fmt(z.k,0)} <span style="color:${z.n==='put'?'var(--down)':'var(--up)'}">${o5sg(z.v,0)}</span>`).join(' · ')}<br><b>Największe spadki:</b> ${dn.map(z=>`${z.n} ${fmt(z.k,0)} ${o5sg(z.v,0)}`).join(' · ')}</p>`+
+  (X.sim?'':o5doiMet(X,O5.dos,o))+
   `<p class="note">ΔOI nie mówi, kto otworzył pozycję (kupujący czy wystawca) – mówi, gdzie przybyło lub ubyło kontraktów. Nowe duże OI blisko ceny = potencjalna nowa ściana; po wygaśnięciu serii jej OI znika w całości. Opis pozycjonowania, nie sygnał.</p>`;
  w.innerHTML=h;w.querySelectorAll('[data-do]').forEach(b=>b.onclick=()=>{O5.dos=b.dataset.do;o5doi(D(),D().opt5,w)})}
 
