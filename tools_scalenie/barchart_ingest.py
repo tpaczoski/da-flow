@@ -131,6 +131,7 @@ def gen_rows(chain, spot, T, implied=False):
             return a if b < 0 else (b if a <= 0 else (a + b) / 2)
         out.append(dict(k=k, c_oi=c.get('oi', 0), p_oi=p.get('oi', 0), c_vol=c.get('vol', 0), p_vol=p.get('vol', 0),
                         c_gamma=g(c), p_gamma=g(p), c_gex=g(c) * c.get('oi', 0), p_gex=g(p) * p.get('oi', 0),
+                        c_oichg=int(c.get('oichg') or 0), p_oichg=int(p.get('oichg') or 0),   # Zmiany OI (kolumna „OI Chg”)
                         c_delta=c.get('delta'), p_delta=p.get('delta'), c_iv=(c.get('iv') if (c.get('iv') or 0) < 3 else None), p_iv=(p.get('iv') if (p.get('iv') or 0) < 3 else None),
                         cm=mid(c), pm=mid(p), iv_otm=iv_otm))
     return out
@@ -320,7 +321,95 @@ def opt5_series(e, kg, grid, D):
             'gex': round(sum(x[4] for x in k), 3), 'flip': flip, 'flips': [flip] if flip is not None else [],
             'call_wall': cw and cw['k'], 'put_wall': pw and pw['k'], 'call_wall_g': cw and round(cw['c_gex'] * S2, 3), 'put_wall_g': pw and round(pw['p_gex'] * S2, 3),
             'oi_call': top('c_oi'), 'oi_put': top('p_oi'), 'k': k, 'band': [kg[0], kg[-1]], 'curve': cur,
-            'src': 'Barchart %s ET (%s PL)' % (e['asof_et'], e['asof_pl']) + ('' if e['asof_day'] == D else ' ' + e['asof_day'][8:] + '.' + e['asof_day'][5:7])}
+            'src': 'Barchart %s ET (%s PL)' % (e['asof_et'], e['asof_pl']) + ('' if e['asof_day'] == D else ' ' + e['asof_day'][8:] + '.' + e['asof_day'][5:7]), 'doi': doi_on_kg(rows, kg)}
+
+# ---------- ZMIANY OI (zakładka „Zmiany OI”): opt5['doi'] z kolumny „OI Chg” Barchart ----------
+def doi_on_kg(rows, kg):
+    """ΔOI call/put z kolumny „OI Chg” na siatce kg opt5 – to samo przypisanie co OI w opt5_series (strike'i spoza siatki co 5
+    w obrębie kg ± 2,5 doliczane do najbliższego strike'a siatki). Zwraca {'dc': [...], 'dp': [...]} albo None, gdy wiersze nie mają OI Chg."""
+    if not rows or not kg or 'c_oichg' not in rows[0]: return None
+    by = {r['k']: r for r in rows}
+    dc = [int((by.get(kk) or {}).get('c_oichg') or 0) for kk in kg]; dp = [int((by.get(kk) or {}).get('p_oichg') or 0) for kk in kg]
+    for r in rows:
+        if round(r['k'] % 5, 3) != 0 and kg[0] - 2.5 <= r['k'] <= kg[-1] + 2.5:
+            n = min(range(len(kg)), key=lambda q: abs(kg[q] - r['k'])); dc[n] += int(r.get('c_oichg') or 0); dp[n] += int(r.get('p_oichg') or 0)
+    return {'dc': dc, 'dp': dp}
+
+def _prev_trading_day(iso):
+    d = dt.date.fromisoformat(iso) - dt.timedelta(days=1)
+    while d.weekday() >= 5: d -= dt.timedelta(days=1)
+    return d.isoformat()
+
+def _doi_sess(day, exps_meta):
+    """Sesja, po której OI zostało rozliczone: OI w Barchart zmienia się wieczorem po sesji. Odczyt z dnia day przed 18:00 PL -> sesja = poprzedni dzień handlowy;
+    odczyt wieczorny z dnia day (>= 18:00 PL) -> sesja = day. Bierze najwcześniejszy odczyt serii z dnia day."""
+    ts = sorted(e.get('asof_pl') or '' for e in (exps_meta or []) if e.get('asof_day') == day)
+    if ts and ts[0] >= '18:00': return day
+    return _prev_trading_day(day)
+
+def _find_src(arch, src_file, upto_day, back=6):
+    """Plik źródłowy serii (nazwa z exps[].src_file) w archiwum: folder dnia upto_day i kilka dni wstecz."""
+    if not src_file: return None
+    name = src_file.split(' + ')[0].strip(); d0 = dt.date.fromisoformat(upto_day)
+    for i in range(back + 1):
+        dd = (d0 - dt.timedelta(days=i)).isoformat()
+        for sub in ('screen', 'csv'):
+            f = os.path.join(arch, dd, sub, name)
+            if os.path.exists(f): return f
+    return None
+
+def _glob_src(arch, exp, upto_day, back=6):
+    """Gdy nie znamy nazwy pliku źródłowego: najnowszy SPX_exp-<exp>_stacked_* w folderze dnia i kilku dni wstecz (bez odczytów z dni po upto_day)."""
+    d0 = dt.date.fromisoformat(upto_day)
+    for i in range(back + 1):
+        dd = (d0 - dt.timedelta(days=i)).isoformat()
+        fs = glob.glob(os.path.join(arch, dd, '*', 'SPX_exp-%s_stacked_*_*PL.csv' % exp))
+        if fs: return sorted(fs, key=lambda f: (os.path.basename(f).rsplit('_', 1)[-1], '_screen_' in f))[-1]
+    return None
+
+def _doi_from_file(path, kg):
+    chain = parse_stacked(path)[0]; chain.pop('_oi_chg_rows', None)
+    rows = [dict(k=k, c_oichg=int((v.get('c') or {}).get('oichg') or 0), p_oichg=int((v.get('p') or {}).get('oichg') or 0)) for k, v in chain.items()]
+    return doi_on_kg(rows, kg)
+
+def attach_doi(o5, exps_meta, day, arch=ARCH, prev_o5=None):
+    """Uzupełnia s['doi'] serii opt5 (z pliku źródłowego Barchart, gdy seria nie ma go z build_exp – np. seria przeniesiona z poprzedniego bc_opt.json
+    przez keep_later_exps albo zapisana wcześniej) i składa opt5['doi'] = {sess, src, ser:{exp:{dc,dp}}, sum:{dc,dp}, before:{exp:{bc,bp}}, ...}.
+    OI przed zmianą = OI − ΔOI (liczone w przeglądarce z s['k']; tu zapisywane w 'before' do kontroli). Serie bez odczytu Barchart (ttechou, partial) są pomijane."""
+    if not o5 or not o5.get('kg') or not o5.get('series'): return None
+    kg = o5['kg']; n = len(kg); meta = {e.get('exp'): e for e in (exps_meta or [])}
+    pser = {s['exp']: s for s in ((prev_o5 or {}).get('series') or [])}; pkg = (prev_o5 or {}).get('kg')
+    srcs = {}
+    for s in o5['series']:
+        d = s.get('doi')
+        ok = isinstance(d, dict) and len(d.get('dc') or []) == n and len(d.get('dp') or []) == n
+        if not ok and s['exp'] in pser and pkg == kg and isinstance(pser[s['exp']].get('doi'), dict) and len(pser[s['exp']]['doi'].get('dc') or []) == n:
+            s['doi'] = pser[s['exp']]['doi']; ok = True
+        if not ok and not s.get('partial'):
+            f = _find_src(arch, (meta.get(s['exp']) or {}).get('src_file') or _glob_src(arch, s['exp'], day), day)
+            if f:
+                try: s['doi'] = _doi_from_file(f, kg); ok = True; srcs[s['exp']] = os.path.basename(f)
+                except Exception as ex: print('bc: doi – nie odczytano', f, repr(ex))
+        if not ok: s.pop('doi', None)
+        elif s['exp'] not in srcs: srcs[s['exp']] = (meta.get(s['exp']) or {}).get('src_file')
+    return compose_doi(o5, day, exps_meta, srcs)
+
+def compose_doi(o5, day, exps_meta=None, srcs=None):
+    kg = o5['kg']; n = len(kg); ser = {}; before = {}
+    for s in o5['series']:
+        d = s.get('doi')
+        if not (isinstance(d, dict) and len(d.get('dc') or []) == n and len(d.get('dp') or []) == n): continue
+        ser[s['exp']] = {'dc': [int(v) for v in d['dc']], 'dp': [int(v) for v in d['dp']]}
+        before[s['exp']] = {'bc': [int(r[2]) - int(d['dc'][i]) for i, r in enumerate(s['k'])], 'bp': [int(r[3]) - int(d['dp'][i]) for i, r in enumerate(s['k'])]}
+    if not ser: o5.pop('doi', None); return None
+    sm = {'dc': [sum(v['dc'][i] for v in ser.values()) for i in range(n)], 'dp': [sum(v['dp'][i] for v in ser.values()) for i in range(n)]}
+    ks = [s for s in o5['series'] if s['exp'] in ser]
+    smb = {'bc': [sum(int(s['k'][i][2]) for s in ks) - sm['dc'][i] for i in range(n)], 'bp': [sum(int(s['k'][i][3]) for s in ks) - sm['dp'][i] for i in range(n)]}
+    o5['doi'] = {'sess': _doi_sess(day, exps_meta if exps_meta is not None else [{'asof_day': day, 'asof_pl': '07:00'}]), 'day': day,
+                 'src': 'Barchart SPX, kolumna „OI Chg” (zmiana OI względem poprzedniego rozliczenia OI)',
+                 'ser': ser, 'sum': sm, 'before': dict(before, sum=smb), 'missing': [s['exp'] for s in o5['series'] if s['exp'] not in ser],
+                 'files': {k: v for k, v in (srcs or {}).items() if v}}
+    return o5['doi']
 
 def opt5_from_old(s, kg, kg_old, D, src):
     """Seria z archiwum ttechou (wąskie okno 24 strike'ów) przepisana na szeroką siatkę kg – poza oknem zera, partial=True."""
@@ -401,6 +490,10 @@ def recompute_opt5_sum(o5):
         sm['call_wall_g'] = round(sm['k'][ic][4], 2); sm['put_wall_g'] = round(abs(sm['k'][ip][4]), 2)
     sm['flips'] = [sm['flip']] if sm['flip'] is not None else []
     o5['sum'] = sm
+    try:   # Zmiany OI: serie dodane po build (opcje_6dni_ingest) mają s['doi'] z opt5_series; przeniesione – z poprzedniego pliku / archiwum
+        if any(isinstance(x.get('doi'), dict) for x in series) or o5.get('doi'):
+            attach_doi(o5, None, o5.get('asof') or '', ARCH, None)
+    except Exception as ex: print('bc: doi nie przeliczone:', repr(ex))
     return sm
 
 def keep_later_exps(out, site, day):
@@ -473,6 +566,15 @@ def cmd_build(A):
     es = os.path.join(A.arch, A.day, 'es_cmp.json')
     if os.path.exists(es): out['es'] = json.load(open(es))
     keep_later_exps(out, site, A.day)
+    try:   # Zmiany OI (kolumna „OI Chg”) -> opt5['doi'] oraz sessions[ke]['opt5']['doi']
+        pj0 = None
+        prevp0 = os.path.join(site, 'data', 'bc_opt.json')
+        if os.path.exists(prevp0): pj0 = json.load(open(prevp0, encoding='utf-8'))
+        if out.get('opt5'): attach_doi(out['opt5'], out.get('exps'), A.day, A.arch, (pj0 or {}).get('opt5'))
+        for ke, ss in (out.get('sessions') or {}).items():
+            if ss.get('opt5'): attach_doi(ss['opt5'], ss.get('exps'), ke, A.arch, ((pj0 or {}).get('sessions') or {}).get(ke, {}).get('opt5'))
+    except Exception as ex:
+        print('bc: doi nie dodane:', repr(ex))
     p = A.out or os.path.join(site, 'data', 'bc_opt.json'); tmp = p + '.tmp'
     json.dump(out, open(tmp, 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':')); os.replace(tmp, p)
     for e in out['exps']:
