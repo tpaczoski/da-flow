@@ -126,8 +126,9 @@ function o5flip(d,o,w){FL_POLL();const cw=w.clientWidth||1200;FL.W=cw<760?Math.m
  const tg=(k,nm,col,dash)=>'<button type="button" class="o5b" data-fl="'+k+'" aria-pressed="'+FL.on[k]+'"><i class="sw" style="background:'+col+(dash?';background:repeating-linear-gradient(90deg,'+col+' 0 4px,transparent 4px 7px)':'')+'"></i>'+nm+'</button>';
  h+='<div class="flbar"><div class="o5ch" role="group" aria-label="Linie">'+tg('vol','flip wolumenu',c.vol)+(J.vxd?tg('vxd','flip vol×delta',c.vxd):'')+tg('gam','punkt 0 gammy',c.gam)+tg('gex','flip GEX',c.gex)+tg('oe','flip wol. z OE (15 min)',c.vol,1)+tg('win',"okno strike'ów",c.mut)+'</div>'+
   '<div class="o5ch" role="group" aria-label="Mapa netto per strike"><small style="align-self:center">mapa netto per strike:</small>'+[['','brak'],['vol','wolumen'],['gam','gamma'],['gex','GEX']].map(([k,n])=>'<button type="button" class="o5b" data-fm="'+k+'" aria-pressed="'+(FL.map===k)+'">'+n+'</button>').join('')+'</div>'+
-  (J.vxd_map?'<div class="o5ch" role="group" aria-label="Mapa vol × delta"><small style="align-self:center">mapa vol×delta:</small><button type="button" class="o5b" data-fvm="1" aria-pressed="'+FL.vm+'">pokaż</button>'+(FL.vm?'<button type="button" class="o5b" data-fvs="1" aria-pressed="'+(FL.vs==='sep')+'" title="włączone: call i put skalowane osobno (widać strefy call mimo przewagi putów); wyłączone: wspólna skala">skala osobno call/put</button>'+(J.vxd_spikes?'<button type="button" class="o5b" data-fsp="1" aria-pressed="'+FL.sp+'" title="znaczniki uderzeń wolumenu call/put (okna 5 min) + pasek pod mapą">uderzenia wolumenu</button>':''):'')+'</div>':'')+'</div>';
+  (J.vxd_map?'<div class="o5ch" role="group" aria-label="Mapa vol × delta"><small style="align-self:center">mapa vol×delta:</small><button type="button" class="o5b" data-fvm="1" aria-pressed="'+FL.vm+'">pokaż</button>'+(FL.vm?'<button type="button" class="o5b" data-fvs="1" aria-pressed="'+(FL.vs==='sep')+'" title="włączone: call i put skalowane osobno (widać strefy call mimo przewagi putów); wyłączone: wspólna skala">skala osobno call/put</button>'+(J.vxd_spikes?'<button type="button" class="o5b" data-fsp="1" aria-pressed="'+FL.sp+'" title="znaczniki uderzeń wolumenu call/put (okna 5 min) + pasek pod mapą">uderzenia wolumenu</button>':''):'')+'</div>':'')+(J.mindelta?fmdBar(J):'')+'</div>';
  h+='<div class="flw"><svg class="o5svg" id="flsvg" viewBox="0 0 '+FL.W+' '+flH()+'" role="img" aria-label="Flipy opcji na tle ceny US500">'+flSvg(J,c)+'</svg><div class="flt" id="flt"></div></div>';
+ if(J.mindelta)h+=fmdHtml(J,c);
  if(J.vxd_map&&FL.vm)h+='<div class="flw"><svg class="o5svg" id="flvm" viewBox="0 0 '+FL.W+' '+flVmH(J)+'" role="img" aria-label="Mapa vol × delta: strike w czasie">'+flVxdMap(J,c)+'</svg><div class="flt" id="flvt"></div></div>';
  h+='<p class="note"><b>Jak czytać:</b> flip wolumenu = strike, na którym dzisiejszy obrót przechodzi z przewagi putów (pod nim) na przewagę calli (nad nim); punkt 0 gammy = to samo dla gammy netto z OI (Γ·OI call − Γ·OI put); flip GEX = poziom, gdzie suma GEX z OI liczona od dołu zmienia znak (definicja DA Flow). Trójkąty: ▲ cena przecina poziom w górę, ▼ w dół. '+
   '<b>Flip vol × delta</b> (linia przerywana, kropki = minuty z flipem) = ten sam flip wolumenu, ale wolumen każdego strike’a ważony deltą opcji: Σ wolumen call·|Δ call| − wolumen put·|Δ put| (narastająco od otwarcia), przejście − → + jak w flipie wolumenu; delta = Black-Scholes z IV zrzutu OE (ostatni zrzut, strike spoza okna = IV najbliższego), cena SPX z footprintu danej minuty. Ważenie deltą wygasza dalekie skrzydła, więc profil często <b>nie zmienia znaku</b> – wtedy linii nie ma (przerwa), a w kafelku widać ostatni znany poziom. <b>Źródła:</b> footprint ttechou co 1 min ('+(J.src.fp?J.src.fp.n+' min, '+J.src.fp.first_pl+'–'+J.src.fp.last_pl:'brak – linia z OE')+'), zrzuty Option Edge 0DTE co 15 min ('+J.src.oe.n+', ostatni '+J.src.oe.last_pl+' PL, publikacja z opóźnieniem ~15 min), świece US500 M1. '+
@@ -138,7 +139,9 @@ function o5flip(d,o,w){FL_POLL();const cw=w.clientWidth||1200;FL.W=cw<760?Math.m
  w.querySelectorAll('[data-fvm]').forEach(b=>b.onclick=()=>{FL.vm=!FL.vm;O5_UPD()});
  w.querySelectorAll('[data-fvs]').forEach(b=>b.onclick=()=>{FL.vs=FL.vs==='sep'?'com':'sep';O5_UPD()});
  w.querySelectorAll('[data-fsp]').forEach(b=>b.onclick=()=>{FL.sp=!FL.sp;O5_UPD()});
- flHover(J,c);flVxdHover(J,c)}
+ w.querySelectorAll('[data-fmd]').forEach(b=>b.onclick=()=>fmdSet(b.dataset.fmd));
+ w.querySelectorAll('[data-fmt]').forEach(b=>b.onclick=()=>{FL.mt=!FL.mt;O5_UPD()});
+ flHover(J,c);flVxdHover(J,c);fmdHover(J,c)}
 function flH(){const f=FL.fs||1;return Math.round((FL.W<1240?330:360)+24+(FL.W<1240?104:46)*f+(FL.map?(FL.W<1240?360:330):0))}
 function flGeom(J){const f=FL.fs||1,s0=J.sess[0],s1=J.sess[1],L=Math.round(50*f),R=(FL.W||1240)-Math.round(112*f),T=24,H=FL.W<1240?330:360;
  let lo=1e9,hi=-1e9;const acc=v=>{if(v!=null){lo=Math.min(lo,v);hi=Math.max(hi,v)}};
@@ -261,6 +264,66 @@ function flVxdHover(J,c){const sv=$('flvm'),tp=$('flvt');if(!sv||!tp||!J.vxd_map
 <script id="em-js">
 // Expected Move z opcji SPX (Option Edge) – tabela 1–7 DTE, położenie ceny w zakresie 1 DTE, linie na wykresie
 let EMW_ON=false;
+// ---------- PODGLĄD 16.12.2026: delta co minutę w oknie flip – przełącznik: uderzenia put/call (dotychczasowe) | delta tylko z wolumenu | delta vol × delta; dane: data/flipy_opcji.json -> mindelta (gen_flipy.py min_delta)
+const FMD_LS='daflow-flip-mindelta';
+function fmdLoad(){if(FL.md)return;let v=null;try{v=localStorage.getItem(FMD_LS)}catch(e){}FL.md=['sp','v','w'].includes(v)?v:'v';if(FL.mt==null)FL.mt=true}
+function fmdSet(v){FL.md=v;try{localStorage.setItem(FMD_LS,v)}catch(e){}O5_UPD()}
+function fmdBar(J){fmdLoad();const M=J.mindelta,b=(k,n,t)=>'<button type="button" class="o5b" data-fmd="'+k+'" aria-pressed="'+(FL.md===k)+'" title="'+t+'">'+n+'</button>';
+ return '<div class="o5ch" role="group" aria-label="Delta co minutę"><small style="align-self:center">delta co minutę:</small>'+b('sp','uderzenia put/call','dotychczasowy widok: tylko znaczniki uderzeń wolumenu call/put (okna 5 min)')+
+  b('v','delta z wolumenu','każda minuta: Δ wolumenu call − Δ wolumenu put + narastająco')+b('w','delta vol × delta','każda minuta: Σ Δ wol. call·|Δ call| − Δ wol. put·|Δ put| + narastająco')+
+  (M&&FL.md!=='sp'?'<button type="button" class="o5b" data-fmt="1" aria-pressed="'+FL.mt+'">tabela minut</button>':'')+'</div>'}
+function fmdGeom(J){const G=flGeom(J),f=G.f;return {...G,T1:30,H1:190,T2:30+190+40,H2:120,Hs:30+190+40+120+34}}
+function fmdSvg(J,c){const M=J.mindelta,G=fmdGeom(J),f=G.f,F=O5F,Mo=O5M,md=FL.md,m=M.m,fs=v=>(v*f).toFixed(1);
+ const per=md==='w'?M.w:M.v,cum=md==='w'?M.cw:M.cv,lc=md==='w'?c.vxd:'#38BDF8',nm=md==='w'?'vol × delta (Σ Δwol. call·|Δc| − Δwol. put·|Δp|)':'z wolumenu (Δwol. call − Δwol. put)';
+ let g='<text x="'+G.L+'" y="16" font-size="'+fs(11)+'" fill="'+c.mut+'" '+F+'>Delta co minutę – '+nm+' · narastająco od 15:30 PL · <tspan fill="'+c.ink+'">━ US500</tspan> (lewa oś) · czas PL</text>';
+ if(!per||!cum)return g+'<text x="'+((G.L+G.R)/2)+'" y="'+(G.T1+G.H1/2)+'" text-anchor="middle" font-size="'+fs(12)+'" fill="'+c.mut+'" '+F+'>brak delty opcji – nie ma zrzutów OE z IV dla tej sesji (tryb „delta z wolumenu” działa bez OE)</text>';
+ const px=m.map(mm=>flAt(J.price,mm)),pv=px.filter(v=>v!=null),plo0=pv.length?Math.min(...pv):0,phi0=pv.length?Math.max(...pv):1,pp=(phi0-plo0)*.06||1,plo=plo0-pp,phi=phi0+pp,yp=v=>G.T1+(phi-v)/(phi-plo)*G.H1;
+ let lo=Math.min(0,...cum),hi=Math.max(0,...cum);if(hi-lo<1e-9){lo-=1;hi+=1}const cp=(hi-lo)*.06;lo-=cp;hi+=cp;const yc=v=>G.T1+(hi-v)/(hi-lo)*G.H1;
+ const mxA=Math.max(1,...per.map(v=>Math.abs(v||0))),mxR=Math.max(1,...per.slice(1).map(v=>Math.abs(v||0))),clip=per.length>1&&Math.abs(per[0]||0)>2*mxR,mx=clip?mxR:mxA,yb=v=>G.T2+G.H2/2-v/mx*(G.H2/2)*0.94;
+ g+='<rect x="'+G.L+'" y="'+G.T1+'" width="'+(G.R-G.L)+'" height="'+G.H1+'" fill="none" stroke="'+c.line+'"/><rect x="'+G.L+'" y="'+G.T2+'" width="'+(G.R-G.L)+'" height="'+G.H2+'" fill="none" stroke="'+c.line+'"/>';
+ for(let mm=Math.ceil(G.s0/30)*30;mm<=G.s1;mm+=(f>1?60:30))g+='<line x1="'+G.x(mm).toFixed(1)+'" x2="'+G.x(mm).toFixed(1)+'" y1="'+G.T1+'" y2="'+(G.T2+G.H2)+'" stroke="'+c.line+'" stroke-dasharray="2 4" opacity=".6"/><text x="'+G.x(mm).toFixed(1)+'" y="'+(G.T2+G.H2+16)+'" text-anchor="middle" font-size="'+fs(10.5)+'" fill="'+c.mut+'" '+Mo+'>'+flhm(mm)+'</text>';
+ flCumTicks(plo,phi,5).forEach(v=>{if(v>=plo&&v<=phi)g+='<line x1="'+G.L+'" x2="'+G.R+'" y1="'+yp(v).toFixed(1)+'" y2="'+yp(v).toFixed(1)+'" stroke="'+c.line+'" opacity=".45"/><text x="'+(G.L-6)+'" y="'+(yp(v)+3.5).toFixed(1)+'" text-anchor="end" font-size="'+fs(10.5)+'" fill="'+c.ink+'" '+Mo+'>'+fmt(v,0)+'</text>'});
+ flCumTicks(lo,hi,5).forEach(v=>{if(v>=lo&&v<=hi)g+='<text x="'+(G.R+6)+'" y="'+(yc(v)+3.5).toFixed(1)+'" font-size="'+fs(10.5)+'" fill="'+lc+'" '+Mo+'>'+o5k(v)+'</text>'});
+ g+='<text x="'+(G.R+6)+'" y="'+(G.T1-6)+'" font-size="'+fs(10)+'" fill="'+lc+'" '+F+'>narast.</text>';
+ if(lo<0&&hi>0)g+='<line x1="'+G.L+'" x2="'+G.R+'" y1="'+yc(0).toFixed(1)+'" y2="'+yc(0).toFixed(1)+'" stroke="'+lc+'" stroke-dasharray="5 3" opacity=".6"/>';
+ const path=(a,fy)=>a.map((v,i)=>v==null?'':((i&&a[i-1]!=null?'L':'M')+G.x(m[i]).toFixed(1)+' '+fy(v).toFixed(1))).join('');
+ g+='<path d="'+path(px,yp)+'" fill="none" stroke="'+c.ink+'" stroke-width="1.4" stroke-linejoin="round"/>';
+ g+='<path d="'+path(cum,yc)+'" fill="none" stroke="'+lc+'" stroke-width="2.2"'+(md==='v'?' stroke-dasharray="7 4"':'')+' stroke-linejoin="round"/>';
+ const last=cum.length-1;g+='<text x="'+(G.R+6)+'" y="'+(yc(cum[last])+14*f).toFixed(1)+'" font-size="'+fs(10.5)+'" fill="'+lc+'" font-weight="600" '+Mo+'>'+flsg(cum[last],0)+'</text>';
+ const bw=Math.max(1,(G.R-G.L)/(G.s1-G.s0)*.8);
+ per.forEach((v,i)=>{if(!v)return;const cut=clip&&i===0,vv=cut?Math.sign(v)*mx:v;g+='<rect x="'+(G.x(m[i])-bw/2).toFixed(1)+'" y="'+Math.min(yb(0),yb(vv)).toFixed(1)+'" width="'+bw.toFixed(1)+'" height="'+Math.abs(yb(vv)-yb(0)).toFixed(1)+'" fill="'+(v>0?c.up:c.dn)+'"'+(cut?' stroke="'+c.ink+'" stroke-dasharray="2 1"':'')+'/>'+(cut?'<text x="'+(G.x(m[i])+5).toFixed(1)+'" y="'+(v<0?yb(vv)-4:yb(vv)+11).toFixed(1)+'" font-size="'+fs(10)+'" fill="'+(v>0?c.up:c.dn)+'" '+Mo+'>'+flhm(m[0])+': '+flsg(v,0)+' (słupek przycięty – skala wg pozostałych minut)</text>':'')});
+ g+='<line x1="'+G.L+'" x2="'+G.R+'" y1="'+yb(0).toFixed(1)+'" y2="'+yb(0).toFixed(1)+'" stroke="'+c.mut+'"/>';
+ g+='<text x="'+(G.L-6)+'" y="'+(G.T2+10*f).toFixed(1)+'" text-anchor="end" font-size="'+fs(10)+'" fill="'+c.mut+'" '+Mo+'>+'+o5k(mx)+'</text><text x="'+(G.L-6)+'" y="'+(G.T2+G.H2-3).toFixed(1)+'" text-anchor="end" font-size="'+fs(10)+'" fill="'+c.mut+'" '+Mo+'>−'+o5k(mx)+'</text>';
+ g+='<text x="'+G.L+'" y="'+(G.T2-8)+'" font-size="'+fs(11)+'" fill="'+c.mut+'" '+F+'>delta w każdej minucie (<tspan fill="'+c.up+'">call +</tspan>, <tspan fill="'+c.dn+'">put −</tspan>) – '+nm+' · ostatnia minuta '+flhm(m[last])+' PL: <tspan fill="'+c.ink+'" font-weight="600">'+flsg(per[last],0)+'</tspan>, narastająco <tspan fill="'+lc+'" font-weight="600">'+flsg(cum[last],0)+'</tspan></text>';
+ FL.mg={G,m,per,cum,px,md};return g}
+function fmdTable(J,c){const M=J.mindelta,hasW=!!M.w,hl=k=>FL.md===k?' style="background:color-mix(in srgb,var(--ink) 10%,transparent)"':'';
+ const td=(v,k)=>'<td'+hl(k)+' style="text-align:right;padding:1px 8px;white-space:nowrap'+(FL.md===k?';background:color-mix(in srgb,var(--ink) 10%,transparent)':'')+'">'+(v==null?'–':'<span style="color:'+(v>0?c.up:v<0?c.dn:c.mut)+'">'+flsg(v,0)+'</span>')+'</td>';
+ const th=(n,k)=>'<th'+' style="text-align:right;padding:3px 8px;position:sticky;top:0;background:var(--panel);white-space:nowrap'+(FL.md===k?';text-decoration:underline':'')+'">'+n+'</th>';
+ let h='<div style="max-height:340px;overflow:auto;margin-top:8px;border:1px solid var(--line);border-radius:6px"><table style="border-collapse:collapse;font:12px var(--mono,monospace);width:100%"><thead><tr>'+
+  '<th style="text-align:left;padding:3px 8px;position:sticky;top:0;background:var(--panel)">min PL</th><th style="text-align:right;padding:3px 8px;position:sticky;top:0;background:var(--panel)">US500</th>'+
+  '<th style="text-align:right;padding:3px 8px;position:sticky;top:0;background:var(--panel)">Δ wol. call</th><th style="text-align:right;padding:3px 8px;position:sticky;top:0;background:var(--panel)">Δ wol. put</th>'+
+  th('delta z wolumenu','v')+th('narast. z wolumenu','v')+(hasW?th('delta vol×delta','w')+th('narast. vol×delta','w'):'')+'</tr></thead><tbody>';
+ for(let i=M.m.length-1;i>=0;i--){const pr=flAt(J.price,M.m[i]);
+  h+='<tr style="border-top:1px solid var(--line)"><td style="padding:1px 8px">'+flhm(M.m[i])+'</td><td style="text-align:right;padding:1px 8px">'+(pr==null?'–':fmt(pr,1))+'</td>'+
+   '<td style="text-align:right;padding:1px 8px">'+fmt(M.vc[i],0)+'</td><td style="text-align:right;padding:1px 8px">'+fmt(M.vp[i],0)+'</td>'+
+   td(M.v[i],'v')+td(M.cv[i],'v')+(hasW?td(M.w[i],'w')+td(M.cw[i],'w'):'')+'</tr>'}
+ return h+'</tbody></table></div>'}
+function fmdHtml(J,c){fmdLoad();const M=J.mindelta;if(!M||!M.m||!M.m.length||FL.md==='sp')return '';
+ const sk=M.skip||{};
+ return '<div class="flw"><svg class="o5svg" id="fmdsvg" viewBox="0 0 '+FL.W+' '+fmdGeom(J).Hs+'" style="width:100%;height:auto;display:block" role="img" aria-label="Delta co minutę">'+fmdSvg(J,c)+'</svg><div class="flt" id="fmdt"></div></div>'+
+  (FL.mt?fmdTable(J,c):'')+
+  '<p class="note"><b>Delta co minutę</b> (przełącznik „delta co minutę” nad wykresem): <b>delta z wolumenu</b> = w danej minucie suma po strike’ach Δ wolumenu call − Δ wolumenu put (to samo co pole „delta” minuty w footprincie ttechou); <b>delta vol × delta</b> = Σ Δ wol. call·|Δ call| − Δ wol. put·|Δ put|, gdzie Δ to delta opcji Blacka-Scholesa z IV zrzutu OE (ostatni zrzut ≤ minuty; OE nie podaje greków co minutę). '+(M.w?'':'<b>Brak zrzutów OE – tryb vol × delta niedostępny.</b> ')+
+  'Górny panel: linia narastająca od 15:30 PL (prawa oś) na tle US500 (lewa oś); dolny: słupki delty każdej minuty. Pierwsza minuta (15:30) = cały wolumen od otwarcia. Δ wolumenu = przyrost narastającego wolumenu strike’a względem poprzedniej minuty, tylko strike’i widoczne w obu minutach; pominięte powroty strike’a do okna 24 strike’ów ('+fmt(sk.n||0,0)+'× , '+fmt(sk.vol||0,0)+' kontr.) i pierwsze pojawienia strike’ów ('+fmt(sk.first_n||0,0)+'). Tabela: najnowsza minuta u góry. <b>Wolumen nie mówi, kto kupował, a kto sprzedawał</b> – „call +” / „put −” to strona kontraktu. Opis przepływu, nie sygnał.</p>'}
+function fmdHover(J,c){const sv=$('fmdsvg'),tp=$('fmdt'),Q=FL.mg;if(!sv||!tp||!Q)return;const G=Q.G;let hl=null;const off=()=>{tp.style.display='none';if(hl){hl.remove();hl=null}};
+ sv.onmousemove=e=>{const pt=sv.createSVGPoint();pt.x=e.clientX;pt.y=e.clientY;const q=pt.matrixTransform(sv.getScreenCTM().inverse());if(q.x<G.L||q.x>G.R){off();return}
+  const mm=G.s0+(q.x-G.L)/(G.R-G.L)*(G.s1-G.s0);let i=0;for(let k=1;k<Q.m.length;k++)if(Math.abs(Q.m[k]-mm)<Math.abs(Q.m[i]-mm))i=k;if(Math.abs(Q.m[i]-mm)>3){off();return}
+  const M=J.mindelta;tp.innerHTML='<b>'+flhm(Q.m[i])+' PL</b>'+(Q.px[i]!=null?' · US500 <b>'+fmt(Q.px[i],1)+'</b>':'')+'<br>Δ wol. call <b>'+fmt(M.vc[i],0)+'</b> · Δ wol. put <b>'+fmt(M.vp[i],0)+'</b>'+
+   '<br><span style="color:#38BDF8">┅</span> delta z wolumenu: <b>'+flsg(M.v[i],0)+'</b> · narast. <b>'+flsg(M.cv[i],0)+'</b>'+(M.w?'<br><span style="color:'+c.vxd+'">━</span> delta vol×delta: <b>'+flsg(M.w[i],0)+'</b> · narast. <b>'+flsg(M.cw[i],0)+'</b>':'');
+  const wr=sv.parentNode.getBoundingClientRect();tp.style.display='block';let L=e.clientX-wr.left+14;if(L+tp.offsetWidth>wr.width)L=e.clientX-wr.left-tp.offsetWidth-14;tp.style.left=L+'px';tp.style.top=(e.clientY-wr.top+12)+'px';
+  if(!hl){hl=document.createElementNS('http://www.w3.org/2000/svg','line');hl.setAttribute('stroke',c.mut);hl.setAttribute('stroke-dasharray','3 3');hl.setAttribute('pointer-events','none');sv.appendChild(hl)}
+  const X=G.x(Q.m[i]);hl.setAttribute('x1',X);hl.setAttribute('x2',X);hl.setAttribute('y1',G.T1);hl.setAttribute('y2',G.T2+G.H2)};
+ sv.onmouseleave=off}
+
 function EM_WIRE(){if(EMW_ON)return;EMW_ON=true;const w=$('emw'),b=$('emopen');
  b.onclick=()=>{w.hidden=!w.hidden;b.setAttribute('aria-pressed',!w.hidden);if(!w.hidden){EM_UPD();EM_PROF()}};
  $('emclose').onclick=()=>{w.hidden=true;b.setAttribute('aria-pressed',false)};
