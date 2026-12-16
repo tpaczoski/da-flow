@@ -106,7 +106,7 @@ const flhm=m=>m==null?'–':String(Math.floor(m/60)).padStart(2,'0')+':'+String(
 const flsg=(v,k)=>v==null?'–':(v>=0?'+':'−')+fmt(Math.abs(v),k==null?1:k);
 function flcols(){const c=o5col();return {...c,vol:css('--flvol')||c.navy,gam:css('--flgam')||c.gold,gex:css('--flgex')||c.em,vxd:css('--flvxd')||'#F472B6'}}
 function flAt(series,m){let v=null,ok=false;for(const p of series){if(p[0]<=m){v=p[1];ok=true}else break}return ok?v:null}
-function o5flip(d,o,w){FL_POLL();const cw=w.clientWidth||1200;FL.W=cw<760?Math.max(600,Math.round(cw*1.45)):1240;FL.fs=cw<760?1.45:1;const J=window.FLIPY,day=(window.DAF&&window.DAF.day)||'';
+function o5flip(d,o,w){FL_POLL();FLE_POLL();const cw=w.clientWidth||1200;FL.W=cw<760?Math.max(600,Math.round(cw*1.45)):1240;FL.fs=cw<760?1.45:1;const J=window.FLIPY,day=(window.DAF&&window.DAF.day)||'';
  const sb=$('emsub');
  if(!J){w.innerHTML='<p class="o5h">'+(window.FLIPY_ERR?'Brak danych flipów ('+window.FLIPY_ERR+').':'Wczytuję flipy opcji…')+'</p>';return}
  if(day&&J.day!==day){w.innerHTML='<p class="o5h">Flipy liczymy na żywo tylko dla bieżącej sesji (w pliku: <b>'+J.day.split('-').reverse().join('.')+'</b>). Wybrana sesja: '+day.split('-').reverse().join('.')+'.</p>';return}
@@ -126,13 +126,13 @@ function o5flip(d,o,w){FL_POLL();const cw=w.clientWidth||1200;FL.W=cw<760?Math.m
  const tg=(k,nm,col,dash)=>'<button type="button" class="o5b" data-fl="'+k+'" aria-pressed="'+FL.on[k]+'"><i class="sw" style="background:'+col+(dash?';background:repeating-linear-gradient(90deg,'+col+' 0 4px,transparent 4px 7px)':'')+'"></i>'+nm+'</button>';
  h+='<div class="flbar"><div class="o5ch" role="group" aria-label="Linie">'+tg('vol','flip wolumenu',c.vol)+(J.vxd?tg('vxd','flip vol×delta',c.vxd):'')+tg('gam','punkt 0 gammy',c.gam)+tg('gex','flip GEX',c.gex)+tg('oe','flip wol. z OE (15 min)',c.vol,1)+tg('win',"okno strike'ów",c.mut)+'</div>'+
   '<div class="o5ch" role="group" aria-label="Mapa netto per strike"><small style="align-self:center">mapa netto per strike:</small>'+[['','brak'],['vol','wolumen'],['gam','gamma'],['gex','GEX']].map(([k,n])=>'<button type="button" class="o5b" data-fm="'+k+'" aria-pressed="'+(FL.map===k)+'">'+n+'</button>').join('')+'</div>'+
-  (J.vxd_map?'<div class="o5ch" role="group" aria-label="Mapa vol × delta"><small style="align-self:center">mapa vol×delta:</small><button type="button" class="o5b" data-fvm="1" aria-pressed="'+FL.vm+'">pokaż</button>'+(FL.vm?'<button type="button" class="o5b" data-fvs="1" aria-pressed="'+(FL.vs==='sep')+'" title="włączone: call i put skalowane osobno (widać strefy call mimo przewagi putów); wyłączone: wspólna skala">skala osobno call/put</button>'+(J.vxd_spikes?'<button type="button" class="o5b" data-fsp="1" aria-pressed="'+FL.sp+'" title="znaczniki uderzeń wolumenu call/put (okna 5 min) + pasek pod mapą">uderzenia wolumenu</button>':''):'')+'</div>':'')+(J.mindelta?fmdBar(J):'')+'</div>';
+  (J.vxd_map?'<div class="o5ch" role="group" aria-label="Mapa vol × delta"><small style="align-self:center">mapa vol×delta:</small><button type="button" class="o5b" data-fvm="1" aria-pressed="'+FL.vm+'">pokaż</button>'+(FL.vm?'<button type="button" class="o5b" data-fvs="1" aria-pressed="'+(FL.vs==='sep')+'" title="włączone: call i put skalowane osobno (widać strefy call mimo przewagi putów); wyłączone: wspólna skala">skala osobno call/put</button>'+(J.vxd_spikes?'<button type="button" class="o5b" data-fsp="1" aria-pressed="'+FL.sp+'" title="znaczniki uderzeń wolumenu call/put (okna 5 min) + pasek pod mapą">uderzenia wolumenu</button>':''):'')+'</div>':'')+(J.mindelta?fmdBar(J):'')+fleBar(J)+'</div>';
  h+='<div class="flw"><svg class="o5svg" id="flsvg" viewBox="0 0 '+FL.W+' '+flH()+'" role="img" aria-label="Flipy opcji na tle ceny US500">'+flSvg(J,c)+'</svg><div class="flt" id="flt"></div></div>';
  if(J.mindelta)h+=fmdHtml(J,c);
  if(J.vxd_map&&FL.vm)h+='<div class="flw"><svg class="o5svg" id="flvm" viewBox="0 0 '+FL.W+' '+flVmH(J)+'" role="img" aria-label="Mapa vol × delta: strike w czasie">'+flVxdMap(J,c)+'</svg><div class="flt" id="flvt"></div></div>';
  h+='<p class="note"><b>Jak czytać:</b> flip wolumenu = strike, na którym dzisiejszy obrót przechodzi z przewagi putów (pod nim) na przewagę calli (nad nim); punkt 0 gammy = to samo dla gammy netto z OI (Γ·OI call − Γ·OI put); flip GEX = poziom, gdzie suma GEX z OI liczona od dołu zmienia znak (definicja DA Flow). Trójkąty: ▲ cena przecina poziom w górę, ▼ w dół. '+
   '<b>Flip vol × delta</b> (linia przerywana, kropki = minuty z flipem) = ten sam flip wolumenu, ale wolumen każdego strike’a ważony deltą opcji: Σ wolumen call·|Δ call| − wolumen put·|Δ put| (narastająco od otwarcia), przejście − → + jak w flipie wolumenu; delta = Black-Scholes z IV zrzutu OE (ostatni zrzut, strike spoza okna = IV najbliższego), cena SPX z footprintu danej minuty. Ważenie deltą wygasza dalekie skrzydła, więc profil często <b>nie zmienia znaku</b> – wtedy linii nie ma (przerwa), a w kafelku widać ostatni znany poziom. <b>Źródła:</b> footprint ttechou co 1 min ('+(J.src.fp?J.src.fp.n+' min, '+J.src.fp.first_pl+'–'+J.src.fp.last_pl:'brak – linia z OE')+'), zrzuty Option Edge 0DTE co 15 min ('+J.src.oe.n+', ostatni '+J.src.oe.last_pl+' PL, publikacja z opóźnieniem ~15 min), świece US500 M1. '+
-  ''+(J.vxd_map&&FL.vm?'<b>Mapa vol × delta</b> = wartość V(K) = wolumen call·|Δ call| − wolumen put·|Δ put| (narastająco od otwarcia, delta BS jak wyżej) dla każdego strike’a (oś pionowa, US500 = strike SPX '+flsg(J.basis,2)+') i czasu (oś pozioma, kolumny co '+(J.vxd_map.step||5)+' min, liczone na każdym odświeżeniu danych): <span style="color:'+c.up+'">■</span> zielony = przewaga call, <span style="color:'+c.dn+'">■</span> czerwony = przewaga put, brak koloru = 0 / strike bez wolumenu; flip vol×delta to miejsce, gdzie kolor zmienia się z czerwonego (niżej) na zielony (wyżej). Intensywność = pierwiastek z |V|, domyślnie osobno dla call i put (przycisk „skala osobno”) – inaczej przewaga putów zasłaniałaby calle; kolor mówi o znaku, wielkość jest w podpowiedzi. ':'')+(J.vxd_spikes&&J.vxd_map&&FL.vm&&FL.sp?'<b>Uderzenia wolumenu</b> (▲ call, ▼ put na mapie; pasek pod mapą = suma ich dV w każdym oknie 5 min): dV = przyrost wolumenu strike’a w oknie 5 min, osobno call i put – <b>rozdzielczość to 5 minut, nie 1 minuta</b> (dokładna minuta największego przyrostu jest w podpowiedzi po najechaniu na znacznik). Uderzenie = dV ≥ '+J.vxd_spikes.p.mult+'× mediana niezerowych dV tego strike’a i strony ORAZ dV w górnych '+Math.round(J.vxd_spikes.p.top*100)+'% wszystkich dotychczasowych przyrostów; liczone przyczynowo, wyłącznie z danych do danej chwili (pierwsze ~25 min sesji bez znaczników – za mało próbek; ostatnie okno bywa niepełne). Rozmiar znacznika ∝ dV·|Δ| (delta BS), biała obwódka = uderzenie także w wersji ważonej deltą. Minuty powrotu strike’a do okna 24 strike’ów są pomijane (niosą wolumen z okresu niewidoczności). <b>Wolumen nie mówi, kto kupował, a kto sprzedawał</b> – „uderzenie w calle/puty” oznacza stronę kontraktu, nie kierunek zlecenia ani przewagę kupujących. ':'')+'<b>Ograniczenia:</b> dane są tylko dla 24 strike\'ów wokół ceny – poziom spoza okna = przerwa w linii (gamma, GEX); w footprincie strike spoza okna trzyma ostatnią znaną wartość. Gamma i GEX są z modelu Blacka-Scholesa z IV zrzutu (OE nie podaje greków), wolumen nie mówi, kto kupował, a kto sprzedawał. Wygenerowano '+J.gen.slice(11,16)+' PL.</p></div>';
+  ''+(J.vxd_map&&FL.vm?'<b>Mapa vol × delta</b> = wartość V(K) = wolumen call·|Δ call| − wolumen put·|Δ put| (narastająco od otwarcia, delta BS jak wyżej) dla każdego strike’a (oś pionowa, US500 = strike SPX '+flsg(J.basis,2)+') i czasu (oś pozioma, kolumny co '+(J.vxd_map.step||5)+' min, liczone na każdym odświeżeniu danych): <span style="color:'+c.up+'">■</span> zielony = przewaga call, <span style="color:'+c.dn+'">■</span> czerwony = przewaga put, brak koloru = 0 / strike bez wolumenu; flip vol×delta to miejsce, gdzie kolor zmienia się z czerwonego (niżej) na zielony (wyżej). Intensywność = pierwiastek z |V|, domyślnie osobno dla call i put (przycisk „skala osobno”) – inaczej przewaga putów zasłaniałaby calle; kolor mówi o znaku, wielkość jest w podpowiedzi. ':'')+(J.vxd_spikes&&J.vxd_map&&FL.vm&&FL.sp?'<b>Uderzenia wolumenu</b> (▲ call, ▼ put na mapie; pasek pod mapą = suma ich dV w każdym oknie 5 min): dV = przyrost wolumenu strike’a w oknie 5 min, osobno call i put – <b>rozdzielczość to 5 minut, nie 1 minuta</b> (dokładna minuta największego przyrostu jest w podpowiedzi po najechaniu na znacznik). Uderzenie = dV ≥ '+J.vxd_spikes.p.mult+'× mediana niezerowych dV tego strike’a i strony ORAZ dV w górnych '+Math.round(J.vxd_spikes.p.top*100)+'% wszystkich dotychczasowych przyrostów; liczone przyczynowo, wyłącznie z danych do danej chwili (pierwsze ~25 min sesji bez znaczników – za mało próbek; ostatnie okno bywa niepełne). Rozmiar znacznika ∝ dV·|Δ| (delta BS), biała obwódka = uderzenie także w wersji ważonej deltą. Minuty powrotu strike’a do okna 24 strike’ów są pomijane (niosą wolumen z okresu niewidoczności). <b>Wolumen nie mówi, kto kupował, a kto sprzedawał</b> – „uderzenie w calle/puty” oznacza stronę kontraktu, nie kierunek zlecenia ani przewagę kupujących. ':'')+fleNote(J)+'<b>Ograniczenia:</b> dane są tylko dla 24 strike\'ów wokół ceny – poziom spoza okna = przerwa w linii (gamma, GEX); w footprincie strike spoza okna trzyma ostatnią znaną wartość. Gamma i GEX są z modelu Blacka-Scholesa z IV zrzutu (OE nie podaje greków), wolumen nie mówi, kto kupował, a kto sprzedawał. Wygenerowano '+J.gen.slice(11,16)+' PL.</p></div>';
  w.innerHTML=h;
  w.querySelectorAll('[data-fl]').forEach(b=>b.onclick=()=>{FL.on[b.dataset.fl]=!FL.on[b.dataset.fl];O5_UPD()});
  w.querySelectorAll('[data-fm]').forEach(b=>b.onclick=()=>{FL.map=b.dataset.fm;O5_UPD()});
@@ -141,6 +141,7 @@ function o5flip(d,o,w){FL_POLL();const cw=w.clientWidth||1200;FL.W=cw<760?Math.m
  w.querySelectorAll('[data-fsp]').forEach(b=>b.onclick=()=>{FL.sp=!FL.sp;O5_UPD()});
  w.querySelectorAll('[data-fmd]').forEach(b=>b.onclick=()=>fmdSet(b.dataset.fmd));
  w.querySelectorAll('[data-fmt]').forEach(b=>b.onclick=()=>{FL.mt=!FL.mt;O5_UPD()});
+ w.querySelectorAll('[data-fle]').forEach(b=>b.onclick=()=>{fleSet(b.dataset.fle);O5_UPD()});
  flHover(J,c);flVxdHover(J,c);fmdHover(J,c)}
 function flH(){const f=FL.fs||1;return Math.round((FL.W<1240?330:360)+24+(FL.W<1240?104:46)*f+(FL.map?(FL.W<1240?360:330):0))}
 function flGeom(J){const f=FL.fs||1,s0=J.sess[0],s1=J.sess[1],L=Math.round(50*f),R=(FL.W||1240)-Math.round(112*f),T=24,H=FL.W<1240?330:360;
@@ -194,6 +195,7 @@ function flMap(J,c,G){const k=FL.map,T0=G.T+G.H+(FL.W<1240?96:64)*G.f,H=270,useF
  const cl=a=>a.map(([m,v])=>[m,v==null||v<lo||v>hi?null:v]);const Gm={x:G.x,y};
  g+='<path d="'+flLine(cl(J.price),Gm)+'" fill="none" stroke="'+c.ink+'" stroke-width="1.4"/>';
  const s=k==='vol'?(J.vol_fp.length?J.vol_fp:J.vol_oe):J[k];g+='<path d="'+(k==='vol'&&J.vol_fp.length?flLine(cl(s),Gm):flSteps(cl(s),Gm,J.now.m||J.sess[1]))+'" fill="none" stroke="'+c[k]+'" stroke-width="2.2" stroke-dasharray="6 3"/>';
+ g+=fleDraw(J,{x:G.x,y:y,L:G.L,R:G.R,T:T0,H:H,lo:lo,hi:hi},FL.fs||1);
  return g}
 function flHover(J,c){const sv=$('flsvg'),tp=$('flt');if(!sv||!tp)return;const G=flGeom(J);let vl=null;
  sv.onmousemove=e=>{const pt=sv.createSVGPoint();pt.x=e.clientX;pt.y=e.clientY;const q=pt.matrixTransform(sv.getScreenCTM().inverse());
@@ -244,6 +246,7 @@ function flVxdMap(J,c){const M=J.vxd_map,Z=M.z,t=M.t,G=flVmGeom(J),f=G.f,F=O5F,M
    if(w.c>0)g+='<rect x="'+(x0+(x1-x0)*0.05).toFixed(1)+'" y="'+(zy-w.c/mxb*hh).toFixed(1)+'" width="'+bw.toFixed(1)+'" height="'+(w.c/mxb*hh).toFixed(1)+'" fill="'+c.up+'">'+tt+'</rect>';
    if(w.p>0)g+='<rect x="'+(x0+(x1-x0)*0.52).toFixed(1)+'" y="'+zy+'" width="'+bw.toFixed(1)+'" height="'+(w.p/mxb*hh).toFixed(1)+'" fill="'+c.dn+'">'+tt+'</rect>'});
   g+='<text x="'+G.L+'" y="'+(by0+2*hh+14*f).toFixed(1)+'" font-size="'+(10.5*f).toFixed(1)+'" fill="'+c.mut+'" '+F+'>pasek: suma dV uderzeń w oknie 5 min · <tspan fill="'+c.up+'">▲ call</tspan> w górę, <tspan fill="'+c.dn+'">▼ put</tspan> w dół · rozdzielczość 5 min</text><text x="'+G.L+'" y="'+(by0+2*hh+28*f).toFixed(1)+'" font-size="'+(10.5*f).toFixed(1)+'" fill="'+c.mut+'" '+F+'>znaczniki: <tspan fill="'+c.up+'">▲</tspan> uderzenie w calle, <tspan fill="'+c.dn+'">▼</tspan> w puty · rozmiar ∝ dV·|Δ| · biała obwódka = także ważone Δ · wolumen nie mówi, kto kupował, a kto sprzedawał</text>'}
+ g+=fleDraw(J,{x:G.x,y:G.y,L:G.L,R:G.R,T:G.T,H:G.H,lo:G.lo,hi:G.hi},f);
  return g}
 function flVxdHover(J,c){const sv=$('flvm'),tp=$('flvt');if(!sv||!tp||!J.vxd_map)return;const M=J.vxd_map,G=flVmGeom(J);let hl=null;
  const off=()=>{tp.style.display='none';if(hl){hl.remove();hl=null}};
@@ -323,6 +326,54 @@ function fmdHover(J,c){const sv=$('fmdsvg'),tp=$('fmdt'),Q=FL.mg;if(!sv||!tp||!Q
   if(!hl){hl=document.createElementNS('http://www.w3.org/2000/svg','line');hl.setAttribute('stroke',c.mut);hl.setAttribute('stroke-dasharray','3 3');hl.setAttribute('pointer-events','none');sv.appendChild(hl)}
   const X=G.x(Q.m[i]);hl.setAttribute('x1',X);hl.setAttribute('x2',X);hl.setAttribute('y1',G.T1);hl.setAttribute('y2',G.T2+G.H2)};
  sv.onmouseleave=off}
+
+// ---------- PODGLĄD 16.12.2026: Expected Move (EM 1 DTE) na mapach cieplnych okna flip ----------
+// Źródło: dzienny EM 1 DTE tak jak na wykresie głównym / świecy D1: window.DAF.em1 (przekazywany przez footprint_us500.html: DS.em – em = straddle, ctr = środek w US500);
+// gdy okno otwarte samodzielnie (brak DAF.em1) – data/US500_opt.json → sessions[dzień].opt0.pre (F, em, emH, emL; już w US500 = SPX + baza). Dodatkowo 0DTE „do zamknięcia”: data/em_live.json → steps (kroki co 15 min, US500).
+const FLE_LS='daflow-flip-em';
+function fleLoad(){if(FL.em)return;let v=null;try{v=localStorage.getItem(FLE_LS)}catch(e){}FL.em=['off','d1','all'].includes(v)?v:'d1'}
+function fleSet(v){FL.em=v;try{localStorage.setItem(FLE_LS,v)}catch(e){}}
+function FLE_POLL(){if(window.__flep)return;window.__flep=1;
+ const a=()=>fetch('data/US500_opt.json?t='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.json():null).then(j=>{const g=j&&j.gen;if(j&&g!==FL.eog){FL.eog=g;window.FLE_OPT=j;if(O5.tab==='flip')O5_UPD()}}).catch(()=>{});
+ const b=()=>fetch('data/em_live.json?t='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.json():null).then(j=>{const g=j&&j.gen;if(j&&g!==FL.elg){FL.elg=g;window.FLE_LIVE=j;if(O5.tab==='flip')O5_UPD()}}).catch(()=>{});
+ a();b();setInterval(()=>{a();b()},60000)}
+function fleDay(J){const D_=window.DAF||{},E=D_.em1;
+ if(E&&E.em!=null&&E.ctr!=null&&(!D_.day||D_.day===J.day))return {em:+E.em,ctr:+E.ctr,hi:+E.ctr+ +E.em,lo:+E.ctr- +E.em,src:E.src||'',asof:E.od?('z sesji '+E.od.split('-').reverse().join('.')):''};
+ const O=window.FLE_OPT,S=O&&O.sessions&&O.sessions[J.day],P=S&&((S.opt0&&S.opt0.pre)||S.opt);
+ if(P&&P.em!=null&&P.F!=null)return {em:+P.em,ctr:+P.F,hi:P.emH!=null?+P.emH:+P.F+ +P.em,lo:P.emL!=null?+P.emL:+P.F- +P.em,src:P.src||'',asof:''};
+ return null}
+const fleMin=t=>{const [h,m]=String(t).split(':').map(Number);return h*60+m};
+function fleSteps(J){const L=window.FLE_LIVE;if(!L||L.day!==J.day||!Array.isArray(L.steps))return [];
+ return L.steps.filter(s=>s.emH!=null&&s.emL!=null).map(s=>({m:fleMin(s.t),S:s.S,em:s.em,hi:s.emH,lo:s.emL}))}
+function fleCol(){return css('--opt')||'#0e7490'}
+// G: {x, y, L, R, T, H, lo, hi}; zwraca SVG
+function fleDraw(J,G,f){fleLoad();if(FL.em==='off')return '';const col=fleCol(),F=O5F,Mo=O5M,fs=v=>(v*f).toFixed(1);let g='<g class="fle" pointer-events="none">';
+ const inY=v=>v>=G.lo&&v<=G.hi, labs=[];
+ const hline=(v,dash,w,op,lab,tip)=>{if(v==null)return;if(!inY(v)){const top=v>G.hi;labs.push([top?G.T+11*f:G.T+G.H-4*f,lab+(top?' ↑ ponad mapą':' ↓ pod mapą'),tip]);return}
+  const Y=G.y(v);g+='<line x1="'+G.L+'" x2="'+G.R+'" y1="'+Y.toFixed(1)+'" y2="'+Y.toFixed(1)+'" stroke="'+col+'" stroke-width="'+w+'"'+(dash?' stroke-dasharray="'+dash+'"':'')+' opacity="'+op+'"/>';
+  labs.push([Y,lab,tip])};
+ const D=fleDay(J);
+ if(D){const tip='EM 1 DTE ±'+fmt(D.em,1)+' pkt · środek '+fmt(D.ctr,1)+' · '+(D.src||'')+(D.asof?' · '+D.asof:'');
+  if(inY(D.hi)||inY(D.lo)){const y1=G.y(Math.min(D.hi,G.hi)),y2=G.y(Math.max(D.lo,G.lo));g+='<rect x="'+G.L+'" y="'+y1.toFixed(1)+'" width="'+(G.R-G.L)+'" height="'+Math.max(0,y2-y1).toFixed(1)+'" fill="'+col+'" fill-opacity=".06"/>'}
+  hline(D.hi,'',1.8,'.95','EM +'+fmt(D.em,1)+' · '+fmt(D.hi,1),tip);
+  hline(D.lo,'',1.8,'.95','EM −'+fmt(D.em,1)+' · '+fmt(D.lo,1),tip);
+  hline(D.ctr+D.em/2,'6 3',1.2,'.8','½ EM + · '+fmt(D.ctr+D.em/2,1),tip);hline(D.ctr-D.em/2,'6 3',1.2,'.8','½ EM − · '+fmt(D.ctr-D.em/2,1),tip);
+  hline(D.ctr,'1 3',1.1,'.75','środek EM · '+fmt(D.ctr,1),tip)}
+ if(FL.em==='all'){const S=fleSteps(J);['hi','lo'].forEach(k=>{let d='',pen=false,prev=null;
+   S.forEach((s,i)=>{const m1=i+1<S.length?S[i+1].m:Math.min(s.m+15,J.sess[1]),v=s[k];
+    if(!inY(v)){pen=false;prev=null;return}
+    const X0=G.x(s.m),X1=G.x(m1),Y=G.y(v);d+=(pen?'L':'M')+X0.toFixed(1)+' '+Y.toFixed(1)+'L'+X1.toFixed(1)+' '+Y.toFixed(1);pen=true});
+   if(d)g+='<path d="'+d+'" fill="none" stroke="'+col+'" stroke-width="2" stroke-dasharray="2 3" opacity=".95"/>'});
+  if(S.length){const s=S[S.length-1];[['hi','0DTE +'],['lo','0DTE −']].forEach(([k,n])=>{if(inY(s[k]))g+='<text x="'+(G.L+4)+'" y="'+(G.y(s[k])+(k==='hi'?-3:11)*f).toFixed(1)+'" font-size="'+fs(9.5)+'" font-weight="700" fill="'+col+'" paint-order="stroke" stroke="'+css('--panel')+'" stroke-width="3" '+F+'>'+n+' '+fmt(s[k],1)+' ('+flhm(s.m)+')</text>'})}}
+ // etykiety po prawej stronie mapy, bez nakładania
+ labs.sort((a,b)=>a[0]-b[0]);let lastY=-99;labs.forEach(l=>{l[0]=Math.max(l[0],lastY+12*f);lastY=l[0]});
+ labs.forEach(([Y,lab])=>{g+='<text x="'+(G.R-4)+'" y="'+(Y-3).toFixed(1)+'" text-anchor="end" font-size="'+fs(10)+'" font-weight="700" fill="'+col+'" paint-order="stroke" stroke="'+css('--panel')+'" stroke-width="3" '+Mo+'>'+lab+'</text>'});
+ if(!D)g+='<text x="'+(G.L+4)+'" y="'+(G.T+12*f)+'" font-size="'+fs(10)+'" fill="'+col+'" '+F+'>EM 1 DTE: brak danych dla tej sesji</text>';
+ return g+'</g>'}
+function fleBar(J){fleLoad();const D=fleDay(J),b=(k,n,t)=>'<button type="button" class="o5b" data-fle="'+k+'" aria-pressed="'+(FL.em===k)+'" title="'+t+'">'+n+'</button>';
+ return '<div class="o5ch" role="group" aria-label="Expected Move na mapie"><small style="align-self:center">EM na mapie:</small>'+b('off','wył.','bez linii EM')+b('d1','EM 1 DTE','dzienny EM 1 DTE: EM+ / EM−, ½ EM i środek'+(D?' – ±'+fmt(D.em,1)+' od '+fmt(D.ctr,1):''))+b('all','+ 0DTE do zamkn.','dodatkowo kroki 0DTE co 15 min: ±1σ do zamknięcia z IV ATM (em_live.json)')+'</div>'}
+function fleNote(J){fleLoad();if(FL.em==='off')return '';const D=fleDay(J),S=fleSteps(J),col=fleCol();
+ return ' <b style="color:'+col+'">Expected Move na mapie</b>: '+(D?'dzienny <b>EM 1 DTE ±'+fmt(D.em,1)+' pkt</b> od środka '+fmt(D.ctr,1)+' → EM+ <b>'+fmt(D.hi,1)+'</b>, EM− <b>'+fmt(D.lo,1)+'</b> (US500; '+(D.src||'źródło jak na wykresie głównym')+(D.asof?', '+D.asof:'')+'); linie ciągłe = ±1 EM, przerywane = ±½ EM ('+fmt(D.ctr-D.em/2,1)+' / '+fmt(D.ctr+D.em/2,1)+'), kropkowana = środek. ':'brak dziennego EM 1 DTE dla tej sesji. ')+(FL.em==='all'?(S.length?'Schodki kropkowane = 0DTE ±1σ do zamknięcia ze zrzutów OE co 15 min (ostatni '+flhm(S[S.length-1].m)+' PL: '+fmt(S[S.length-1].lo,1)+' – '+fmt(S[S.length-1].hi,1)+', ±'+fmt(S[S.length-1].em,1)+'). ':'Brak kroków 0DTE. '):'')+'Poziom poza zakresem mapy jest opisany przy jej krawędzi. '}
 
 function EM_WIRE(){if(EMW_ON)return;EMW_ON=true;const w=$('emw'),b=$('emopen');
  b.onclick=()=>{w.hidden=!w.hidden;b.setAttribute('aria-pressed',!w.hidden);if(!w.hidden){EM_UPD();EM_PROF()}};
