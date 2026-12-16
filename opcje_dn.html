@@ -471,6 +471,32 @@ function O5_SHOW(){const o=D().opt5,c=$('o5c');if(!o||!c)return;const em=O5.tab=
  O5_UPD()}
 function O5_UPD(){const d=D(),o=d.opt5,w=$('o5in');if(!o||!w||$('o5c').hidden)return;
  ({flip:o5flip,prof:o5prof,map:o5map,str:o5str,skw:o5skw,pcr:o5pcrw,dv:o5dv,doi:o5doi})[O5.tab](d,o,w)}
+// ---------- [PODGLĄD] Mapa cieplna wolumen × delta wg strike'ów (kolumna między osią ceny a wolumenem), per wygaśnięcie – data/vxd_exp.json (tools_scalenie/gen_vxd_exp.py)
+function vxdData(s){const V=window.VXD;if(!V)return null;return s.sum?(V.sum||null):(V.exps&&V.exps[s.exp])||null}
+function vxdMix(a,b,t){const h=x=>[1,3,5].map(i=>parseInt(x.slice(i,i+2),16));const A=h(a),B2=h(b);return '#'+A.map((v,i)=>Math.round(v+(B2[i]-v)*t).toString(16).padStart(2,'0')).join('')}
+function vxdCol(s,B,y,lo,hi,pt,ph,ax,cw,col){const V=vxdData(s),x0=ax+1;let g='';
+ const ttl=(t,yy,c,fw)=>'<text x="'+(x0+cw/2)+'" y="'+yy+'" text-anchor="middle" font-size="9" '+(fw?'font-weight="600"':'')+' fill="'+(c||col.mut)+'" '+O5F+'>'+t+'</text>';
+ g+=ttl('vol×Δ',16,col.ink,1);
+ if(!window.VXD){g+='<rect x="'+x0+'" y="'+pt+'" width="'+cw+'" height="'+ph+'" fill="none" stroke="'+col.line+'"/>'+ttl(window.VXD_ERR?'brak':'…',pt+ph/2);return g}
+ if(!V||!V.ok||!V.rows||!V.rows.length){g+='<rect x="'+x0+'" y="'+pt+'" width="'+cw+'" height="'+ph+'" fill="none" stroke="'+col.line+'" stroke-dasharray="3 3"/>';
+  g+='<text transform="translate('+(x0+cw/2+3)+','+(pt+ph/2)+') rotate(-90)" text-anchor="middle" font-size="9.5" fill="'+col.mut+'" '+O5F+'>brak danych vol×Δ dla tej serii</text>';return g}
+ const lab=(V.label||'').split(' · ');g+=ttl(lab[0]||'',pt-9,col.ink)+ttl(lab[1]||'',pt-1);
+ const R=V.rows.filter(r=>{const p=r[0]+B;return p>=lo-3&&p<=hi+3});
+ const ks=V.rows.map(r=>r[0]);let stp=5;if(ks.length>1){const d=[];for(let i=1;i<ks.length;i++)d.push(ks[i]-ks[i-1]);d.sort((a,b)=>a-b);stp=d[Math.floor(d.length/2)]||5}
+ const mx=Math.max(1,...R.map(r=>Math.abs(r[7]))),hh=Math.max(1.2,Math.abs(y(0)-y(stp))-0.6);
+ const up=col.up,dn=col.dn;let mid=(css('--panel')||'#ffffff').trim();if(!/^#[0-9a-fA-F]{6}$/.test(mid))mid='#ffffff';
+ R.forEach(r=>{const v=r[7],t=Math.sqrt(Math.min(1,Math.abs(v)/mx)),p=r[0]+B,yy=y(p);if(yy<pt-1||yy>pt+ph+1)return;
+  const c=v===0?mid:vxdMix(mid,v>0?up:dn,0.12+0.88*t);
+  const tip=s.sum?('SPX '+fmt(r[0],0)+' (US500 ≈ '+fmt(p,0)+') · Σ serii: call v×Δ '+fmt(r[5],0)+' · put v×Δ '+fmt(r[6],0)+' · netto '+o5sg(r[7],0))
+   :('SPX '+fmt(r[0],0)+' (US500 ≈ '+fmt(p,0)+') · call v×Δ '+fmt(r[5],0)+' (vol '+fmt(r[1],0)+' × |Δ| '+fmt(r[3],2)+') · put v×Δ '+fmt(r[6],0)+' (vol '+fmt(r[2],0)+' × |Δ| '+fmt(r[4],2)+') · netto '+o5sg(r[7],0)+' · '+(V.label||''));
+  g+='<rect class="vxdc" x="'+x0+'" y="'+(yy-hh/2).toFixed(1)+'" width="'+cw+'" height="'+hh.toFixed(1)+'" fill="'+c+'"><title>'+tip+'</title></rect>'});
+ g+='<rect x="'+x0+'" y="'+pt+'" width="'+cw+'" height="'+ph+'" fill="none" stroke="'+col.line+'" stroke-width=".8"/>';
+ return g}
+function vxdFoot(s){const V=vxdData(s);if(!window.VXD)return window.VXD_ERR?'Mapa vol×Δ: brak pliku data/vxd_exp.json.':'';
+ if(!V||!V.ok)return 'Mapa vol×Δ ('+s.lab+'): brak danych'+(V&&V.note?' – '+V.note:'')+'.';
+ return 'Mapa vol×Δ między osią a wolumenem: '+(V.label||'')+(V.label_long?' ('+V.label_long+')':'')+' · kolor = netto wolumen × |delta| na strike\'u (zielony = przewaga calli, czerwony = putów; skala √, max |netto| w oknie) · delta dostawcy Barchart · najedź na komórkę po wartości.'}
+(function(){const go=()=>fetch('data/vxd_exp.json?t='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.json():null).then(j=>{if(j&&j.exps){const ch=!window.VXD||window.VXD.gen!==j.gen;window.VXD=j;window.VXD_ERR=0;if(ch&&typeof O5_UPD==='function')try{O5_UPD()}catch(e){}}else if(!window.VXD){window.VXD_ERR=1}}).catch(()=>{if(!window.VXD)window.VXD_ERR=1});
+ go();setInterval(go,120000)})();
 // ---------- Profil strike'ów: wolumen | OI | GEX wg strike'ów | GEX(S) – wybrana seria albo suma
 function o5prof(d,o,w){const s=o5ser(o),B=o.basis||0,P=d.snaps[idx].price,dc=dec(),col=o5col(),first=o.series.find(x=>x.k);
  const last=o.series.filter(x=>x.k).slice(-1)[0],emS=s.sum?last:s,F=emS.F+B,em=emS.straddle||60;
@@ -483,7 +509,7 @@ function o5prof(d,o,w){const s=o5ser(o),B=o.basis||0,P=d.snaps[idx].price,dc=dec
   `<div><span>Put/Call · wolumen · OI</span><b>${o5pc(s.pcr_vol)} · ${o5pc(s.pcr_oi)}</b><i>OI call ${fmt(s.oi[0],0)} · put ${fmt(s.oi[1],0)}</i></div>`+
   (s.sum?(first?`<div><span>Ściany: ${first.lab} vs Σ</span><b>${fmt(first.call_wall,0)}/${fmt(first.put_wall,0)} → ${fmt(s.call_wall,0)}/${fmt(s.put_wall,0)}</b><i>${first.call_wall===s.call_wall&&first.put_wall===s.put_wall?'ściany najbliższej serii są też ścianami tygodnia':'po wygaśnięciu '+first.lab+' ściany przesuwają się'}</i></div>`:''):
    `<div><span>IV ATM · EM do wygaśnięcia</span><b>${fmt(s.atm_iv,1)}% · ± ${fmt(s.straddle,1)} pkt</b><i>${fmt(s.pct,2)}% · zakres US500 ${fmt(F-em,dc)} – ${fmt(F+em,dc)}</i></div>`)+`</div>`;
- const W=1240,H=560,pt=34,pb=34,ph=H-pt-pb,ax=62,NP=4,pw=(W-ax-12*NP)/NP,X=[...Array(NP)].map((_,i)=>ax+i*(pw+12)),wd=pw-12;
+ const W=1240,H=560,pt=34,pb=34,ph=H-pt-pb,ax=62,NP=4,HCW=30,HCG=12,ax0=ax+HCW+HCG,pw=(W-ax0-12*NP)/NP,X=[...Array(NP)].map((_,i)=>ax0+i*(pw+12)),wd=pw-12;/*VXD_EXP*/
  let half=Math.max(em*1.5,70);[s.flip,s.call_wall,s.put_wall,gMx.g>0?gMx.k:null,gMn.g<0?gMn.k:null].forEach(k=>{if(k!=null&&Math.abs(k+B-P)<=250)half=Math.max(half,Math.abs(k+B-P)+15)});half=Math.min(half,260);if(o.rng)half=Math.min(half,o.rng+8);
  let lo=P-half,hi=P+half;if(o.rng_dn!=null){lo=P-B-(o.rng_dn+3);hi=P-B+(o.rng_up+3)}const y=p=>pt+(hi-p)/(hi-lo)*ph;
  const R=o.kg.map((k,i)=>{const r=s.k[i];return {k,p:k+B,cv:r[0],pv:r[1],co:r[2],po:r[3],g:r[4]}}).filter(r=>r.p>=lo&&r.p<=hi);
@@ -503,6 +529,7 @@ function o5prof(d,o,w){const s=o5ser(o),B=o.basis||0,P=d.snaps[idx].price,dc=dec
   g+=`<line x1="${c5}" x2="${c5}" y1="${pt}" y2="${pt+ph}" stroke="${col.ink}" stroke-width="1"/><text x="${X[3]}" y="${pt+ph+12}" font-size="9.5" fill="${col.dn}" ${O5F}>ujemna</text><text x="${X[3]+wd}" y="${pt+ph+12}" text-anchor="end" font-size="9.5" fill="${col.up}" ${O5F}>dodatnia</text>`+
    `<polygon points="${c5},${y(GC[0].p)} ${pts} ${c5},${y(GC[GC.length-1].p)}" fill="${col.em}" fill-opacity=".10"/><polyline points="${pts}" fill="none" stroke="${col.em}" stroke-width="2"/>`;
   const a=GC.reduce((q,r)=>Math.abs(r.p-P)<Math.abs(q.p-P)?r:q,GC[0]);g+=`<circle cx="${xv(a.v)}" cy="${y(a.p)}" r="4" fill="${col.ink}" stroke="${css('--panel')}" stroke-width="2"/><text x="${xv(a.v)+(a.v<0?7:-7)}" y="${y(a.p)+14}" ${a.v<0?'':'text-anchor="end"'} font-size="9.5" fill="${col.ink}" ${O5M}>${o5sg(a.v,1)} mld</text>`}}
+ g+=vxdCol(s,B,y,lo,hi,pt,ph,ax,HCW,col);
  const L=(p,c,dash,lab,wd2)=>{if(p<lo||p>hi)return;g+=`<line x1="${ax}" x2="${W-12}" y1="${y(p)}" y2="${y(p)}" stroke="${c}" stroke-width="${wd2||1.2}" stroke-dasharray="${dash}"/><text x="${W-14}" y="${y(p)-3}" text-anchor="end" font-size="10" font-weight="600" fill="${c}" ${O5F}>${lab}</text>`};
  if(!s.sum&&s.straddle){L(F+em,col.em,'7 4',`EM ${s.lab} +${fmt(em,1)}`);L(F-em,col.em,'7 4',`EM ${s.lab} −${fmt(em,1)}`)}
  if(s.flip!=null)L(s.flip+B,col.em,'1 3',`zero gamma SPX ${fmt(s.flip,0)}`,1.6);
@@ -512,8 +539,9 @@ function o5prof(d,o,w){const s=o5ser(o),B=o.basis||0,P=d.snaps[idx].price,dc=dec
    `<text x="${X[2]+wd}" y="${yy+(z.g<0?14:-5)}" text-anchor="end" font-size="10" font-weight="700" fill="${c}" ${O5F}>${n} ${fmt(z.k,0)} · ${o5sg(z.g,2)} mld</text>`})}
  L(P,col.ink,'',`cena ${fmt(P,dc)}`,1.4);
  g+=`<text x="${ax}" y="${H-18}" font-size="10" fill="${col.mut}" ${O5F}>Oś: US500 (strike SPX + baza). Wolumen = z chwili odczytu danej serii, OI = stan z rozliczenia poprzedniej sesji${o.srcs?(o.series.some(q=>q.partial)?'; ⚠ serie bez odczytu Barchart ('+o.series.filter(q=>q.partial).map(q=>q.lab).join(', ')+') pokazują tylko stare okno '+fmt(o.series.find(q=>q.partial).band[0],0)+'–'+fmt(o.series.find(q=>q.partial).band[1],0)+' (poza nim zera)':''):(s.partial||(s.sum&&s.partial)?'; * seria '+((o.series.find(q=>q.partial)||{}).lab||'')+' tylko '+(((o.series.find(q=>q.partial)||{}).band||[]).map(v=>fmt(v,0)).join('–'))+' (przepisana ze zrzutu)':'')}.</text>`+
-  `<text x="${ax}" y="${H-5}" font-size="10" fill="${col.mut}" ${O5F}>GEX = OI × gamma (Black–Scholes, IV strike'a, T serii = dni do wygaśnięcia / 365) × 100 × S² × 1%; call +, put −. Σ = suma serii. Przerywane: max +GEX (hamowanie) i max −GEX (przyspieszanie) – opis, nie sygnał.</text>`;
- w.innerHTML=x+`<svg class="o5svg" viewBox="0 0 ${W} ${H}"${o5xa({y:[pt,pt+ph,hi,lo],yd:dc,yl:'US500',alt:-B,altl:'SPX',rx:[ax,W-12],ry:[pt,pt+ph]})} role="img" aria-label="Profil strike'ów opcji SPX: wolumen, OI, GEX">${g}</svg>`}
+  `<text x="${ax}" y="${H-5}" font-size="10" fill="${col.mut}" ${O5F}>GEX = OI × gamma (Black–Scholes, IV strike'a, T serii = dni do wygaśnięcia / 365) × 100 × S² × 1%; call +, put −. Σ = suma serii. Przerywane: max +GEX (hamowanie) i max −GEX (przyspieszanie) – opis, nie sygnał.</text>`+
+  `<text x="${ax}" y="${H+9}" font-size="10" fill="${col.mut}" ${O5F}>${vxdFoot(s)}</text>`;
+ w.innerHTML=x+`<svg class="o5svg" viewBox="0 0 ${W} ${H+14}"${o5xa({y:[pt,pt+ph,hi,lo],yd:dc,yl:'US500',alt:-B,altl:'SPX',rx:[ax,W-12],ry:[pt,pt+ph]})} role="img" aria-label="Profil strike'ów opcji SPX: mapa wolumen × delta, wolumen, OI, GEX">${g}</svg>`}
 // ---------- Mapa tygodnia: strike × wygaśnięcie (kolor = GEX / OI / wolumen), znaczniki zero gamma i ścian
 function o5map(d,o,w){const B=o.basis||0,P=d.snaps[idx].price,dc=dec(),col=o5col(),S=o.series.filter(s=>s.k),C=[...S,Object.assign({sum:true,lab:'Σ '+o5range(o)},o.sum)];
  const met=O5.met,val=(r)=>met==='gex'?r[4]:met==='oi'?r[2]+r[3]:met==='net'?r[2]-r[3]:r[0]+r[1],div=met==='gex'||met==='net';

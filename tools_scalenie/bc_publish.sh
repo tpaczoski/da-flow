@@ -19,9 +19,13 @@ PY
 M=$((10#$(TZ=Europe/Warsaw date +%M))); if [[ $M -ge 15 && $M -lt 35 ]]; then sleep $(( (35 - M) * 60 + 5 )); fi
 LOCK=/workspace/raporty/flex_live/.update_live.lock; exec 9>"$LOCK"; flock -w 240 9 || { echo "bc_publish: blokada zajęta >240 s" >&2; exit 1; }
 cp -f "$OUT" data/bc_opt.json; git add data/bc_opt.json
-if git diff --cached --quiet -- data/bc_opt.json; then exit 0; fi
+# [16.12] mapa vol×Δ wg strike'ów per wygaśnięcie (kolumna w „Profil strike'ów”) – przelicz z tych samych plików Barchart; błąd nie blokuje publikacji
+FILES=(data/bc_opt.json)
+if python3 tools_scalenie/gen_vxd_exp.py >/tmp/vxd_gen.out 2>&1 && [[ -s data/vxd_exp.json ]]; then FILES+=(data/vxd_exp.json); else echo "bc_publish: gen_vxd_exp nie powiódł się: $(tail -1 /tmp/vxd_gen.out 2>/dev/null)" >&2; fi
+git add -- "${FILES[@]}"
+if git diff --cached --quiet -- "${FILES[@]}"; then exit 0; fi
 git config user.name >/dev/null 2>&1 || git config user.name "DA Flow"; git config user.email >/dev/null 2>&1 || git config user.email "tpaczoski@users.noreply.github.com"
-git commit -q --only -m "Barchart SPX $D $(TZ=Europe/Warsaw date +%H:%M) → okno EM" -- data/bc_opt.json
+git commit -q --only -m "Barchart SPX $D $(TZ=Europe/Warsaw date +%H:%M) → okno EM" -- "${FILES[@]}"
 [[ -n "${GITHUB_DAFLOW_TOKEN:-}" ]] || { echo "bc_publish: brak GITHUB_DAFLOW_TOKEN (commit lokalny)" >&2; exit 1; }
 ASK="$(mktemp)"; trap 'rm -f "$ASK" /tmp/bc_push_out' EXIT
 printf '%s\n' '#!/bin/sh' 'case "$1" in *Username*) echo x-access-token ;; *) printf %s "$GITHUB_DAFLOW_TOKEN" ;; esac' >"$ASK"; chmod 700 "$ASK"
