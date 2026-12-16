@@ -288,6 +288,86 @@ def crossings(series, price_by_m):
         if d != 0: prev = d
     return out
 
+
+# ---------- 16.12.2026: przedsesyjne kubełki ES (Barchart co 15 min) → blok es_pre w flipy_opcji.json ----------
+# Źródło: /workspace/raporty/es_1dte_live/es_premarket_<D>.json (es_1dte_ingest.py). Brak pliku / brak realnych snapshotów = bez zmian.
+ES_PRE_DIR = os.environ.get('ES_PRE_DIR', '/workspace/raporty/es_1dte_live')
+
+def _es_prev_trading(d):
+    d = d - dt.timedelta(days=1)
+    while d.weekday() >= 5:
+        d -= dt.timedelta(days=1)
+    return d
+
+def _es_price(prevd, D):
+    """US500 M1 od 22:00 poprzedniego dnia roboczego do 15:30 dnia D jako [axis_min, close]; axis_min = minuty od 22:00 poprzedniego dnia roboczego. Pickle Capital.com: ts w UTC."""
+    import pandas as pd
+    df = pd.read_pickle('/workspace/capital_demo/data_capital/incr_US500_MINUTE.pkl')
+    ts = pd.to_datetime(df['ts']).dt.tz_localize('UTC').dt.tz_convert(WA)
+    out = []
+    for i in df.index:
+        tt = ts[i]
+        if tt.date() == prevd and 22 <= tt.hour < 23:
+            ax = tt.hour * 60 + tt.minute - 22 * 60
+        elif tt.date() == D and tt.hour < 23 and tt.hour * 60 + tt.minute <= 15 * 60 + 30:
+            ax = 120 + tt.hour * 60 + tt.minute
+        else:
+            continue
+        out.append([ax, round(float(df.loc[i, 'C']), 2)])
+    out.sort()
+    return out
+
+def es_pre_block(D):
+    """Zwraca blok es_pre dla dnia D albo None. Nigdy nie używa danych pokazowych (demo)."""
+    p = os.path.join(ES_PRE_DIR, 'es_premarket_%s.json' % D)
+    if not os.path.exists(p):
+        return None
+    E = json.load(open(p))
+    if E.get('demo') or E.get('session') != D:
+        return None
+    buckets = []
+    for b in E.get('buckets') or []:
+        if b.get('mode') == 'demo':
+            continue
+        prof = [{k: q.get(k) for k in ('strike_us500', 'call_dvxd', 'put_dvxd', 'net_dvxd', 'net_dvol', 'dvol_call', 'dvol_put')} for q in (b.get('profile') or [])]
+        buckets.append(dict(window=b.get('window'), hm=b.get('hm'), minute_of_day=b.get('minute_of_day'), axis_min=b.get('axis_min'),
+                            mode=b.get('mode'), basis=b.get('basis'), profile=prof))
+    if not buckets:
+        return None
+    Dd = dt.date.fromisoformat(D); prevd = _es_prev_trading(Dd)
+    try:
+        price = _es_price(prevd, Dd)
+    except Exception as e:
+        print('gen_flipy: cena US500 przed sesją pominięta: %s' % e, file=sys.stderr); price = []
+    return dict(demo=False, basis=E.get('basis_last'), prev_trading_day=prevd.isoformat(), n_snapshots=len(buckets),
+                buckets=buckets, price_us500=price,
+                axis=dict(evening=[0, 60], cme_break=[60, 120], day_offset=120, split_1530=1050, end=1440),
+                source=E.get('source'))
+
+def _es_next_trading(d):
+    d = d + dt.timedelta(days=1)
+    while d.weekday() >= 5:
+        d += dt.timedelta(days=1)
+    return d
+
+def attach_es_pre(res):
+    """Dokleja es_pre dnia D; jeśli go nie ma, a są już snapshoty następnej sesji (wieczór po 22:00), dokleja je z polem session."""
+    try:
+        D = res.get('day')
+        blk = es_pre_block(D)
+        if blk:
+            blk['session'] = D
+            res['es_pre'] = blk
+        elif D and re.fullmatch(r'\d{4}-\d{2}-\d{2}', D):
+            S = _es_next_trading(dt.date.fromisoformat(D)).isoformat()
+            blk = es_pre_block(S)
+            if blk:
+                blk['session'] = S; blk['carry_prev_day'] = D
+                res['es_pre'] = blk
+    except Exception as e:
+        print('gen_flipy: es_pre pominięte: %s' % e, file=sys.stderr)
+    return res
+
 def main():
     ap = argparse.ArgumentParser(); ap.add_argument('--date', required=True); ap.add_argument('--site', default='/workspace/raporty/da_flow_site')
     ap.add_argument('--raw-dir', default=os.environ.get('OE_LIVE_RAW', '/workspace/raporty/theta_hist/api_raw_live'))
@@ -390,6 +470,7 @@ def main():
                maps=maps, fp_map=fp_map, vxd_map=vxd_map, vxd_spikes=vxd_spikes, cumvxd=cumvxd, mindelta=mindelta,
                src=dict(oe=dict(n=len(snaps), last_pl=oe_last_pl, dir=a.raw_dir.replace('/workspace/raporty/', '')), fp=fp_meta,
                         bars=dict(file=(bars_src or '').replace('/workspace/raporty/', ''), last_pl=(max(by_end).astimezone(WA).strftime('%H:%M') if by_end else None))))
+    attach_es_pre(res)
     os.makedirs(os.path.dirname(out_path), exist_ok=True)
     tmp = out_path + '.tmp'; json.dump(res, open(tmp, 'w'), separators=(',', ':'), ensure_ascii=False); os.replace(tmp, out_path)
     try:   # archiwum dzienne mapy vol×delta (lokalnie, poza repozytorium strony) – błąd archiwum nigdy nie przerywa głównego zapisu

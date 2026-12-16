@@ -143,7 +143,47 @@ function o5flip(d,o,w){FL_POLL();FLE_POLL();const cw=w.clientWidth||1200;FL.W=cw
  w.querySelectorAll('[data-fmt]').forEach(b=>b.onclick=()=>{FL.mt=!FL.mt;O5_UPD()});
  w.querySelectorAll('[data-fle]').forEach(b=>b.onclick=()=>{fleSet(b.dataset.fle);O5_UPD()});
  flHover(J,c);flVxdHover(J,c);fmdHover(J,c)}
-function flH(){const f=FL.fs||1;return Math.round((FL.W<1240?330:360)+24+(FL.W<1240?104:46)*f+(FL.map?(FL.W<1240?360:330):0))}
+function flH(){const f=FL.fs||1;return Math.round((FL.W<1240?330:360)+24+(FL.W<1240?104:46)*f+(FL.map?(FL.W<1240?360:330)+(esOn(window.FLIPY)?18:0):0))}
+// ---------- 16.12.2026: ciągła oś czasu ES (Barchart co 15 min) → US500 (ttechou) w mapach cieplnych okna flip ----------
+// J.es_pre (gen_flipy_preview.py --attach): kubełki ES co 15 min (Barchart) z poprzedniego dnia roboczego 22:05–22:50,
+// przerwa CME 23:00–00:00, dzień D 00:05–15:15, potem od 15:30 mapa US500 (ttechou).
+// Współrzędna osi u (minuty): wieczór 0–60 | przerwa CME 60–60+ES_CME_W | dzień D: 60+ES_CME_W + minuta PL.
+const ES_CME_W=36;
+function esOn(J){if(!(J&&J.es_pre&&J.es_pre.buckets&&J.es_pre.buckets.length))return false;const S=J.es_pre.session;if(!S||S===J.day)return true;if(S<J.day)return false;const now=new Date(new Date().toLocaleString('en-US',{timeZone:'Europe/Warsaw'}));const today=now.getFullYear()+'-'+String(now.getMonth()+1).padStart(2,'0')+'-'+String(now.getDate()).padStart(2,'0');return today>=S}
+function esU(J,G){const off=60+ES_CME_W,u1=off+G.s1,L=G.L,R=G.R;return {off,u1,x:u=>L+(u-0)/(u1-0)*(R-L),day:m=>L+(off+m)/(u1)*(R-L)}}
+function esAxis(G,J){if(!esOn(J))return G;const A=esU(J,G);return {...G,x:A.day,esA:A}}
+function esBucketU(b){return b.window==='evening'?b.axis_min:b.axis_min-60+ES_CME_W}
+function esPriceU(ax){return ax<60?ax:ax-60+ES_CME_W}
+function esDecor(J,G,T,H,c,f,kind){if(!G.esA)return '';const A=G.esA,F=O5F,Mo=O5M;let g='';
+ const xc0=A.x(60),xc1=A.x(60+ES_CME_W);
+ g+='<rect x="'+xc0.toFixed(1)+'" y="'+T+'" width="'+(xc1-xc0).toFixed(1)+'" height="'+H+'" fill="'+c.mut+'" opacity=".13"/>';
+ g+='<text transform="translate('+((xc0+xc1)/2).toFixed(1)+' '+(T+H/2).toFixed(1)+') rotate(-90)" text-anchor="middle" font-size="'+(9*f).toFixed(1)+'" fill="'+c.mut+'" '+F+'>przerwa CME 23–00</text>';
+ const xs=A.x(A.off+930);
+ g+='<line x1="'+xs.toFixed(1)+'" x2="'+xs.toFixed(1)+'" y1="'+(T-2)+'" y2="'+(T+H)+'" stroke="'+c.ink+'" stroke-width="1.8" stroke-dasharray="6 3"/>';
+ g+='<text x="'+(xs-5).toFixed(1)+'" y="'+(T+H-20*f).toFixed(1)+'" text-anchor="end" font-size="'+(10*f).toFixed(1)+'" font-weight="700" fill="'+c.ink+'" '+F+'>← ES (Barchart co 15m) | US500 (ttechou) →</text>';
+ g+='<text x="'+(xs+4).toFixed(1)+'" y="'+(T+H-20*f).toFixed(1)+'" font-size="'+(9.5*f).toFixed(1)+'" font-weight="700" fill="'+c.ink+'" '+F+'>15:30</text>';
+ return g}
+function esTicks(J,G,T,H,c,f){if(!G.esA)return '';const A=G.esA,Mo=O5M;let g='';
+ const tick=(u,lab)=>{const X=A.x(u);g+='<line x1="'+X.toFixed(1)+'" x2="'+X.toFixed(1)+'" y1="'+T+'" y2="'+(T+H)+'" stroke="'+c.line+'" stroke-width="1" stroke-dasharray="2 4" opacity=".5"/><text x="'+X.toFixed(1)+'" y="'+(T+H+15)+'" font-size="'+(10*f).toFixed(1)+'" text-anchor="middle" fill="'+c.mut+'" '+Mo+'>'+lab+'</text>'};
+ tick(27,'22:05–22:50');
+ for(let m=0;m<=15*60;m+=120)tick(A.off+m,flhm(m));
+ return g}
+function esPricePath(J,G,y,lo,hi){if(!G.esA||!J.es_pre.price_us500)return '';const A=G.esA;let d='',pen=false;
+ for(const [ax,v] of J.es_pre.price_us500){if(v==null||v<lo||v>hi){pen=false;continue}const X=A.x(esPriceU(ax));d+=(pen?'L':'M')+X.toFixed(1)+' '+y(v).toFixed(1);pen=true}
+ // połączenie z sesją US500
+ if(J.price&&J.price.length&&pen){const p=J.price[0];if(p[1]>=lo&&p[1]<=hi)d+='L'+G.x(p[0]).toFixed(1)+' '+y(p[1]).toFixed(1)}
+ return d}
+function esCells(J,G,y,dk,lo,hi,key){if(!G.esA)return '';const A=G.esA,B=J.es_pre.buckets;let mx=0;
+ B.forEach(b=>(b.profile||[]).forEach(p=>{const v=p[key];if(v!=null)mx=Math.max(mx,Math.abs(v))}));if(!mx)return '';
+ let g='<g class="espre">';
+ B.forEach((b,i)=>{if(b.mode==='base'||!b.profile||!b.profile.length)return;const u=esBucketU(b),nb=B[i+1];let u1=nb?esBucketU(nb):A.off+930;
+  if(b.window==='evening'&&(!nb||nb.window!=='evening'))u1=u+15; if(b.hm==='15:15')u1=A.off+930;
+  const X=A.x(u),W=Math.max(1,A.x(u1)-X);
+  b.profile.forEach(p=>{const v=p[key];if(v==null||v===0)return;const K=p.strike_us500;if(K<lo||K>hi)return;const a=Math.min(1,Math.sqrt(Math.abs(v)/mx));
+   g+='<rect x="'+X.toFixed(1)+'" y="'+y(K+dk/2).toFixed(1)+'" width="'+W.toFixed(1)+'" height="'+Math.max(1,y(K-dk/2)-y(K+dk/2)).toFixed(1)+'" fill="'+(v>0?cUp(v):cDn())+'" opacity="'+(0.12+0.8*a).toFixed(2)+'"><title>ES '+b.hm+' PL · strike US500 '+K+' · '+(key==='net_dvxd'?'Δvol×Δ ':'Δ wol. netto ')+v+'</title></rect>'})});
+ return g+'</g>'}
+function cUp(){return (window.__esUp||'#2e8b57')}function cDn(){return (window.__esDn||'#c0392b')}
+function esBasisTxt(J){if(!esOn(J)||J.es_pre.basis==null)return '';return ' · basis ES↔US500 '+flsg(J.es_pre.basis,2)}
 function flGeom(J){const f=FL.fs||1,s0=J.sess[0],s1=J.sess[1],L=Math.round(50*f),R=(FL.W||1240)-Math.round(112*f),T=24,H=FL.W<1240?330:360;
  let lo=1e9,hi=-1e9;const acc=v=>{if(v!=null){lo=Math.min(lo,v);hi=Math.max(hi,v)}};
  J.price.forEach(p=>acc(p[1]));if(FL.on.vol)J.vol_fp.forEach(p=>acc(p[1]));if(FL.on.vxd&&J.vxd)J.vxd.forEach(p=>acc(p[1]));if(FL.on.oe||!J.vol_fp.length)J.vol_oe.forEach(p=>acc(p[1]));if(FL.on.gam)J.gam.forEach(p=>acc(p[1]));if(FL.on.gex)J.gex.forEach(p=>acc(p[1]));
@@ -180,20 +220,22 @@ function flSvg(J,c){const G=flGeom(J),F=O5F,M=O5M,endM=J.now.m||J.sess[1];let g=
  g+='<text x="'+lx+'" y="'+ly+'" font-size="'+(11*(FL.fs||1)).toFixed(1)+'" fill="'+c.mut+'" '+F+'>▲▼ przecięcia · cień = okno 24 strike\'ów OE · * poza oknem</text>';
  if(FL.map)g+=flMap(J,c,G);
  return g}
-function flMap(J,c,G0){const G=fleNarrow(G0,G0.f),k=FL.map,T0=G.T+G.H+(FL.W<1240?96:64)*G.f,H=270,useFp=k==='vol'&&J.fp_map&&J.fp_map.t.length;
+function flMap(J,c,G0){const G=esAxis(fleNarrow(G0,G0.f),J),k=FL.map,T0=G.T+G.H+(FL.W<1240?96:64)*G.f+(esOn(J)?18:0),H=270,useFp=k==='vol'&&J.fp_map&&J.fp_map.t.length;
  const t=useFp?J.fp_map.t:J.maps.oe_t,K=useFp?J.fp_map.K:J.maps.K,Z=useFp?J.fp_map.z:J.maps[k],step=useFp?5:15;
  let lo=1e9,hi=-1e9;Z.forEach((r,i)=>r.forEach((v,j)=>{if(v!=null){lo=Math.min(lo,K[j]);hi=Math.max(hi,K[j])}}));if(lo>hi)return '';
  const dk=K.length>1?Math.abs(K[1]-K[0]):5;lo-=dk/2;hi+=dk/2;const y=v=>T0+(hi-v)/(hi-lo)*H;
  let mx=0;Z.forEach(r=>r.forEach(v=>{if(v!=null)mx=Math.max(mx,Math.abs(v))}));
  const nm={vol:'wolumen call − put (narastająco od otwarcia)',gam:'gamma netto Γ·OI call − put',gex:'GEX z OI (mln $/pkt²·S²)'}[k];
- let g='<text x="'+G.L+'" y="'+(T0-8)+'" font-size="'+(11*(FL.fs||1)).toFixed(1)+'" fill="'+c.mut+'" '+O5F+'>Mapa netto per strike – '+nm+(useFp?' · footprint co 5 min':' · zrzuty OE co 15 min')+' · <tspan fill="'+c.up+'">■</tspan> przewaga call / dodatnia · <tspan fill="'+c.dn+'">■</tspan> przewaga put / ujemna</text>';
+ let g='<text x="'+G.L+'" y="'+(T0-8)+'" font-size="'+(11*(FL.fs||1)).toFixed(1)+'" fill="'+c.mut+'" '+O5F+'>Mapa netto per strike – '+nm+(useFp?' · footprint co 5 min':' · zrzuty OE co 15 min')+' · <tspan fill="'+c.up+'">■</tspan> przewaga call / dodatnia · <tspan fill="'+c.dn+'">■</tspan> przewaga put / ujemna'+esBasisTxt(J)+'</text>';
  g+='<rect x="'+G.L+'" y="'+T0+'" width="'+(G.R-G.L)+'" height="'+H+'" fill="none" stroke="'+c.line+'"/>';
+ window.__esUp=c.up;window.__esDn=c.dn;g+=esCells(J,G,y,dk,lo,hi,k==='vol'?'net_dvol':'net_dvxd');g+=esDecor(J,G,T0,H,c,G.f,'net');
  Z.forEach((r,i)=>{const m=t[i],m1=i+1<t.length?t[i+1]:m+step,X=G.x(m),W=Math.max(1,G.x(m1)-X);r.forEach((v,j)=>{if(v==null||v===0)return;const a=Math.min(1,Math.sqrt(Math.abs(v)/mx));
   g+='<rect x="'+X.toFixed(1)+'" y="'+y(K[j]+dk/2).toFixed(1)+'" width="'+W.toFixed(1)+'" height="'+Math.max(1,(y(K[j]-dk/2)-y(K[j]+dk/2))).toFixed(1)+'" fill="'+(v>0?c.up:c.dn)+'" opacity="'+(0.12+0.78*a).toFixed(2)+'"/>'})});
  const st=[5,10,20,25,50,100].find(s=>(hi-lo)/s<=8)||100;for(let v=Math.ceil(lo/st)*st;v<=hi;v+=st)g+='<text x="'+(G.L-6)+'" y="'+(y(v)+3.5).toFixed(1)+'" font-size="'+(10.5*(FL.fs||1)).toFixed(1)+'" text-anchor="end" fill="'+c.mut+'" '+O5M+'>'+fmt(v,0)+'</text>';
  // cena i flip danej miary na mapie
  const cl=a=>a.map(([m,v])=>[m,v==null||v<lo||v>hi?null:v]);const Gm={x:G.x,y};
  g+='<path d="'+flLine(cl(J.price),Gm)+'" fill="none" stroke="'+c.ink+'" stroke-width="1.4"/>';
+ if(G.esA)g+='<path d="'+esPricePath(J,G,y,lo,hi)+'" fill="none" stroke="'+c.ink+'" stroke-width="1.2"/>';
  const s=k==='vol'?(J.vol_fp.length?J.vol_fp:J.vol_oe):J[k];g+='<path d="'+(k==='vol'&&J.vol_fp.length?flLine(cl(s),Gm):flSteps(cl(s),Gm,J.now.m||J.sess[1]))+'" fill="none" stroke="'+c[k]+'" stroke-width="2.2" stroke-dasharray="6 3"/>';
  g+=fleDraw(J,{x:G.x,y:y,L:G.L,R:G.R,T:T0,H:H,lo:lo,hi:hi,fleX:G.fleX},FL.fs||1);
  return g}
@@ -214,21 +256,24 @@ function flSpMax(J){return Math.max(1,...J.vxd_spikes.s.map(x=>x[6]))}
 function flSpR(s,mx){return (3.2+7.5*Math.sqrt(Math.max(0,s[6])/mx))*(FL.fs||1)}
 function flVmH(J){return (FL.W<1240?300:320)+(flSpOn(J)?Math.round(125*(FL.fs||1)):0)}
 function flVmGeom(J){const M=J.vxd_map,G=flGeom(J),H=FL.W<1240?236:256,T=24,K=M.K,dk=K.length>1?(K[K.length-1]-K[0])/(K.length-1):5,lo=K[0]-dk/2,hi=K[K.length-1]+dk/2;
- return fleNarrow({...G,H,T,K,dk,lo,hi,y:v=>T+(hi-v)/(hi-lo)*H},G.f)}
+ return esAxis(fleNarrow({...G,H,T,K,dk,lo,hi,y:v=>T+(hi-v)/(hi-lo)*H},G.f),J)}
 function flVxdMap(J,c){const M=J.vxd_map,Z=M.z,t=M.t,G=flVmGeom(J),f=G.f,F=O5F,Mo=O5M,K=M.K,step=M.step||5;let g='';
  let mp=0,mn=0;Z.forEach(r=>r.forEach(v=>{if(v>0)mp=Math.max(mp,v);else if(v<0)mn=Math.max(mn,-v)}));const mc=Math.max(mp,mn)||1;
- g+='<text x="'+G.L+'" y="14" font-size="'+(11*f).toFixed(1)+'" fill="'+c.mut+'" '+F+'>Mapa vol × delta – V(K,t) = wol. call·|Δ| − wol. put·|Δ|, narastająco od otwarcia · co '+step+' min · <tspan fill="'+c.up+'">■</tspan> przewaga call <tspan fill="'+c.dn+'">■</tspan> przewaga put · czas PL</text>';
+ g+='<text x="'+G.L+'" y="14" font-size="'+(11*f).toFixed(1)+'" fill="'+c.mut+'" '+F+'>Mapa vol × delta – V(K,t) = wol. call·|Δ| − wol. put·|Δ|, narastająco od otwarcia · co '+step+' min · <tspan fill="'+c.up+'">■</tspan> przewaga call <tspan fill="'+c.dn+'">■</tspan> przewaga put · czas PL'+esBasisTxt(J)+'</text>';
  g+='<rect x="'+G.L+'" y="'+G.T+'" width="'+(G.R-G.L)+'" height="'+G.H+'" fill="none" stroke="'+c.line+'"/>';
+ window.__esUp=c.up;window.__esDn=c.dn;g+=esCells(J,G,G.y,G.dk,G.lo,G.hi,'net_dvxd');
  const nT=t.length;
  Z.forEach((r,i)=>{const m=t[i],m1=i+1<nT?t[i+1]:m+1,X=G.x(m),W=Math.max(1,G.x(m1)-X+0.4);r.forEach((v,j)=>{if(v==null||v===0)return;
   const den=FL.vs==='sep'?(v>0?(mp||1):(mn||1)):mc,a=Math.min(1,Math.sqrt(Math.abs(v)/den));
   g+='<rect x="'+X.toFixed(1)+'" y="'+G.y(K[j]+G.dk/2).toFixed(1)+'" width="'+W.toFixed(1)+'" height="'+(G.y(K[j]-G.dk/2)-G.y(K[j]+G.dk/2)+0.4).toFixed(1)+'" fill="'+(v>0?c.up:c.dn)+'" opacity="'+(0.1+0.85*a).toFixed(2)+'"/>'})});
  const st=[5,10,20,25,50,100].find(s=>(G.hi-G.lo)/s<=10)||100;
  for(let v=Math.ceil(G.lo/st)*st;v<=G.hi;v+=st)g+='<line x1="'+G.L+'" x2="'+G.R+'" y1="'+G.y(v).toFixed(1)+'" y2="'+G.y(v).toFixed(1)+'" stroke="'+c.line+'" stroke-width="1" opacity=".45"/><text x="'+(G.L-6)+'" y="'+(G.y(v)+3.5).toFixed(1)+'" font-size="'+(10.5*f).toFixed(1)+'" text-anchor="end" fill="'+c.mut+'" '+Mo+'>'+fmt(v,0)+'</text>';
- for(let m=Math.ceil(G.s0/30)*30;m<=G.s1;m+=(FL.W<1240?60:30))g+='<text x="'+G.x(m).toFixed(1)+'" y="'+(G.T+G.H+15)+'" font-size="'+(10.5*f).toFixed(1)+'" text-anchor="middle" fill="'+c.mut+'" '+Mo+'>'+flhm(m)+'</text><line x1="'+G.x(m).toFixed(1)+'" x2="'+G.x(m).toFixed(1)+'" y1="'+G.T+'" y2="'+(G.T+G.H)+'" stroke="'+c.line+'" stroke-width="1" stroke-dasharray="2 4" opacity=".5"/>';
+ for(let m=Math.ceil(G.s0/30)*30;m<=G.s1;m+=(FL.W<1240?60:30)){if(G.esA&&m%(FL.W<1240?120:60))continue;g+='<text x="'+G.x(m).toFixed(1)+'" y="'+(G.T+G.H+15)+'" font-size="'+(10.5*f).toFixed(1)+'" text-anchor="middle" fill="'+c.mut+'" '+Mo+'>'+flhm(m)+'</text><line x1="'+G.x(m).toFixed(1)+'" x2="'+G.x(m).toFixed(1)+'" y1="'+G.T+'" y2="'+(G.T+G.H)+'" stroke="'+c.line+'" stroke-width="1" stroke-dasharray="2 4" opacity=".5"/>'}
+ g+=esTicks(J,G,G.T,G.H,c,f);g+=esDecor(J,G,G.T,G.H,c,f,'vxd');
  const cl=a=>a.map(([m,v])=>[m,v==null||v<G.lo||v>G.hi?null:v]);
  const halo='stroke="'+c.chip+'" stroke-opacity=".85" stroke-width="4.6" fill="none" stroke-linejoin="round"';
  const dP=flLine(cl(J.price),G);g+='<path d="'+dP+'" '+halo+'/><path d="'+dP+'" fill="none" stroke="'+c.ink+'" stroke-width="1.5" stroke-linejoin="round"/>';
+ if(G.esA){const dE=esPricePath(J,G,G.y,G.lo,G.hi);g+='<path d="'+dE+'" '+halo+'/><path d="'+dE+'" fill="none" stroke="'+c.ink+'" stroke-width="1.3" stroke-linejoin="round"/>'}
  if(J.vxd){const dV=flLine(cl(J.vxd),G);g+='<path d="'+dV+'" '+halo+'/><path d="'+dV+'" fill="none" stroke="'+c.vxd+'" stroke-width="2.4" stroke-dasharray="7 3" stroke-linejoin="round"/>'}
  if(flSpOn(J)){const mx=flSpMax(J);g+='<g id="flsp" pointer-events="none">';J.vxd_spikes.s.forEach(s=>{if(s[3]<G.lo||s[3]>G.hi)return;const X=G.x((s[1]+s[2])/2),Y=G.y(s[3]),r=flSpR(s,mx),up=s[4]>0,d=up?-1:1,
    pts=[[X,Y+d*r*1.15],[X-r,Y-d*r*0.85],[X+r,Y-d*r*0.85]].map(q=>q[0].toFixed(1)+','+q[1].toFixed(1)).join(' ');
