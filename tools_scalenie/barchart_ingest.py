@@ -276,15 +276,44 @@ def exp_lab(iso):
 MARGIN_UP = 25.0    # margines GÓRA zakresu okien ponad max(ATR5; EM_tyg × 1,25)
 MARGIN_DN = 50.0    # margines DÓŁ zakresu okien (Mio 21:50: dół = zakres + 50, żeby put wall 7000 nie był na krawędzi)
 RESERVE_PTS = 50.0  # zapas: dane powinny sięgać zakres okna + 50 pkt; rutyny czytają CAŁY łańcuch (Show All), więc to tylko kontrola
-def week_exps(day):
-    """Wygaśnięcia SPX (pn–pt), które okna mają pokazać: od D do najbliższego piątku włącznie; w czw/pt także do piątku przyszłego tygodnia."""
+# Święta giełd USA (NYSE/CBOE – brak sesji, brak wygasania SPX w ten dzień). Święto wypadające w weekend jest obchodzone w piątek/poniedziałek.
+US_MARKET_HOLIDAYS = {
+    '2026-01-01', '2026-01-19', '2026-02-16', '2026-04-03', '2026-05-25', '2026-06-19', '2026-07-03', '2026-09-07', '2026-11-26', '2026-12-25',
+    '2027-01-01', '2027-01-18', '2027-02-15', '2027-03-26', '2027-05-31', '2027-06-18', '2027-07-05', '2027-09-06', '2027-11-25', '2027-12-24',
+    '2028-01-17', '2028-02-21', '2028-04-14', '2028-05-29', '2028-06-19', '2028-07-04', '2028-09-04', '2028-11-23', '2028-12-25',
+}
+def us_trading_day(x):
+    return x.weekday() < 5 and x.isoformat() not in US_MARKET_HOLIDAYS
+def next_us_trading_day(x):
+    x = x + dt.timedelta(days=1)
+    while not us_trading_day(x): x += dt.timedelta(days=1)
+    return x
+def week_holidays(day):
+    """Święta USA pominięte w zakresie tygodnia dla D (te same granice co week_exps)."""
     d = dt.date.fromisoformat(day); wd = d.weekday()
     fri = d + dt.timedelta(days=(4 - wd) % 7)
     if wd in (3, 4): fri += dt.timedelta(days=7)
     out, x = [], d
     while x <= fri:
-        if x.weekday() < 5: out.append(x.isoformat())
+        if x.weekday() < 5 and not us_trading_day(x): out.append(x.isoformat())
         x += dt.timedelta(days=1)
+    return out
+def week_exps(day):
+    """Wygaśnięcia SPX (pn–pt), które okna mają pokazać: od D do najbliższego piątku włącznie; w czw/pt także do piątku przyszłego tygodnia.
+    Święto USA w tym zakresie jest pomijane, a zamiast niego dochodzi kolejny dzień handlowy po końcu zakresu (np. pt 25.12.2026 -> pn 28.12.2026)."""
+    d = dt.date.fromisoformat(day); wd = d.weekday()
+    fri = d + dt.timedelta(days=(4 - wd) % 7)
+    if wd in (3, 4): fri += dt.timedelta(days=7)
+    out, hol, x = [], 0, d
+    while x <= fri:
+        if x.weekday() < 5:
+            if us_trading_day(x): out.append(x.isoformat())
+            else: hol += 1
+        x += dt.timedelta(days=1)
+    x = fri
+    for _ in range(hol):
+        x = next_us_trading_day(x)
+        if x.isoformat() not in out: out.append(x.isoformat())
     return out
 
 def opt5_series(e, kg, grid, D):
@@ -431,6 +460,7 @@ def build_opt5(exps, day, atr5, basis, site, em_mult=1.25):
     else:
         o = next((s for s in (old or {}).get('series', []) if s['exp'] == fri), None)
         if o: wk, wsrc = o['straddle'], 'BRAK odczytu Barchart %s – tymczasowo ttechou %s (straddle z zamknięcia pt, zawyżony)' % (exp_lab(fri), old['asof'])
+    if wsrc is None: wsrc = 'brak odczytu Barchart %s – zakres okien liczony z ATR5' % exp_lab(fri)
     base = max(atr5, em_mult * wk) if wk else atr5
     rng_up = 5.0 * math.ceil((base + MARGIN_UP) / 5.0 - 1e-9); rng_dn = 5.0 * math.ceil((base + MARGIN_DN) / 5.0 - 1e-9)   # margines kilku strike'ów; dół większy
     rng = rng_up
@@ -460,7 +490,7 @@ def build_opt5(exps, day, atr5, basis, site, em_mult=1.25):
     sm['flips'] = [sm['flip']] if sm['flip'] is not None else []
     o5 = {'asof': day, 'spx': spot, 'kg': kg, 'grid': grid, 'series': series, 'sum': sm, 'basis': basis, 'basis_src': 'US500 − SPX z okna Expected Move',
           'src': 'SPX · Barchart (%s) + brakujące dni: ttechou' % ', '.join(e['exp'][8:] + '.' + e['exp'][5:7] for e in exps if e['exp'] in want),
-          'T': 'dni kalendarzowe do wygaśnięcia', 'rng': round(rng, 1), 'atr5': round(atr5, 1), 'week_em': wk, 'week_em_exp': fri, 'week_em_src': wsrc, 'em_mult': em_mult,
+          'T': 'dni kalendarzowe do wygaśnięcia', 'rng': round(rng, 1), 'atr5': round(atr5, 1), 'week_em': wk, 'week_em_exp': fri, 'week_em_src': wsrc, 'week_holidays': week_holidays(day), 'em_mult': em_mult,
           'missing': miss, 'srcs': [{'exp': s['exp'], 'lab': s['lab'], 'src': s['src'], 'partial': s['partial']} for s in series]}
     cov = {}
     for e in exps:
@@ -570,7 +600,7 @@ def cmd_build(A):
             if keep: out['sessions'] = {k: sess[k] for k in keep}
     except Exception as ex:
         print('bc: sessions nie zachowane:', repr(ex))
-    if o5: out['opt5'] = o5; out['week'] = dict(exps=week_exps(A.day), missing=m5['missing'], week_em=m5['week_em'], rng=round(m5['rng'], 1), src=m5['src'], coverage=o5.get('coverage'), need_fetch=o5.get('need_fetch'))
+    if o5: out['opt5'] = o5; out['week'] = dict(exps=week_exps(A.day), holidays=week_holidays(A.day), missing=m5['missing'], week_em=m5['week_em'], rng=round(m5['rng'], 1), src=m5['src'], coverage=o5.get('coverage'), need_fetch=o5.get('need_fetch'))
     es = os.path.join(A.arch, A.day, 'es_cmp.json')
     if os.path.exists(es): out['es'] = json.load(open(es))
     keep_later_exps(out, site, A.day)
