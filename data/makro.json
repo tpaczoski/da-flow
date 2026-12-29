@@ -1,6 +1,6 @@
 {
-"gen": "2026-12-11",
-"note": "Harmonogramy: BLS, BEA, Census, Fed, ECB, BoE, BoJ, ISM, DOL; czas polski; grudzień 2026 dopisany 11.12.2026",
+"gen": "2026-12-29",
+"note": "Harmonogramy: BLS, BEA, Census, Fed, ECB, BoE, BoJ, ISM, DOL; czas polski; styczeń 2027 dopisany 29.12.2026",
 "ev": [
 {
 "sess": "2026-10-01",
@@ -560,6 +560,196 @@
 "nm": "Wnioski o zasiłek dla bezrobotnych",
 "imp": 2,
 "src": "DOL",
+"loc": "08:30 New York"
+},
+{
+"sess": "2027-01-05",
+"d": "2027-01-05",
+"t": "16:00",
+"cc": "US",
+"nm": "ISM przemysł (gru)",
+"imp": 3,
+"src": "ISM",
+"loc": "10:00 New York"
+},
+{
+"sess": "2027-01-05",
+"d": "2027-01-05",
+"t": "16:00",
+"cc": "US",
+"nm": "JOLTS – wolne miejsca pracy (lis)",
+"imp": 2,
+"src": "BLS",
+"loc": "10:00 New York"
+},
+{
+"sess": "2027-01-07",
+"d": "2027-01-07",
+"t": "14:30",
+"cc": "US",
+"nm": "Bilans handlowy (lis)",
+"imp": 2,
+"src": "BEA",
+"loc": "08:30 New York"
+},
+{
+"sess": "2027-01-07",
+"d": "2027-01-07",
+"t": "14:30",
+"cc": "US",
+"nm": "Wnioski o zasiłek dla bezrobotnych",
+"imp": 2,
+"src": "DOL",
+"loc": "08:30 New York"
+},
+{
+"sess": "2027-01-07",
+"d": "2027-01-07",
+"t": "16:00",
+"cc": "US",
+"nm": "ISM usługi (gru)",
+"imp": 2,
+"src": "ISM",
+"loc": "10:00 New York"
+},
+{
+"sess": "2027-01-08",
+"d": "2027-01-08",
+"t": "14:30",
+"cc": "US",
+"nm": "Raport z rynku pracy NFP (gru)",
+"imp": 3,
+"src": "BLS",
+"loc": "08:30 New York"
+},
+{
+"sess": "2027-01-13",
+"d": "2027-01-13",
+"t": "14:30",
+"cc": "US",
+"nm": "CPI inflacja (gru)",
+"imp": 3,
+"src": "BLS",
+"loc": "08:30 New York"
+},
+{
+"sess": "2027-01-14",
+"d": "2027-01-14",
+"t": "14:30",
+"cc": "US",
+"nm": "PPI (gru)",
+"imp": 2,
+"src": "BLS",
+"loc": "08:30 New York"
+},
+{
+"sess": "2027-01-14",
+"d": "2027-01-14",
+"t": "14:30",
+"cc": "US",
+"nm": "Wnioski o zasiłek dla bezrobotnych",
+"imp": 2,
+"src": "DOL",
+"loc": "08:30 New York"
+},
+{
+"sess": "2027-01-15",
+"d": "2027-01-15",
+"t": "14:30",
+"cc": "US",
+"nm": "Ceny importu i eksportu (gru)",
+"imp": 2,
+"src": "BLS",
+"loc": "08:30 New York"
+},
+{
+"sess": "2027-01-15",
+"d": "2027-01-15",
+"t": "14:30",
+"cc": "US",
+"nm": "Sprzedaż detaliczna (gru)",
+"imp": 3,
+"src": "Census",
+"loc": "08:30 New York"
+},
+{
+"sess": "2027-01-21",
+"d": "2027-01-21",
+"t": "14:30",
+"cc": "US",
+"nm": "Wnioski o zasiłek dla bezrobotnych",
+"imp": 2,
+"src": "DOL",
+"loc": "08:30 New York"
+},
+{
+"sess": "2027-01-22",
+"d": "2027-01-22",
+"t": "04:00",
+"cc": "JP",
+"nm": "BoJ – decyzja o stopach (godzina orientacyjna)",
+"imp": 3,
+"src": "BoJ",
+"loc": "12:00 Tokyo"
+},
+{
+"sess": "2027-01-27",
+"d": "2027-01-27",
+"t": "20:00",
+"cc": "US",
+"nm": "FOMC – decyzja o stopach",
+"imp": 3,
+"src": "Fed",
+"loc": "14:00 New York"
+},
+{
+"sess": "2027-01-27",
+"d": "2027-01-27",
+"t": "20:30",
+"cc": "US",
+"nm": "FOMC – konferencja prasowa",
+"imp": 3,
+"src": "Fed",
+"loc": "14:30 New York"
+},
+{
+"sess": "2027-01-28",
+"d": "2027-01-28",
+"t": "14:30",
+"cc": "US",
+"nm": "PKB Q4 (wstępny)",
+"imp": 3,
+"src": "BEA",
+"loc": "08:30 New York"
+},
+{
+"sess": "2027-01-28",
+"d": "2027-01-28",
+"t": "14:30",
+"cc": "US",
+"nm": "Dochody i wydatki, PCE (gru)",
+"imp": 3,
+"src": "BEA",
+"loc": "08:30 New York"
+},
+{
+"sess": "2027-01-28",
+"d": "2027-01-28",
+"t": "14:30",
+"cc": "US",
+"nm": "Wnioski o zasiłek dla bezrobotnych",
+"imp": 2,
+"src": "DOL",
+"loc": "08:30 New York"
+},
+{
+"sess": "2027-01-29",
+"d": "2027-01-29",
+"t": "14:30",
+"cc": "US",
+"nm": "Indeks kosztów zatrudnienia ECI (Q4)",
+"imp": 2,
+"src": "BLS",
 "loc": "08:30 New York"
 }
 ]
